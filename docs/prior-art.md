@@ -39,8 +39,9 @@ What worked against the built-in AI ([sc2-full-game-builtin](research/sc2-full-g
   game-score reward (Vinyals et al. 2017).
 - Every agent that did beat it used macro actions or a hierarchy: TStarBots (165 hand-designed macro
   actions, Zerg vs Zerg, levels 1 to 10), Pang et al. 2018 and Liu et al. 2022 (macro actions mined
-  from expert replays, Protoss vs Terran on Simple64, 93 per cent at level 7, then 94 to 97 per cent
-  at levels 8 to 10 with a 3-layer hierarchy).
+  from expert replays, Protoss vs Terran on Simple64, 93 per cent at level 7). Liu et al. 2022 then
+  report 96, 97 and 94 per cent against levels 8, 9 and 10 for a 3-layer hierarchy trained against
+  those cheating levels; the games, map and race behind those three numbers are not carried.
 - On easy levels a single policy over macro actions is almost as good as a hierarchy; at level 7 the
   hierarchy is significantly better (Pang 2018, Liu 2022).
 - Levels 8 to 10 cheat (vision, resources, both). A strong supervised model (SCC) won 0.91 to 0.97

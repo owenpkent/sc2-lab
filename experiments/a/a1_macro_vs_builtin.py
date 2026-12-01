@@ -2,7 +2,9 @@
 
 Spec: experiments/a/a1_macro_vs_builtin.md (the pre-registration). Modes:
   --quick  offline checks of the pure logic (control C2); needs no game.
-  --full   plays the registered batch one game at a time; fails closed unless frozen.
+  --full   plays the registered batch one game at a time; fails closed unless frozen and
+           the determinism evidence (D0) exists.
+  --determinism  plays development seed 999 twice and compares; same preflight minus the title.
 """
 from __future__ import annotations
 
@@ -11,9 +13,11 @@ import csv
 import hashlib
 import os
 import platform
+import random
 import re
 import subprocess
 import sys
+import traceback
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,8 +28,12 @@ if str(ROOT) not in sys.path:
 
 from bots.helpers import wilson_interval  # noqa: E402
 
+HARNESS_REL = "experiments/a/a1_macro_vs_builtin.py"
 PREREG = Path(__file__).with_name("a1_macro_vs_builtin.md")
 RESULTS_CSV = Path(__file__).with_name("a1_macro_vs_builtin_results.csv")
+EVIDENCE_DIR = Path(__file__).with_name("_evidence")
+CRASH_LOG = EVIDENCE_DIR / "a1_crash_log.txt"
+DETERMINISM_FILE = EVIDENCE_DIR / "a1_determinism.txt"
 REPLAY_DIR = ROOT / "replays" / "a1"
 
 LEVELS = (1, 2, 3, 4, 5, 6, 7)  # python-sc2 Difficulty values VeryEasy..VeryHard
@@ -39,6 +47,12 @@ CONTROL_SEED_START = 1350
 CONTROL_GAMES = 5
 CONTROL_LEVEL = 1
 CONTROL_MAP = "Simple64"
+C1B_SEED_START = 1355  # positive control: macro bot vs the do-nothing bot, must win all
+C1B_GAMES = 3
+DEV_DETERMINISM_SEED = 999  # development range (0..999); never an evaluation seed
+C3_SEED = 4242
+C3_N = 10
+TITLE_RE = re.compile(r"^# A1: .* \(FROZEN \d{4}-\d{2}-\d{2}\)$")
 GAME_TIME_LIMIT_S = 30 * 60  # python-sc2 run_game(game_time_limit=...) is in game seconds
 EARLY_STOP_UPPER = 0.2
 LSTAR_LOWER = 0.5
@@ -48,13 +62,14 @@ WIN, LOSS, TIE, UNDECIDED, CRASH = "win", "loss", "tie", "undecided", "crash"
 OUTCOMES = (WIN, LOSS, TIE, UNDECIDED, CRASH)
 CSV_FIELDS = (
     "kind", "seed", "map", "level", "opponent", "start_pos", "enemy_start_pos", "result",
-    "game_length_s", "crash", "sc2_base_build", "burnysc2_version", "bot_commit",
+    "game_length_s", "crash", "sc2_base_build", "sc2_ping_build", "burnysc2_version",
+    "bot_commit",
 )
 
 
 @dataclass(frozen=True)
 class GamePlan:
-    kind: str  # "eval" or "C1"
+    kind: str  # "eval", "C1", "C1b" or "det"
     seed: int
     map_name: str
     level: int
@@ -95,6 +110,39 @@ def control_plan() -> list[GamePlan]:
         GamePlan("C1", CONTROL_SEED_START + i, CONTROL_MAP, CONTROL_LEVEL, i)
         for i in range(CONTROL_GAMES)
     ]
+
+
+def c1b_plan() -> list[GamePlan]:
+    return [GamePlan("C1b", C1B_SEED_START + i, CONTROL_MAP, 0, i) for i in range(C1B_GAMES)]
+
+
+def c1_void(outcomes: Sequence[str]) -> bool:
+    """C1 voids the batch unless all 5 games are a loss (a Defeat); Tie, Undecided, crash or a
+    win void it (K2 extended)."""
+    return len(outcomes) != CONTROL_GAMES or any(o != LOSS for o in outcomes)
+
+
+def c1b_void(outcomes: Sequence[str]) -> bool:
+    """C1b (macro bot vs do-nothing bot) voids the batch unless all 3 games are wins."""
+    return len(outcomes) != C1B_GAMES or any(o != WIN for o in outcomes)
+
+
+def sample_c3_wins(wins: Sequence, n: int = C3_N, seed: int = C3_SEED) -> list:
+    """C3 audit sample: up to n wins drawn uniformly (seeded) from all eval wins at all levels;
+    fewer if fewer exist. Input order does not matter (sorted by repr first)."""
+    pool = sorted(wins, key=repr)
+    return random.Random(seed).sample(pool, min(n, len(pool)))
+
+
+def compare_determinism(a: Mapping, b: Mapping) -> dict[str, bool]:
+    """Compare two rows of the same seed on result, game length and enemy start position."""
+    same = {
+        "result": a["result"] == b["result"],
+        "game_length_s": a["game_length_s"] == b["game_length_s"],
+        "enemy_start_pos": a["enemy_start_pos"] == b["enemy_start_pos"],
+    }
+    same["reproducible"] = all(same.values()) and a["result"] != CRASH
+    return same
 
 
 def tally(outcomes: Sequence[str]) -> dict[str, int]:
@@ -150,21 +198,48 @@ def kill_k2(control_outcomes: Sequence[str]) -> bool:
 
 
 def title_is_frozen(text: str) -> bool:
+    """Only a first line of the exact form '# A1: ... (FROZEN YYYY-MM-DD)' counts as frozen."""
     first = text.splitlines()[0] if text.strip() else ""
-    return "FROZEN" in first and "NOT FROZEN" not in first
+    return TITLE_RE.match(first) is not None
+
+
+def frozen_section(text: str) -> str:
+    m = re.search(r"^## Frozen values[ \t]*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+    return m.group(1) if m else ""
 
 
 def frozen_map_hashes(text: str) -> dict[str, str]:
-    """Read the frozen sha256 per map from the Map pool section; missing hashes are omitted."""
-    m = re.search(r"^## Map pool\n(.*?)(?=^## )", text, re.S | re.M)
-    section = m.group(1) if m else ""
+    """Read '- <Map> sha256: <64 hex>' lines from the Frozen values section only."""
+    section = frozen_section(text)
     out: dict[str, str] = {}
     for name in MAPS:
-        b = re.search(rf"^- {name}\b(.*?)(?=^- |\Z)", section, re.S | re.M)
-        h = re.search(r"\b([0-9a-fA-F]{64})\b", b.group(1)) if b else None
+        h = re.search(rf"^- {name} sha256: ([0-9a-fA-F]{{64}})[ \t]*$", section, re.M)
         if h:
             out[name] = h.group(1).lower()
     return out
+
+
+def frozen_commit(text: str) -> str:
+    """Read 'Commit at freeze: <40 hex>' from the Frozen values section; '' if absent."""
+    m = re.search(r"Commit at freeze:[ \t]*([0-9a-f]{40})\b", frozen_section(text))
+    return m.group(1) if m else ""
+
+
+def dirty_paths(porcelain: str) -> list[str]:
+    """Paths from 'git status --porcelain' that break the clean-tree rule: anything under bots/
+    or experiments/a/ except the results CSV and experiments/a/_evidence/."""
+    bad = []
+    for line in porcelain.splitlines():
+        path = line[3:].strip().strip('"')
+        if " -> " in path:
+            path = path.split(" -> ")[-1]
+        if path.startswith("experiments/a/_evidence/") or path == (
+            f"experiments/a/{RESULTS_CSV.name}"
+        ):
+            continue
+        if path.startswith(("bots/", "experiments/a/")):
+            bad.append(path)
+    return bad
 
 
 # ------------------------------------------------------------- offline checks
@@ -227,9 +302,66 @@ def quick() -> int:
     check("K2 fires on a do-nothing win", kill_k2([LOSS] * 4 + [WIN]) and not kill_k2([LOSS] * 5))
     check(
         "freeze title gate",
-        not title_is_frozen(PREREG.read_text(encoding="utf-8"))
-        and title_is_frozen("# A1: x. PRE-REGISTRATION (FROZEN 2026-12-10)\n"),
+        title_is_frozen("# A1: x. PRE-REGISTRATION (FROZEN 2026-12-10)\n")
+        and not any(
+            title_is_frozen(t)
+            for t in (
+                "# A1: x (NOT FROZEN)", "# A1: x (NOT YET FROZEN)", "# A1 UNFROZEN",
+                "# A1: x (to be FROZEN)", "# A1: x (FROZEN)", "# A1: x (FROZEN 2026-12-10) y",
+            )
+        ),
     )
+    hx, hy, cm = "a" * 64, "b" * 64, "c" * 40
+    sample = (
+        f"## Map pool\n\n- Simple64 sha256: {'d' * 64}\n\n## Frozen values\n\n"
+        f"- Simple64 sha256: {hx}\n- AcropolisLE sha256: {hy}\nCommit at freeze: {cm}\n\n## Z\n"
+    )
+    check(
+        "frozen values parsing",
+        frozen_map_hashes(sample) == {"Simple64": hx, "AcropolisLE": hy}
+        and frozen_commit(sample) == cm
+        and frozen_map_hashes("## Map pool\n- Simple64 sha256: " + hx + "\n") == {}
+        and frozen_commit("## Frozen values\nCommit at freeze: TBD-AT-FREEZE\n") == "",
+    )
+    check(
+        "C1 and C1b rules",
+        not c1_void([LOSS] * 5)
+        and c1_void([LOSS] * 4 + [TIE])
+        and c1_void([LOSS] * 4 + [CRASH])
+        and c1_void([LOSS] * 4 + [UNDECIDED])
+        and c1_void([LOSS] * 4 + [WIN])
+        and c1_void([LOSS] * 4)
+        and not c1b_void([WIN] * 3)
+        and c1b_void([WIN] * 2 + [LOSS])
+        and c1b_void([WIN] * 2 + [CRASH])
+        and c1b_void([WIN] * 2),
+    )
+    check(
+        "C1b seeds 1355..1357 on Simple64",
+        [g.seed for g in c1b_plan()] == [1355, 1356, 1357]
+        and {g.map_name for g in c1b_plan()} == {"Simple64"},
+    )
+    pool = list(range(40))
+    s1 = sample_c3_wins(pool)
+    check(
+        "C3 sampler",
+        len(s1) == 10 and len(set(s1)) == 10 and s1 == sample_c3_wins(list(reversed(pool)))
+        and sorted(sample_c3_wins([1, 2, 3])) == [1, 2, 3] and sample_c3_wins([]) == [],
+    )
+    check(
+        "dirty path filter",
+        dirty_paths(
+            f" M bots/x.py\n?? experiments/a/{RESULTS_CSV.name}\n"
+            "?? experiments/a/_evidence/z.txt\n?? experiments/a/new.py\n M README.md\n"
+        ) == ["bots/x.py", "experiments/a/new.py"],
+    )
+    a = {"result": WIN, "game_length_s": 100.0, "enemy_start_pos": [(1.0, 2.0)]}
+    check(
+        "determinism comparison",
+        compare_determinism(a, dict(a))["reproducible"]
+        and not compare_determinism(a, {**a, "game_length_s": 101.0})["reproducible"],
+    )
+    check("determinism seed is a development seed", 0 <= DEV_DETERMINISM_SEED < EVAL_SEED_START)
     print(f"quick: {'FAIL' if fails else 'ok'} ({len(fails)} failed)")
     return 1 if fails else 0
 
@@ -254,59 +386,72 @@ def sc2_base_build(root: Path) -> str:
     return max(builds, key=lambda n: int(re.sub(r"\D", "", n) or 0)) if builds else ""
 
 
-def bot_commit() -> tuple[str, bool]:
-    """(HEAD commit, working tree clean) for the repo; ('', False) if git is unavailable."""
-    try:
-        head = subprocess.run(
-            ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True
-        ).stdout.strip()
-        dirty = subprocess.run(
-            ["git", "status", "--porcelain", "--untracked-files=no"],
-            cwd=ROOT, capture_output=True, text=True, check=True,
-        ).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return "", False
-    return head, not dirty
-
-
-def find_map_file(root: Path, name: str) -> Path | None:
+def map_files(root: Path, name: str) -> list[Path]:
+    """Every <name>.SC2Map under the maps folder (any depth)."""
     maps_dir = root / "maps" if (root / "maps").is_dir() else root / "Maps"
     if not maps_dir.is_dir():
-        return None
-    for p in maps_dir.iterdir():
-        if p.is_file() and p.suffix == ".SC2Map" and p.stem == name:
-            return p
-        if p.is_dir():
-            for q in p.iterdir():
-                if q.is_file() and q.suffix == ".SC2Map" and q.stem == name:
-                    return q
+        return []
+    return sorted(p for p in maps_dir.rglob(f"{name}.SC2Map") if p.is_file())
+
+
+def _git(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
+
+
+def bot_commit() -> str:
+    """HEAD commit for the repo; '' if git is unavailable."""
+    try:
+        r = _git("rev-parse", "HEAD")
+    except OSError:
+        return ""
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def tree_refusal(freeze_commit: str) -> str | None:
+    """Refuse unless bots/ and this harness are unchanged since the freeze commit and nothing
+    untracked or modified sits under bots/ or experiments/a/ (results CSV, _evidence/ excepted)."""
+    try:
+        if _git("diff", "--quiet", freeze_commit, "HEAD", "--", "bots", HARNESS_REL).returncode:
+            return f"bots/ or {HARNESS_REL} changed since the freeze commit. Nothing played."
+        st = _git("status", "--porcelain", "--untracked-files=all", "--", "bots", "experiments/a")
+    except OSError:
+        return "git unavailable. Nothing played."
+    if st.returncode != 0:
+        return "git status failed. Nothing played."
+    bad = dirty_paths(st.stdout)
+    if bad:
+        return f"untracked or modified files under bots/ or experiments/a/: {bad}. Nothing played."
     return None
 
 
-def preflight() -> str | None:
+def preflight(require_frozen_title: bool = True) -> str | None:
     """Return a refusal message, or None if the batch may run. Fail closed (gate 10)."""
     text = PREREG.read_text(encoding="utf-8")
-    if not title_is_frozen(text):
+    if require_frozen_title and not title_is_frozen(text):
         return "pre-registration title does not contain FROZEN; freeze it first. Nothing played."
     root = sc2_root()
     if root is None:
         return "StarCraft II not found (set SC2PATH). Nothing played."
+    if "TBD-AT-FREEZE" in text:
+        return "TBD-AT-FREEZE remains in the pre-registration. Nothing played."
     frozen = frozen_map_hashes(text)
     for name in MAPS:
-        path = find_map_file(root, name)
-        if path is None:
+        found = map_files(root, name)
+        if not found:
             return f"map {name} not found under {root}. Nothing played."
+        if len(found) > 1:
+            return f"more than one {name}.SC2Map under {root}: {found}. Nothing played."
         if name not in frozen:
             return f"no frozen hash for map {name} in the pre-registration. Nothing played."
-        got = hashlib.sha256(path.read_bytes()).hexdigest()
+        got = hashlib.sha256(found[0].read_bytes()).hexdigest()
         if got != frozen[name]:
             return f"map {name} hash {got} differs from frozen {frozen[name]}. Nothing played."
-    head, clean = bot_commit()
-    if not head or not clean:
-        return "git HEAD unknown or tracked files modified; commit first so bot_commit is exact."
-    if RESULTS_CSV.exists():
-        return f"{RESULTS_CSV.name} already exists; move it aside first. Nothing played."
-    return None
+    commit = frozen_commit(text)
+    if not commit:
+        return "no 'Commit at freeze' (40 hex) in the pre-registration. Nothing played."
+    if not bot_commit():
+        return "git HEAD unknown. Nothing played."
+    return tree_refusal(commit)
 
 
 def make_bots():
@@ -319,19 +464,24 @@ def make_bots():
         info: dict = {}
 
         async def on_start(self) -> None:
+            # python-sc2 turns an exception in on_start into Result.Defeat (main.py 143-147),
+            # so "started" is set last: a missing flag means the game is a crash.
             self.info = {
                 "start": tuple(self.start_location),
                 "enemy": [tuple(p) for p in self.enemy_start_locations],
+                # ping_response.ping.base_build, stored by _prepare_start (main.py 123-127)
+                "base_build": self.base_build,
+                "started": True,
             }
 
         async def on_end(self, game_result) -> None:
-            self.info["length"] = self.time
+            self.info = {**self.info, "length": self.time}
 
     class MacroUnderTest(Recorder, ProtossMacroBot):
         pass
 
     class DoNothingBot(Recorder, BotAI):
-        """C1 control: does nothing at all."""
+        """C1 control and C1b opponent: does nothing at all."""
 
         async def on_step(self, iteration: int) -> None:
             return None
@@ -339,54 +489,80 @@ def make_bots():
     return MacroUnderTest, DoNothingBot
 
 
-def play_one(g: GamePlan, bot_cls, meta: Mapping[str, str]) -> dict:
-    from sc2 import maps
+def seed_python_rngs(seed: int) -> None:
+    random.seed(seed)
+    try:
+        import numpy as np
+    except ImportError:
+        return
+    np.random.seed(seed)
+
+
+def log_crash(g: GamePlan, text: str) -> None:
+    EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
+    with CRASH_LOG.open("a", encoding="utf-8") as fh:
+        fh.write(f"--- {g.kind} seed {g.seed} map {g.map_name} level {g.level}\n{text}\n")
+
+
+def play_one(
+    g: GamePlan, bot_cls, meta: Mapping[str, str], map_path: Path, opponent_cls=None
+) -> dict:
     from sc2.data import AIBuild, Difficulty, Race
     from sc2.main import run_game
+    from sc2.maps import Map
     from sc2.player import Bot, Computer
 
     bot = bot_cls()
-    row = {
-        "kind": g.kind,
-        "seed": g.seed,
-        "map": g.map_name,
-        "level": g.level,
-        "opponent": f"Terran/{LEVEL_NAMES[g.level]}/RandomBuild",
-    }
+    opp_bot = opponent_cls() if opponent_cls else None
+    if opp_bot is None:
+        opponent = Computer(Race.Terran, Difficulty(g.level), AIBuild.RandomBuild)
+        opp_name = f"Terran/{LEVEL_NAMES[g.level]}/RandomBuild"
+    else:
+        opponent = Bot(Race.Protoss, opp_bot)
+        opp_name = "Bot/DoNothing"
+    row = {"kind": g.kind, "seed": g.seed, "map": g.map_name, "level": g.level,
+           "opponent": opp_name}
     REPLAY_DIR.mkdir(parents=True, exist_ok=True)
+    seed_python_rngs(g.seed)
+    result = None
     try:
         result = run_game(
-            maps.get(g.map_name),
-            [
-                Bot(Race.Protoss, bot),
-                Computer(Race.Terran, Difficulty(g.level), AIBuild.RandomBuild),
-            ],
+            Map(map_path),
+            [Bot(Race.Protoss, bot), opponent],
             realtime=False,
             random_seed=g.seed,
             game_time_limit=GAME_TIME_LIMIT_S,
-            save_replay_as=str(REPLAY_DIR / f"{g.kind}_{g.seed}.SC2Replay"),
+            save_replay_as=str(REPLAY_DIR / f"{g.kind}_{g.seed}_{g.index}.SC2Replay"),
         )
-        outcome = map_result(result)
-    except Exception as exc:  # crash, timeout, disconnect: a loss, reported apart
-        print(f"game seed {g.seed} crashed: {exc!r}")
-        outcome = CRASH
+        if isinstance(result, list):  # Bot vs Bot: the host (our bot, first) is element 0
+            result = result[0]
+    except Exception:  # only run_game: crash, timeout, disconnect (a loss, reported apart)
+        tb = traceback.format_exc()
+        print(f"game seed {g.seed} crashed; see {CRASH_LOG.name}")
+        log_crash(g, tb)
+        result = None
     info = getattr(bot, "info", {})
+    started = bool(info.get("started")) and (opp_bot is None or bool(opp_bot.info.get("started")))
+    if result is not None and not started:
+        log_crash(g, "on_start did not complete (python-sc2 reported Defeat)")
+    outcome = CRASH if (result is None or not started) else map_result(result)
     row.update(
         start_pos=info.get("start", ""),
         enemy_start_pos=info.get("enemy", ""),
         result=outcome,
         game_length_s=round(info.get("length", 0.0), 1),
         crash=int(outcome == CRASH),
+        sc2_ping_build=info.get("base_build", ""),
         **meta,
     )
     return row
 
 
-def full() -> int:
-    refusal = preflight()
+def _setup(require_title: bool):
+    """Shared preflight and metadata. Returns (refusal, root, meta, map_paths)."""
+    refusal = preflight(require_frozen_title=require_title)
     if refusal:
-        print(f"REFUSED: {refusal}")
-        return 2
+        return refusal, None, {}, {}
     from importlib.metadata import version
 
     root = sc2_root()
@@ -394,8 +570,44 @@ def full() -> int:
     meta = {
         "sc2_base_build": sc2_base_build(root),
         "burnysc2_version": version("burnysc2"),
-        "bot_commit": bot_commit()[0],
+        "bot_commit": bot_commit(),
     }
+    return None, root, meta, {n: map_files(root, n)[0] for n in MAPS}
+
+
+def determinism() -> int:
+    """D0: development seed 999 twice, Simple64 vs VeryEasy; writes the comparison to evidence."""
+    refusal, _root, meta, map_paths = _setup(require_title=False)
+    if refusal:
+        print(f"REFUSED: {refusal}")
+        return 2
+    macro_cls, _ = make_bots()
+    rows = []
+    for i in range(2):
+        g = GamePlan("det", DEV_DETERMINISM_SEED, "Simple64", 1, i)
+        rows.append(play_one(g, macro_cls, meta, map_paths["Simple64"]))
+    cmp = compare_determinism(rows[0], rows[1])
+    EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
+    lines = [f"A1 determinism check, seed {DEV_DETERMINISM_SEED}, Simple64 vs VeryEasy"]
+    lines += [f"run {i}: {r}" for i, r in enumerate(rows)]
+    lines += [f"{k}: {v}" for k, v in cmp.items()]
+    DETERMINISM_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"determinism: reproducible={cmp['reproducible']}; wrote {DETERMINISM_FILE.name}")
+    return 0 if cmp["reproducible"] else 4
+
+
+def full() -> int:
+    refusal = preflight()
+    if refusal:
+        print(f"REFUSED: {refusal}")
+        return 2
+    if not DETERMINISM_FILE.exists():
+        print(f"REFUSED: {DETERMINISM_FILE.name} missing; record D0 (--determinism) first.")
+        return 2
+    if RESULTS_CSV.exists():
+        print(f"REFUSED: {RESULTS_CSV.name} already exists; move it aside first.")
+        return 2
+    _, _root, meta, map_paths = _setup(require_title=True)
     macro_cls, nothing_cls = make_bots()
     rows: list[dict] = []
     by_level: dict[int, list[str]] = {}
@@ -403,16 +615,20 @@ def full() -> int:
         writer = csv.DictWriter(fh, fieldnames=CSV_FIELDS)
         writer.writeheader()
 
-        def run(g: GamePlan, cls) -> str:
-            row = play_one(g, cls, meta)
+        def run(g: GamePlan, cls, opp=None) -> str:
+            row = play_one(g, cls, meta, map_paths[g.map_name], opp)
             writer.writerow(row)
             fh.flush()
             rows.append(row)
             return row["result"]
 
-        control = [run(g, nothing_cls) for g in control_plan()]  # C1 first, one game at a time
-        if kill_k2(control):
-            print("K2: do-nothing control won; recording broken, batch void.")
+        c1 = [run(g, nothing_cls) for g in control_plan()]  # controls first, one game at a time
+        if c1_void(c1) or kill_k2(c1):
+            print("C1 void (not all Defeat): batch void, K2.")
+            return 3
+        c1b = [run(g, macro_cls, nothing_cls) for g in c1b_plan()]
+        if c1b_void(c1b):
+            print("C1b void (macro bot did not beat the do-nothing bot 3 of 3): batch void.")
             return 3
         plan = eval_plan()
         for level in LEVELS:
@@ -421,7 +637,9 @@ def full() -> int:
                 print(f"early stop after level {level}; higher levels not played.")
                 break
     all_out = [r["result"] for r in rows]
+    wins = [r["seed"] for r in rows if r["kind"] == "eval" and r["result"] == WIN]
     print(f"L* = {l_star(by_level)}; K1 {'FIRED' if kill_k1(all_out) else 'clear'}")
+    print(f"C3 audit sample seeds: {sample_c3_wins(wins)}")
     return 0
 
 
@@ -430,8 +648,11 @@ def main() -> int:
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--quick", action="store_true")
     g.add_argument("--full", action="store_true")
+    g.add_argument("--determinism", action="store_true")
     args = ap.parse_args()
-    return quick() if args.quick else full()
+    if args.quick:
+        return quick()
+    return determinism() if args.determinism else full()
 
 
 if __name__ == "__main__":

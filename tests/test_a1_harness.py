@@ -31,6 +31,7 @@ def test_seed_plan():
     assert plan[50].level == 2 and plan[-1].level == 7
     assert [g.seed for g in h.control_plan()] == list(range(1350, 1355))
     assert {g.level for g in h.control_plan()} == {1}
+    assert [g.seed for g in h.c1b_plan()] == [1355, 1356, 1357]
 
 
 def test_ties_crashes_are_losses_but_counted():
@@ -54,25 +55,69 @@ def test_kill_checks():
     assert h.kill_k2([h.LOSS] * 4 + [h.WIN]) and not h.kill_k2([h.LOSS] * 5)
 
 
-def test_freeze_gate_and_hashes():
-    text = h.PREREG.read_text(encoding="utf-8")
-    assert not h.title_is_frozen(text)
-    assert h.title_is_frozen("# A1: x. PRE-REGISTRATION (FROZEN)\nbody")
-    assert h.frozen_map_hashes(text) == {}
-    hx = "a" * 64
-    sample = (
-        f"## Map pool\n\n- Simple64, x\n  file hash {hx}.\n"
-        "- AcropolisLE, y\n  TBD\n\n## Next\n"
+@pytest.mark.parametrize(
+    "title",
+    [
+        "# A1: x (NOT FROZEN)",
+        "# A1 (NOT YET FROZEN)",
+        "# A1 UNFROZEN",
+        "# A1 (DRAFT, to be FROZEN)",
+        "# A1: x (FROZEN)",
+    ],
+)
+def test_title_refused(title):
+    assert not h.title_is_frozen(title + "\nbody")
+
+
+def test_title_valid():
+    assert h.title_is_frozen("# A1: x. PRE-REGISTRATION (FROZEN 2026-12-10)\nbody")
+
+
+def test_frozen_values_parsing():
+    hx, hy, cm = "a" * 64, "b" * 64, "c" * 40
+    text = (
+        f"## Map pool\n- Simple64 sha256: {'d' * 64}\n\n## Frozen values\n"
+        f"- Simple64 sha256: {hx}\n- AcropolisLE sha256: {hy}\n"
+        f"- StarCraft II game version: 5.0\nCommit at freeze: {cm}\n\n## Next\n"
     )
-    assert h.frozen_map_hashes(sample) == {"Simple64": hx}
+    assert h.frozen_map_hashes(text) == {"Simple64": hx, "AcropolisLE": hy}
+    assert h.frozen_commit(text) == cm
+    assert h.frozen_map_hashes(f"- Simple64 sha256: {hx}\n") == {}
+    assert h.frozen_commit("## Frozen values\nCommit at freeze: TBD-AT-FREEZE\n") == ""
 
 
-def test_full_refuses_today(tmp_path, monkeypatch):
+def test_controls_and_c3():
+    assert not h.c1_void([h.LOSS] * 5)
+    for bad in (h.TIE, h.UNDECIDED, h.CRASH, h.WIN):
+        assert h.c1_void([h.LOSS] * 4 + [bad])
+    assert not h.c1b_void([h.WIN] * 3)
+    assert h.c1b_void([h.WIN] * 2 + [h.LOSS]) and h.c1b_void([h.WIN] * 2 + [h.CRASH])
+    s = h.sample_c3_wins(list(range(40)))
+    assert len(s) == 10 and len(set(s)) == 10 and s == h.sample_c3_wins(list(range(39, -1, -1)))
+    assert sorted(h.sample_c3_wins([1, 2, 3])) == [1, 2, 3] and h.sample_c3_wins([]) == []
+    assert 0 <= h.DEV_DETERMINISM_SEED < h.EVAL_SEED_START
+
+
+def test_dirty_paths_and_determinism_compare():
+    out = h.dirty_paths(
+        f" M bots/x.py\n?? experiments/a/{h.RESULTS_CSV.name}\n"
+        "?? experiments/a/_evidence/z.txt\n?? experiments/a/new.py\n M README.md\n"
+    )
+    assert out == ["bots/x.py", "experiments/a/new.py"]
+    a = {"result": h.WIN, "game_length_s": 1.0, "enemy_start_pos": [(1.0, 2.0)]}
+    assert h.compare_determinism(a, dict(a))["reproducible"]
+    assert not h.compare_determinism(a, {**a, "game_length_s": 2.0})["reproducible"]
+
+
+def test_full_and_determinism_refuse_today(tmp_path, monkeypatch):
     monkeypatch.setattr(h, "RESULTS_CSV", tmp_path / "r.csv")
+    monkeypatch.setattr(h, "EVIDENCE_DIR", tmp_path / "ev")
+    monkeypatch.setattr(h, "DETERMINISM_FILE", tmp_path / "ev" / "d.txt")
     msg = h.preflight()
     assert msg and "FROZEN" in msg
     assert h.full() == 2
-    assert not (tmp_path / "r.csv").exists()
+    assert h.determinism() == 2
+    assert not (tmp_path / "r.csv").exists() and not (tmp_path / "ev").exists()
 
 
 def test_l_star_needs_every_level_below():

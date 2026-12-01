@@ -1,11 +1,24 @@
 # A1: macro_vs_builtin. PRE-REGISTRATION (DRAFT, NOT FROZEN)
 
-Status: PLANNED. Drafted 2026-12-01, before StarCraft II is installed. Not frozen: the fields marked
-TBD-AT-FREEZE (game version, map file hashes, bot commit) are filled in, and the file is committed
-with "FROZEN" in the title, before the first evaluation game. After that, changes are dated
-amendments only.
+Status: PLANNED. Drafted 2026-12-01, before StarCraft II is installed. Revised 2026-12-01 after the
+pre-run adversary pass ([_a1_macro_vs_builtin_preRun_adversary.md](_a1_macro_vs_builtin_preRun_adversary.md)).
+To freeze: fill every TBD-AT-FREEZE value under "Frozen values", change the title line to exactly
+`# A1: macro_vs_builtin. PRE-REGISTRATION (FROZEN YYYY-MM-DD)`, and commit, before the first
+evaluation game. The harness refuses to play while any TBD-AT-FREEZE remains or the title does not
+match. After freezing, changes are dated amendments only.
 
-Frozen on: TBD-AT-FREEZE   Commit at freeze: TBD-AT-FREEZE
+## Frozen values
+
+- Commit at freeze: TBD-AT-FREEZE
+- StarCraft II game version: TBD-AT-FREEZE
+- Simple64 map pack: TBD-AT-FREEZE
+- Simple64 sha256: TBD-AT-FREEZE
+- AcropolisLE map pack: TBD-AT-FREEZE
+- AcropolisLE sha256: TBD-AT-FREEZE
+
+"Commit at freeze" is the last commit before the freeze commit; the harness refuses unless `bots/`
+and the harness file are unchanged between it and HEAD, and no other file under `bots/` or
+`experiments/a/` is modified or untracked (the results file and `_evidence/` excepted).
 
 ## Question
 
@@ -21,14 +34,22 @@ Primary quantity: L*, the highest difficulty level L such that every level from 
 has a 95 per cent Wilson lower bound on the bot's win rate, pooled over both maps, above 0.5. A level
 that passes above a failed level does not raise L*. L* = 0 if level 1 fails.
 
+At 50 games per level a level passes with at least 32 wins (Wilson lower bound above 0.5 first at
+32/50). If the bot's true win rate at a level is 0.70 it passes with probability about 0.86; at 0.75,
+about 0.97; at 0.65, about 0.62; at 0.60, about 0.34. So H1 is well powered only if the bot wins at
+least about 70 per cent at level 4; a true rate between 0.5 and 0.65 will usually read as a fail.
+
 - H1: L* >= 4 (MediumHard). The bot beats the built-in AI up to at least level 4.
 - H0: L* <= 3. The bot does not reliably beat anything above Medium.
 
 ## Bots under test
 
-- Candidate: `ProtossMacroBot` in `bots/protoss_macro.py`, commit TBD-AT-FREEZE. Constants as
-  committed: `ATTACK_SUPPLY = 30`, `MAX_GATEWAYS = 3`. No tuning after the first evaluation game.
-- Baseline: none (this experiment establishes it). Control bot: a do-nothing bot (see Controls).
+- Candidate: `ProtossMacroBot` in `bots/protoss_macro.py`, at the frozen commit. Constants:
+  `ATTACK_SUPPLY = 30`, `MAX_GATEWAYS = 3`. Tuning history (gate 7): both were set by hand when the
+  bot was written in the scaffold commit (1f69ed6, 2026-11-30) and have never been tried against any
+  opponent, since no game has been played on this machine. Configurations tried before this
+  experiment: 1. No tuning after the first evaluation game.
+- Baseline: none (this experiment establishes it). Control bots: see Controls.
 
 ## Opponent pool
 
@@ -37,63 +58,82 @@ Built-in AI via python-sc2 `Computer(Race.Terran, Difficulty.<level>, AIBuild.Ra
 VeryHard (7). Level 7 is the strongest non-cheating level; levels 8 to 10 (CheatVision, CheatMoney,
 CheatInsane) are out of this experiment.
 
-Naming note: python-sc2 calls level 7 VeryHard; the literature summarised in
+Naming note: names differ between python-sc2 and the literature summarised in
 [docs/prior-art.md](../../docs/prior-art.md#b1-summary-interface-and-first-learned-policy-2026-12-01)
-calls level 7 Elite and level 6 VeryHard. Comparisons use the numeric level, never the name.
+(Sun et al. 2018, Table 2). By level: 4 is MediumHard in python-sc2 and Hard in Sun; 5 is Hard and
+Harder; 6 is Harder and VeryHard; 7 is VeryHard and Elite. Comparisons use the numeric level, never
+the name.
 
 Games per level: 50 (25 per map). No opponent is added or removed after the first game.
 
 ## Map pool
 
-- Simple64, from a Blizzard map pack (which pack: TBD-AT-FREEZE, confirmed at install), file hash
-  TBD-AT-FREEZE. Chosen for comparability with Pang et
-  al. 2018 and Liu et al. 2022 (Protoss vs Terran on Simple64).
-- AcropolisLE, from a Blizzard ladder map pack (which pack: TBD-AT-FREEZE), file hash
-  TBD-AT-FREEZE. A ladder map, to catch results that depend on the tiny Simple64 layout.
+- Simple64. Chosen for comparability with Pang et al. 2018 and Liu et al. 2022 (Protoss vs Terran on
+  Simple64).
+- AcropolisLE. A ladder map, to catch results that depend on the tiny Simple64 layout.
 
-Starting positions are set by the game from the seed; the harness records them per game. The frozen
-hash is the SHA-256 of each `.SC2Map` file. If either map file is missing, or its hash differs from the
-frozen one, the harness abstains with a message and plays nothing (gate 10).
+Map pack and SHA-256 of each `.SC2Map` file are in "Frozen values". The harness plays the exact file
+it hashed; if a map is missing, its hash differs, or two files share its name, it abstains with a
+message and plays nothing (gate 10). Starting positions are set by the game; the harness records
+them per game.
 
 ## Game count and seeds
 
-- Total games: at most 350 (7 levels x 2 maps x 25), plus the control games below.
-- Evaluation seeds: 1000 to 1349, assigned in order of (level, map, game index). Development seeds:
-  0 to 999. The two ranges never overlap.
-- StarCraft II game version: TBD-AT-FREEZE. python-sc2 (`burnysc2`) 7.3.0, as pinned in `uv.lock`.
+- Total games: at most 350 (7 levels x 2 maps x 25), plus 8 control games.
+- Evaluation seeds: 1000 to 1349, assigned in order of (level, map, game index). Control seeds: 1350
+  to 1357. Development seeds: 0 to 999 (the determinism check D0 uses 999). The ranges never overlap.
+- The game seed is passed to python-sc2 and also seeds Python's `random` (and NumPy's global RNG),
+  since the bot draws random units.
+- python-sc2 (`burnysc2`) 7.3.0, as pinned in `uv.lock`. Game version in "Frozen values", and
+  recorded per game.
 - Game time limit: 30 minutes of game time, after which the game is a tie (the SC2LE convention,
-  Vinyals et al. 2017). Not realtime. Games run one at a time.
+  Vinyals et al. 2017). Pang et al. 2018 used 15 minutes, so a slow win here could be a tie there;
+  game lengths are reported so that a 15-minute reading can be given as secondary. Not realtime.
+  Games run one at a time.
 
 ## Primary metric
 
 Win rate = wins / games per level, pooled over maps, with a 95 per cent Wilson interval
 (`bots.helpers.wilson_interval`). A tie, or an Undecided result, counts as a loss for the win rate;
 both are counted and reported. A crash, timeout or disconnect counts as a loss and is reported
-separately. Higher is better.
+separately; a bot exception during game start, which python-sc2 reports as a defeat, is recorded as
+a crash. Higher is better.
 
-Secondary (descriptive, not tested): win rate per level per map, median game length, and the
-win-condition mix from the replay audit.
+Secondary (descriptive, not tested): win rate per level per map, median game length, wins within 15
+minutes, and the win-condition mix from the replay audit.
 
 ## Stopping rule
 
-Fixed N per level. Control C1 is played first. Levels are then played in ascending order, all 50
-games of a level before the next.
-Registered early stop across levels: if a level ends with the Wilson upper bound below 0.2, the higher
-levels are not played and are recorded as not played. This assumes win rate does not rise with
-difficulty; the report states the assumption. No other look at results changes what is played.
+Fixed N per level. Order: D0, then C1 and C1b, then the levels in ascending order, all 50 games of a
+level before the next.
+
+Registered early stop across levels: if a level ends with the Wilson upper bound below 0.2 (at most
+4 wins of 50), the higher levels are not played and are recorded as not played. This assumes win
+rate does not rise with difficulty; the report states the assumption. Early stop cannot change L*:
+a level with at most 4 wins already fails the 32-win bar, so L* is fixed below it. No other look at
+results changes what is played.
+
 A harness failure (not a result) may stop the batch; a restart replays the affected level in full with
 the same seeds. The harness refuses to overwrite an existing results file, so a restart is a manual,
 logged step: the partial file is moved to `_evidence/` and named in the report.
 
 ## Controls
 
-- C1, do-nothing bot: a bot whose `on_step` does nothing, 5 games against VeryEasy on Simple64 (seeds
-  1350 to 1354). Expected 0 wins. Any win means the result recording is broken; the batch is void.
+- D0, determinism: before the batch, development seed 999 is played twice (macro bot vs VeryEasy on
+  Simple64). Result, game length and start positions are compared and written to
+  `_evidence/a1_determinism.txt`. If they differ, seeds are reported as labels for each game, not as
+  a guarantee that a game can be replayed, and the report says so.
+- C1, negative control: a bot that does nothing, 5 games against VeryEasy on Simple64 (seeds 1350 to
+  1354). Every game must end in a Defeat. Any win, tie, Undecided or crash means result recording is
+  broken; the batch is void.
+- C1b, positive control: the macro bot against the do-nothing bot, 3 games on Simple64 (seeds 1355
+  to 1357). The macro bot must win all 3; otherwise result recording is broken and the batch is void.
 - C2, result recording: the harness's offline `--quick` mode checks the result parser, the interval
-  code and the seed assignment on synthetic results, with no game.
-- C3, replay audit: 10 wins drawn at random (seeded) from the highest level with any wins. For each,
-  record how the game ended (all enemy structures destroyed, opponent left, time limit) and whether
-  the win depends on one exploit (a pathing bug, a stuck unit, a map quirk). Report the mix.
+  code, the seed plan, the control rules and the replay sampler on synthetic results, with no game.
+- C3, replay audit: up to 10 wins drawn at random (seed 4242) from all evaluation wins across all
+  levels; fewer if fewer exist, and the audited n is reported. For each, record how the game ended
+  (all enemy structures destroyed, opponent left, time limit) and whether the win depends on one
+  exploit (a pathing bug, a stuck unit, a map quirk). Report the mix by level.
 
 ## Multiple-testing accounting
 
@@ -103,7 +143,7 @@ per-map intervals are descriptive and carry no claim of significance.
 ## Kill criteria (any one ends the experiment)
 
 - K1. Crash, timeout or disconnect rate above 5 per cent of games: result not interpretable.
-- K2. C1 records any win for the do-nothing bot: recording broken, batch void.
+- K2. C1 records anything but Defeat, or C1b anything but three wins: recording broken, batch void.
 - K3. The replay audit finds that more than half of the audited wins rest on a single exploit: L* is
   not reported as strength.
 
@@ -113,23 +153,32 @@ L* itself has no kill criterion: H0 standing is a result, not a failure.
 
 If H0 stands (L* <= 3), bank in LEARNINGS: the per-level win rates with intervals, the level where the
 bot stops winning, and the replay-audit mix, as the baseline B1 has to beat. At 50 games per level the
-Wilson half-width near a 0.5 win rate is about 0.14, so differences smaller than that between levels
+Wilson half-width near a 0.5 win rate is about 0.13, so differences smaller than that between levels
 are not resolved. A larger follow-up is justified only to place L* more precisely, not to rescue H1.
 
 ## Modes
 
-`--quick` runs offline checks with no game (C2). `--full` plays the registered batch once and writes
-`a1_macro_vs_builtin_results.csv`, one row per game: kind (eval or C1), seed, map, level, opponent,
-start positions, result, game length, crash flag, StarCraft II base build, python-sc2 version and bot
-commit (gate 5). `--full` refuses to run unless the title says FROZEN, StarCraft II and both maps are
-present with the frozen hashes, and the repo has no modified tracked files, so the recorded commit is
-the code that ran.
+- `--quick`: offline checks with no game (C2).
+- `--determinism`: D0 only.
+- `--full`: D0 must already be recorded; plays C1, C1b and the registered levels once, and writes
+  `a1_macro_vs_builtin_results.csv`, one row per game: kind (eval, C1 or C1b), seed, map, level,
+  opponent, start positions, result, game length, crash flag, StarCraft II game version, python-sc2
+  version and bot commit (gate 5).
 
-## Before freezing
+Both game modes refuse to run unless StarCraft II and both maps are present with the frozen hashes,
+no TBD-AT-FREEZE remains, and the freeze-commit check passes; `--full` also requires the FROZEN title
+and the D0 evidence file.
 
-- Install StarCraft II and the two map packs ([SETUP.md](../../SETUP.md)); record game version and map
-  hashes here.
-- Harness written: [a1_macro_vs_builtin.py](a1_macro_vs_builtin.py), `--quick` passing, `--full`
-  refusing while not frozen (2026-12-01).
-- Run a pre-run adversary pass (`_a1_macro_vs_builtin_preRun_adversary.md`).
-- Fill every TBD-AT-FREEZE field, change the title to FROZEN, and commit before the first game.
+## Freeze sequence
+
+Done:
+- Harness written: [a1_macro_vs_builtin.py](a1_macro_vs_builtin.py), revised for the adversary fixes.
+- Pre-run adversary pass: 2026-12-01, PASS_WITH_FIXES; fixes applied in this revision and the harness.
+
+To do, in this order:
+1. Install StarCraft II and the two map packs ([SETUP.md](../../SETUP.md)).
+2. A short adversary re-check of the fixes.
+3. Fill "Frozen values": "Commit at freeze" is HEAD at this point (bots and harness final), plus the
+   game version, map packs and hashes. Commit with the title still DRAFT.
+4. Run D0 (`--determinism`) and commit `_evidence/a1_determinism.txt`.
+5. Set the title to `(FROZEN YYYY-MM-DD)` and commit. Only then run `--full`.
