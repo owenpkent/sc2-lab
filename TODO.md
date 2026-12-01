@@ -27,7 +27,8 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
   Zeta process). AlphaStar claims verified against the author manuscript 2026-11-30.
 - [x] Research pipeline ported from synapse ([research/README.md](research/README.md)).
 - [x] Ran `alphastar-league` through all rounds: [52 checked claims](docs/research/alphastar-league.md).
-- [ ] Semantic Scholar needs a free API key, or drop its seeds (every request got HTTP 429).
+- [ ] Semantic Scholar key requested 2026-11-30 (backlog). When it arrives: Owen sets `S2_API_KEY`,
+  then re-fetch `alphastar-league` and add any new sources to the claims.
 - [ ] Question: SMAC, SMACv2 and SMAX as cheap testbeds (scale, speed, what each benchmark measures).
 - [x] First sweep note: [existing code and materials](notes/sweeps/existing_work_2026-11-30.md).
 - [ ] Decide on ares-sc2 (MIT, but requires GPL-3.0 cython-extensions-sc2) before any bot upload.
