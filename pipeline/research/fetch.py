@@ -14,6 +14,7 @@ import hashlib
 import html
 import io
 import json
+import os
 import re
 import sqlite3
 import time
@@ -409,11 +410,14 @@ def s2_tier(p):
 
 
 def seed_semanticscholar(query, n):
-    """Graph API paper search, no key. A 429 is retried with backoff in `get`; if it persists
-    the seed fails, is recorded with its error, and the fetch carries on with the next seed."""
+    """Graph API paper search. Uses `S2_API_KEY` from the environment if set (1 request a
+    second), otherwise the shared keyless pool. A 429 is retried with backoff in `get`; if it
+    persists the seed fails, is recorded with its error, and the fetch carries on."""
+    key = os.environ.get("S2_API_KEY")  # optional; never stored or logged
     data = get(
         "https://api.semanticscholar.org/graph/v1/paper/search",
         params={"query": query, "limit": n, "fields": S2_FIELDS},
+        headers={"x-api-key": key} if key else {},
     ).json()
     papers = data.get("data") or []
     docs = []

@@ -62,6 +62,13 @@ the re-check brief. Semantic Scholar refused every request (HTTP 429) without an
 
 A claim from a `grey` doc must say "reported by". OpenAlex, Semantic Scholar and Crossref set `primary` when they find a journal or conference venue; an arXiv copy found without one is `preprint`. Do not relabel the tier by hand.
 
+## Semantic Scholar key
+
+Without a key, Semantic Scholar shares one rate-limited pool among all keyless users and often
+answers HTTP 429. With a free key, set it as the user environment variable `S2_API_KEY` (never in
+the repo, never in chat); `fetch` then sends it as `x-api-key`. Request one at
+https://www.semanticscholar.org/product/api#api-key-form.
+
 ## Local PDFs
 
 For a paper you hold as a file (an author manuscript, say): `add <slug> pdf:<path> --as doi:<doi>` or `--as arxiv:<id>`. The text is extracted with pypdf, one paragraph per line with a `[page N]` line before each page. The doc is stored under the DOI or arXiv id given to `--as`, never under the local path, and the path is not written to any tracked file (run records, reading lists, rendered pages). Keep the PDFs in `research/pdfs/`, which is gitignored. A PDF with no text layer is refused: read page images yourself and keep the notes outside the claims workflow, because `verify` can only check quotes against cached text.
