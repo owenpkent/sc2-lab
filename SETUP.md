@@ -59,6 +59,19 @@ Large-scale training needs Blizzard's headless Linux build of StarCraft II (no g
 copies at once) and JAX for SMAX. On this Windows PC both run inside WSL 2, installed 2026-12-01:
 WSL 3.0.5, kernel 6.18, Ubuntu 26.04 LTS, the RTX 5090 visible through the Windows NVIDIA driver (no
 Linux driver inside WSL). `%UserProfile%\.wslconfig` caps WSL at 16 processors and 32 GB
-(`[wsl2]`, `processors=16`, `memory=32GB`); run `wsl --shutdown` after changing it. Still to do:
-clone this repo inside the distro (`~/src/sc2-lab`) with its own `uv sync`, and put the game at
-`~/StarCraftII` with `SC2PATH` pointing there.
+(`[wsl2]`, `processors=16`, `memory=32GB`); run `wsl --shutdown` after changing it. The repo is cloned inside the
+distro at `~/src/sc2-lab`; uv is installed there.
+
+SMAX (JAX) runs from a separate venv, `~/venvs/marl` (Python 3.12), outside the repo's lock:
+
+```
+uv venv --python 3.12 ~/venvs/marl
+uv pip install --python ~/venvs/marl/bin/python "jax[cuda12]" jaxmarl
+```
+
+Installed 2026-12-01: jax and jaxlib 0.12.1, jaxmarl 0.2.0, flax 0.12.12. Smoke check:
+`scripts/smax_smoke.py` (JAX sees `CudaDevice(id=0)`; 64 SMAX `3m` envs reset and step). When the GPU
+is shared (UE5, a game), cap JAX with `XLA_PYTHON_CLIENT_PREALLOCATE=false` and
+`XLA_PYTHON_CLIENT_MEM_FRACTION=0.12` (about 4 GB) and run under `nice`.
+
+Still to do: the headless Linux game at `~/StarCraftII` with `SC2PATH` pointing there.

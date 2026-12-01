@@ -10,8 +10,9 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
 - [ ] Download the ladder map pack into `<SC2>/Maps` and confirm `run_local.py` finds a map.
 - [ ] First smoke game: `scripts/run_local.py --difficulty veryeasy`; only when Owen says go.
 - [x] WSL 2 installed 2026-12-01 (Ubuntu 26.04, GPU visible, capped at 16 threads and 32 GB).
-- [ ] Inside WSL: clone the repo, `uv sync`, JAX with CUDA and JaxMARL for SMAX; later the headless
-  Linux SC2 build (see [SETUP.md](SETUP.md#6-headless-linux-later)).
+- [x] Inside WSL: repo cloned, uv, JAX 0.12.1 with CUDA and JaxMARL 0.2.0 in `~/venvs/marl`; SMAX
+  smoke test passes on the GPU ([scripts/smax_smoke.py](scripts/smax_smoke.py)).
+- [ ] Later: the headless Linux SC2 build in WSL (see [SETUP.md](SETUP.md#6-headless-linux-later)).
 
 ## Candidate frames (not registered)
 
