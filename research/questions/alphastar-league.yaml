@@ -1,0 +1,54 @@
+slug: alphastar-league
+title: AlphaStar league training and its published ablations
+question: >-
+  How does AlphaStar's league training work: which agent roles exist (main agents, main
+  exploiters, league exploiters), how are opponents chosen (prioritised fictitious self-play),
+  how is the strategy statistic z used to condition and diversify agents, and what limits on
+  the game interface (APM caps, camera, delays) did the authors apply? What do the published
+  ablations and follow-up work say about each part?
+scope:
+  in:
+    - AlphaStar league structure, agent roles and the matchmaking rule (PFSP)
+    - the strategy statistic z, its use in conditioning and imitation, and its effect on diversity
+    - exploiter agents and their effect on robustness
+    - interface and action-rate limits used in the StarCraft II evaluation
+    - supervised and imitation pretraining that seeds league agents
+    - independent reproductions, reimplementations and ablations of these parts
+  out:
+    - other games, except where a paper compares directly with AlphaStar
+    - Dota 2 and OpenAI Five, except as an explicit comparison with the AlphaStar league
+    - scripted bots and built-in AI without learned policies
+    - hardware, TPU and infrastructure details unrelated to league design
+created: 2026-11-30
+tiers_allowed: [primary, book, preprint]
+exclusions:
+  - grey sources (blogs, slides, talk transcripts) support text claims only
+  - documents without retrievable text are not cited
+seeds:
+  - source: arxiv
+    query: AlphaStar league training exploiters StarCraft
+    max_docs: 10
+  - source: arxiv
+    query: prioritized fictitious self-play StarCraft II league
+    max_docs: 8
+  - source: arxiv
+    query: StarCraft II strategy statistic z conditioning diversity agents
+    max_docs: 8
+  - source: arxiv
+    query: StarCraft II agent action rate limits camera interface human
+    max_docs: 6
+  - source: openalex
+    query: AlphaStar grandmaster level StarCraft II multi-agent reinforcement learning league
+    max_docs: 10
+  - source: openalex
+    query: league training exploiters population-based self-play StarCraft
+    max_docs: 8
+  - source: semanticscholar
+    query: AlphaStar league training exploiter agents StarCraft II
+    max_docs: 10
+  - source: semanticscholar
+    query: prioritized fictitious self-play population training
+    max_docs: 8
+  - source: crossref
+    query: Grandmaster level in StarCraft II using multi-agent reinforcement learning
+    max_docs: 5

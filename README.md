@@ -12,6 +12,12 @@ macro bot ([bots/protoss_macro.py](bots/protoss_macro.py)), a local runner
 process files ([CLAUDE.md](CLAUDE.md), [PHASE_STATE.md](PHASE_STATE.md), [TODO.md](TODO.md),
 [experiments/LEARNINGS.md](experiments/LEARNINGS.md)).
 
+Literature questions run through a claim-checked research pipeline adapted from the author's synapse
+repo ([research/README.md](research/README.md)): sources from arXiv, OpenAlex, Crossref and Semantic
+Scholar are cached, every claim carries a verbatim quote that is checked mechanically, a second agent
+judges whether the quote supports the claim, and the page in `docs/research/` is generated. Verified
+AlphaStar notes are in [docs/prior-art.md](docs/prior-art.md).
+
 ## Run
 
 ```

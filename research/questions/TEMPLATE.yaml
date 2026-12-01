@@ -1,0 +1,31 @@
+# Copy to research/questions/<slug>.yaml and fill in. Quote any list item that contains ": ".
+slug: short-kebab-case-name
+title: Plain title for the rendered page
+question: >-
+  One or two sentences. What exactly do we want to know, and about what?
+scope:
+  in:
+    - what counts as on topic
+  out:
+    - what is excluded, such as other games or other algorithm families
+created: 2026-01-01
+# primary: journal or conference paper. book: books and chapters.
+# preprint: arXiv without a matched venue. grey: blogs, web pages, slides, talks.
+tiers_allowed: [primary, book, preprint]
+exclusions:
+  - grey sources support text claims only, and the claim must say "reported by"
+  - documents without retrievable text are not cited
+# A seed is {source, query, max_docs}. source: arxiv, openalex, crossref, semanticscholar.
+seeds:
+  - source: arxiv
+    query: free words are ANDed; use all:"exact phrase" or ti:/abs:/au: for precision
+    max_docs: 10
+  - source: openalex
+    query: free text search
+    max_docs: 10
+  - source: semanticscholar
+    query: free text search
+    max_docs: 10
+  - source: crossref
+    query: free text search
+    max_docs: 10

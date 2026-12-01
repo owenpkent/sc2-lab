@@ -15,7 +15,7 @@ State lives in files, not in chat. A fresh session must be able to pick up from
    for the active frame.
 2. **Plan**: pick one item. If it is a new question, a prior-art sweep comes first.
 3. **Execute**: delegate well-specified chunks to role agents ([.claude/agents/](.claude/agents/)):
-   surveyor (sweeps), builder (bots and experiments to a frozen pre-registration), verifier (independent
+   surveyor (sweeps, through the research pipeline in [research/README.md](research/README.md)), builder (bots and experiments to a frozen pre-registration), verifier (independent
    recomputation of a headline number), adversary (falsification). Keep design and synthesis in the main loop.
 4. **Synthesize**: dossier updated, LEARNINGS entry drafted (PROPOSED), adversary pass, fixes applied,
    entry banked.
@@ -55,7 +55,7 @@ a successor frame is registered (frameless-window guard).
 
 ## Escalate to Owen
 
-Installing or launching StarCraft II, spending money, downloading PDFs, anything outward-facing
+Installing or launching StarCraft II or WSL 2, spending money, downloading PDFs, anything outward-facing
 (submitting to aiarena.net, publishing, posting), a frame registration or closure, and any result that
 would be a publication candidate.
 

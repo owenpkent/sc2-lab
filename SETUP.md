@@ -48,3 +48,11 @@ pre-registration for the batch is committed.
 `run.py` and `ladder.py` follow the AI Arena template: the ladder runs `python run.py --LadderServer ...`.
 To submit, zip the repo contents the bot needs (`run.py`, `ladder.py`, `bots/`) with `run.py` at the zip
 root, and upload on aiarena.net. Submission is Owen's decision.
+
+## 6. Headless Linux (later)
+
+Large-scale training needs Blizzard's headless Linux build of StarCraft II (no graphics, fast, many
+copies at once) and JAX for SMAX. On this Windows PC both run inside WSL 2, which is not installed
+yet. Plan when it goes in: Ubuntu 24.04, WSL capped at 16 threads and 32 GB, the Windows NVIDIA
+driver only (no Linux driver inside WSL), this repo cloned inside the distro (`~/src/sc2-lab`) with
+its own `uv sync`, and the game at `~/StarCraftII` with `SC2PATH` pointing there.

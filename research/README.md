@@ -1,0 +1,108 @@
+# Research workflow
+
+Agents read and extract claims. Scripts fetch, verify and render. An agent may only cite a document that is in the cache, and every claim carries an exact quote from the cached text.
+
+The procedure and the failure-mode list are adapted from the author's synapse repo. Nothing here is specific to one subject. To run a new question, copy `research/questions/TEMPLATE.yaml`, change the seeds, and work through the steps. The agent briefs in [Briefs](#briefs) are templates: fill in the slug and the subject and send them as they stand.
+
+This is the literature layer. It feeds the prior-art sweep in [../docs/prior-art.md](../docs/prior-art.md) and the citation discipline in [../CLAUDE.md](../CLAUDE.md). A rendered claim counts as `[VERIFIED-AT-SOURCE]`: the quote was checked against the cached source text, and a second agent judged that it supports the claim.
+
+All commands run from the repo root: `uv run python -X utf8 pipeline/research/run.py <command>`. `-X utf8` stops a Greek letter or minus sign in a cached text from crashing the Windows console.
+
+Commands: `fetch`, `add`, `show <doc_id> [--find TERM] [--context N] [--width N]`, `find-all TERM [--slug SLUG] [--limit N]`, `verify`, `render`, `status`.
+
+## Steps
+
+1. **Question.** Copy `research/questions/TEMPLATE.yaml`. Set `slug`, `title`, `question`, `scope` (in, out), `tiers_allowed`, `exclusions` and `seeds`. A seed is `{source, query, max_docs}` with source one of `arxiv`, `openalex`, `semanticscholar`, `crossref`. Free words in an arXiv query are ANDed; use `all:"exact phrase"`, `ti:`, `abs:` or `au:` for precision. Put `arxiv` seeds first: when the same paper arrives twice, the first copy wins unless a later copy has more text (full text over abstract over metadata). A later full-text copy replaces the stored row and `fetch` or `add` prints a warning naming the old id; repoint any claims citing it, since `verify` fails on them until you do. A later copy with a better tier (a venue found for an arXiv paper) lifts the stored tier.
+2. **Fetch.** `fetch research/questions/<slug>.yaml`. Fills the `research_docs` table in `data/research.sqlite`, writes `research/runs/<slug>/<date>.json` (queries, counts, doc ids, hashes) and `research/runs/<slug>/reading-list.md`. It prints a flushed `seed i/n` line as each seed finishes and rewrites the run record after every seed, so an interrupted fetch still leaves a usable log with `complete: false`. A failed seed (for example a persistent 429 from Semantic Scholar) is recorded with its error and the fetch carries on. Requests are rate limited per host and run one at a time, so start a long fetch in the background and use `status <slug>` to see how far it got.
+3. **Read (agent).** Open the reading list. Use `show <doc_id> --find TERM --context 1 --width 300` to read only the text around each match. `--width` is the window in characters centred on each match (overlapping windows in one paragraph are merged) and `--context` adds neighbouring paragraphs. To learn which cached documents mention a term, run `find-all TERM [--slug SLUG] [--limit N]`: one line per document (id, tier, kind, title, match count, snippet), most matches first. Never dump whole papers. Found a paper yourself? `add <slug> arxiv:<id>` (stores the PDF full text), `add <slug> doi:<doi>`, `add <slug> <URL>` (stored as grey), or `add <slug> pdf:<path> --as doi:<doi>` for a PDF you hold locally (see [Local PDFs](#local-pdfs)). Then cite it.
+4. **Extract (agent).** Write `research/claims/<slug>.yaml`:
+
+   ```yaml
+   slug: <slug>
+   open_questions: [what is still unsourced]
+   claims:
+     - id: c1
+       section: League structure
+       claim: one plain-language statement
+       value: 3              # optional, numbers only here
+       unit: agent roles     # optional
+       doc_id: arxiv:1234.56789
+       quote: exact words copied from the cached text
+       entailed: unchecked
+   ```
+
+5. **Verify.** `verify <slug>`. Checks per claim: the doc is cached; the quote is in the stored text (whitespace, case, dashes and quotes normalised); a stored DOI resolves via Crossref to a matching title and year (arXiv-only docs have no DOI check); the tier rule holds. Results are written back as `checks` and `verified`. Exit code is nonzero if any claim fails. Fix the claim or fetch a better source, then re-run.
+6. **Entailment (a different agent).** A second agent reads each quote and decides whether the claim follows from it, then sets `entailed: "yes"` or `"no"` and leaves a `note` saying why for each "no". Re-run `verify`. Only `verified` and `entailed: "yes"` claims render as facts. The checker must not be the agent that wrote the claims: an agent handed its own work waves it through, because it reads the quote with the claim already in mind and fills the gaps without noticing. Every quote in a claims file is a real passage from a real paper, so the mechanical checks pass; this step is where over-reach is caught. Brief the checker to be sceptical rather than confirmatory, and give it the specific faults listed below.
+7. **Repair.** Send the rejected claims back, with the checker's notes. Often the source does support the claim and the fix is a wider quote, not a changed claim. Where no single passage carries it, narrow the claim and move the dropped part to `open_questions`; where nothing supports it, delete it and record the gap. Never keep a claim alive by making it vacuous. Set `entailed: unchecked` on everything touched.
+8. **Re-check (a third agent).** Judge the repairs on their merits, because a quote widened until it merely surrounds the claim is still a failure. Stop after this round: delete anything still failing and record it as an open question.
+9. **Render.** `render <slug>` writes `docs/research/<slug>.md`. Never hand-edit it. The page shows only verified and entailed claims, grouped by section with source links, states how many claims were excluded, and ends with the open questions. Claims from preprints carry a visible preprint label. `status <slug>` shows counts of docs, claims, verified and entailed, and whether the last fetch finished.
+
+Budget three rounds of agent work per question, not one. Expect a repair round: a first pass of claims routinely loses a meaningful share at the entailment step, and naming the failure modes in the extraction brief reduces that share without removing it.
+
+## Tiers
+
+| Tier | What | May carry a numeric `value` |
+| --- | --- | --- |
+| `primary` | Peer-reviewed journal or conference paper | yes |
+| `book` | Book or chapter | yes |
+| `preprint` | arXiv with no matched venue | yes, and the page labels it a preprint |
+| `grey` | Blogs, web pages, slides, talk transcripts | no, text claims only |
+
+A claim from a `grey` doc must say "reported by". OpenAlex, Semantic Scholar and Crossref set `primary` when they find a journal or conference venue; an arXiv copy found without one is `preprint`. Do not relabel the tier by hand.
+
+## Local PDFs
+
+For a paper you hold as a file (an author manuscript, say): `add <slug> pdf:<path> --as doi:<doi>` or `--as arxiv:<id>`. The text is extracted with pypdf, one paragraph per line with a `[page N]` line before each page. The doc is stored under the DOI or arXiv id given to `--as`, never under the local path, and the path is not written to any tracked file (run records, reading lists, rendered pages). Keep the PDFs in `research/pdfs/`, which is gitignored. A PDF with no text layer is refused: read page images yourself and keep the notes outside the claims workflow, because `verify` can only check quotes against cached text.
+
+## Rules for agents
+
+- Cite only documents in the cache. No claims from search snippets, memory or guessed DOIs; the verifier cannot check what is not cached.
+- The quote must be copied from `show` output, not paraphrased. Keep it short and specific.
+- Grey sources support text claims only, and the claim text must say "reported by". Do not mix blog posts or talks in with papers; the tier field keeps them apart.
+- One claim per fact. State the condition (map, race, opponent pool, training budget, game version) in the claim.
+- Put every gap in `open_questions` rather than softening a claim. Unsourced claims are removed, not hedged.
+- No em dashes, including inside a quote: where a source prints one, use a hyphen, which the verifier normalises.
+- Quote any YAML list item containing `": "`, in `open_questions`, `exclusions` or `scope`. Unquoted, YAML parses it as a dict: either the file fails to load, or the entry would reach the page as a raw repr. `render` refuses rather than printing one.
+- A claim cannot assert what a document does NOT say. An absence needs text outside the quote, so no quote can carry it. Record absences in `open_questions`.
+- Name a paper by author and year. Any other label in the claim (a paper title, a named agent, "the large-scale setting") must be in the quote.
+- Checkers set `entailed` one claim at a time. A script that sets "yes" in bulk is a rubber stamp, not a check. A verdict that arrives faster than the claims could be read is not a verdict.
+- Run one command at a time. Requests are rate limited per host, with no keys, and no name or email in requests.
+- A paper reports its own setup. An abstract states the headline result; the caveats (single map, one race, a particular opponent pool, a fixed seed count) are usually in the body. Prefer full text.
+
+### The failure modes that get claims rejected
+
+Put them in the extraction brief, not just the checker's.
+
+1. **The quote stops one sentence short.** The claim leans on the next sentence for a condition, a sample size, a caveat or a subject. The single most common fault, and it survives being warned about.
+2. **A dropped hedge.** The source says "may", "approximately", "in our experiments", "estimated"; the claim states it flat.
+3. **Citing presented as reporting.** The quote is the paper summarising someone else's result (related work, background), but the claim reads as that paper's finding.
+4. **Unstated specifics.** A number, unit, map, race, opponent, game version or hyperparameter that is in the paper somewhere but not in the quoted span.
+5. **Generalising past the condition.** The quote names one experiment; the claim speaks generally.
+6. **Asserting an absence.** No quote can show that a document does not say something.
+7. **A quote spanning a topic change.** The words are all present but the part carrying the claim is about something else.
+
+## Briefs
+
+Templates for the three agent rounds. Replace `<slug>` and the bracketed parts.
+
+**Extract.** Read CLAUDE.md and research/README.md first; the README is the procedure. Write `research/questions/<slug>.yaml`, run `fetch`, read with `show --find --width 200` and `find-all`, then write `research/claims/<slug>.yaml` with `entailed: unchecked` on every claim. Do not set `entailed` yourself; a different agent does that. Quote discipline: the quote alone must carry the claim, including every number, unit, map, race, opponent and hedge. Read the failure-mode list in the README and avoid all seven. A claim that fails entailment is worse than one you did not write. Put every gap in `open_questions`. Run `verify <slug>` and fix mechanical failures. Do not edit any page.
+
+**Check.** You are the second, independent agent. A different agent wrote these claims; judge them sceptically and do not rewrite them to pass. For each claim ask only: reading the quote alone, does it support the claim exactly as written? Set `entailed: "yes"` or `"no"` and leave a `note` on every "no". Mark "no" for any of the seven failure modes in the README. Use `show <doc_id> --find TERM --context 1` to test attribution where a quote reads like related work. Report the counts, every "no" with its reason in one line, and whether any section was systematically over-reaching. Be blunt; a report that says everything is fine is only useful if it is true.
+
+**Repair.** An independent checker rejected these claims and left a note on each. Often the source does support the claim and the fix is a wider quote, not a changed claim. In order of preference: widen or replace the quote; narrow the claim and move the dropped part to `open_questions`; split a claim that bundles two findings; delete it and record the gap. Never keep a claim alive by making it vacuous, and do not hunt for a quote that nearly fits. Set `entailed: unchecked` on everything you touch.
+
+## Where things live
+
+| Path | Role |
+| --- | --- |
+| `research/questions/` | Question files (input); `TEMPLATE.yaml` to copy |
+| `research/claims/` | Claims files (agents write, `verify` annotates) |
+| `research/runs/<slug>/` | Run records and reading list |
+| `research/pdfs/` | Local PDFs for `add pdf:`. Gitignored. Cite the paper, never the local path |
+| `docs/research/<slug>.md` | Rendered page (generated, never hand-edited) |
+| `data/research.sqlite`, table `research_docs` | The document cache (gitignored) |
+| `pipeline/research/` | `fetch.py`, `verify.py`, `render.py`, `run.py` |
+
+The `slug` column of `research_docs` holds a comma-separated list, so one cached document can serve several questions.
+
+Dependencies: `requests`, `pyyaml` and `pypdf` (dev group). No API keys, no accounts, no paid services.

@@ -6,19 +6,25 @@ KEEP TO ROUGHLY ONE SCREEN. Amend "Current state" in place; rotate superseded pa
 
 ## Current state (2026-11-30)
 
-**Scaffold only.** Process skeleton ported from quant-research, a minimal Protoss macro bot
-(`bots/protoss_macro.py`), local runner, AI Arena ladder entry, tests. StarCraft II is not installed, no
-game has been played, no frame is registered, LEARNINGS is empty.
+**Scaffold plus literature.** Process skeleton ported from quant-research, a minimal Protoss macro bot
+(`bots/protoss_macro.py`), local runner, AI Arena ladder entry, tests. AlphaStar claims in
+[docs/prior-art.md](docs/prior-art.md) are verified against the author manuscript. A research pipeline
+adapted from Owen's synapse repo ([research/README.md](research/README.md)) makes claim-checked pages;
+first question drafted (`alphastar-league`), not yet run. Lecture audio and transcripts are held
+locally, untracked.
 
-**Frameless-window guard in force.** Next decision (Owen): install StarCraft II ([SETUP.md](SETUP.md)),
-then register the first frame (a prior-art sweep, then a baseline pre-registration for the macro bot vs
-built-in difficulties).
+StarCraft II and WSL 2 are not installed, no game has been played, no frame is registered, LEARNINGS
+is empty. Owen is not ready to install WSL yet (2026-11-30).
+
+**Frameless-window guard in force.** Next decisions (Owen): run the `alphastar-league` question, or
+install StarCraft II ([SETUP.md](SETUP.md)) and register the first frame (baseline pre-registration
+for the macro bot vs built-in difficulties).
 
 ## Last verified state
 
 - Tests: `uv run python tools/run_all_checks.py` (2026-11-30): ruff, pytest, style gate all passing.
 - Last LEARNINGS: none yet (next is #1).
-- Git: `main`, local only, no remote.
+- Git: `main`, public at github.com/owenpkent/sc2-lab.
 
 ## Falsifiability triggers (live)
 

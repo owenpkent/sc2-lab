@@ -9,6 +9,8 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
   ([SETUP.md](SETUP.md)).
 - [ ] Download the ladder map pack into `<SC2>/Maps` and confirm `run_local.py` finds a map.
 - [ ] First smoke game: `scripts/run_local.py --difficulty veryeasy`; only when Owen says go.
+- [ ] Later: WSL 2 for the headless Linux SC2 build and JAX/SMAX (Owen not ready, 2026-11-30;
+  see [SETUP.md](SETUP.md#6-headless-linux-later)).
 
 ## Candidate frames (not registered)
 
@@ -21,8 +23,12 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
 
 ## Open: literature
 
-- [ ] Fill [docs/prior-art.md](docs/prior-art.md) (Nature paper, AlphaStar presentation, MARL book,
-  Zeta process).
+- [x] Fill [docs/prior-art.md](docs/prior-art.md) (Nature paper, AlphaStar presentation, MARL book,
+  Zeta process). AlphaStar claims verified against the author manuscript 2026-11-30.
+- [x] Research pipeline ported from synapse ([research/README.md](research/README.md)).
+- [ ] Run `research/questions/alphastar-league.yaml` through all rounds (extract, check, repair,
+  re-check, render). Add the Nature manuscript with `add ... pdf:<path> --as doi:10.1038/s41586-019-1724-z`.
+- [ ] Question: SMAC, SMACv2 and SMAX as cheap testbeds (scale, speed, what each benchmark measures).
 - [ ] First sweep note in `notes/sweeps/` (create the directory when the first sweep lands).
 
 ## Standing lanes

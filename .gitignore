@@ -11,3 +11,5 @@ replays/*
 *.pptx
 experiments/**/_cache/
 references/lectures/
+data/
+research/pdfs/

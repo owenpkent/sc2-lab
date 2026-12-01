@@ -66,6 +66,12 @@ The owner is Owen, a wheelchair user with muscular dystrophy.
 - WebFetch summaries are a small model's reading and can confabulate. Load-bearing claims get a second
   fetch or a primary-text read. Count confabulation catches in the adversary report.
 - No PDF downloads without Owen's approval; PDFs and decks are gitignored, the index is the tracked artifact.
+  Exception: the research pipeline may fetch open-access arXiv PDFs to cache their text
+  (`add arxiv:<id>`); the text goes into the gitignored cache and the PDF is not kept.
+- **Literature questions go through the research pipeline** ([research/README.md](research/README.md)):
+  question file, cached sources, claims tied to verbatim quotes, mechanical `verify`, then an
+  entailment check by a different agent, then a generated page in `docs/research/`. A rendered claim
+  counts as `[VERIFIED-AT-SOURCE]`. Never hand-edit a rendered page.
 
 ## Evidence rule
 
@@ -75,7 +81,8 @@ Never cite into the scratchpad or `replays/`, which are untracked.
 
 ## Game and data
 
-- StarCraft II is NOT installed on this machine yet. Never launch a game until [SETUP.md](SETUP.md) is done
+- StarCraft II is NOT installed on this machine yet, and neither is WSL 2 (needed later for Blizzard's
+  headless Linux build and for JAX/SMAX). Never launch a game until [SETUP.md](SETUP.md) is done
   and Owen has said so. Tests must run without the game.
 - Replays go under `replays/` (gitignored). Only summaries (win counts, seeds, versions) are tracked.
 - Terms: Blizzard's AI and Machine Learning License covers API use; do not redistribute maps or replays.
@@ -90,6 +97,8 @@ Never cite into the scratchpad or `replays/`, which are untracked.
 | [OPERATIONS.md](OPERATIONS.md) | Session loop, verification stack, cadences. |
 | [SETUP.md](SETUP.md) | Install SC2, maps, `SC2PATH`, uv commands. |
 | [docs/prior-art.md](docs/prior-art.md) | Prior-art notes. |
+| [research/README.md](research/README.md) | Research pipeline: procedure, agent briefs, failure modes. |
+| `docs/research/` | Generated, claim-checked pages, one per question. |
 | [experiments/README.md](experiments/README.md) | Experiment layout, ids, file set. |
 
 ## Conventions
