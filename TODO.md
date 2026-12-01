@@ -29,7 +29,8 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
 - [ ] Run `research/questions/alphastar-league.yaml` through all rounds (extract, check, repair,
   re-check, render). Add the Nature manuscript with `add ... pdf:<path> --as doi:10.1038/s41586-019-1724-z`.
 - [ ] Question: SMAC, SMACv2 and SMAX as cheap testbeds (scale, speed, what each benchmark measures).
-- [ ] First sweep note in `notes/sweeps/` (create the directory when the first sweep lands).
+- [x] First sweep note: [existing code and materials](notes/sweeps/existing_work_2026-11-30.md).
+- [ ] Decide on ares-sc2 (MIT, but requires GPL-3.0 cython-extensions-sc2) before any bot upload.
 
 ## Standing lanes
 
