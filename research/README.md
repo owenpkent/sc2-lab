@@ -39,6 +39,18 @@ Commands: `fetch`, `add`, `show <doc_id> [--find TERM] [--context N] [--width N]
 
 Budget three rounds of agent work per question, not one. Expect a repair round: a first pass of claims routinely loses a meaningful share at the entailment step, and naming the failure modes in the extraction brief reduces that share without removing it.
 
+## Runs so far
+
+**alphastar-league (2026-11-30).** 20 documents cached (7 full text). 53 claims extracted; 12 failed
+entailment on first pass (23 per cent), mostly unstated specifics (an abbreviation expanded outside
+the quote, a unit, a descriptor) and quotes stopping short of their subject. The orchestrator sent
+two more back: one stated a step count garbled by the PDF text layer, one leaned on context just
+outside its quote. Repair widened 11 quotes, narrowed 2 claims and deleted 1 out-of-scope claim; the
+re-check passed all 13 repairs and agreed with all 12 of a random audit of first-pass "yes" verdicts.
+52 claims render. Both checkers first tried to set verdicts with one bulk edit; auto mode blocked it
+and each then judged claim by claim. Expect that, and keep the audit of a sample of "yes" verdicts in
+the re-check brief. Semantic Scholar refused every request (HTTP 429) without an API key.
+
 ## Tiers
 
 | Tier | What | May carry a numeric `value` |
@@ -65,6 +77,8 @@ For a paper you hold as a file (an author manuscript, say): `add <slug> pdf:<pat
 - Quote any YAML list item containing `": "`, in `open_questions`, `exclusions` or `scope`. Unquoted, YAML parses it as a dict: either the file fails to load, or the entry would reach the page as a raw repr. `render` refuses rather than printing one.
 - A claim cannot assert what a document does NOT say. An absence needs text outside the quote, so no quote can carry it. Record absences in `open_questions`.
 - Name a paper by author and year. Any other label in the claim (a paper title, a named agent, "the large-scale setting") must be in the quote.
+- A system name that appears in the cited paper's own title (TStarBot-X, mini-AlphaStar, SCC) identifies the study, like author and year, so it may sit outside the quote. A system named only elsewhere still needs to be in the quote.
+- Never state a number the PDF text layer has garbled. Superscripts are lost in extraction, so 10^10 reads as "1010" and 2x10^9 as "2x109". Leave the number out of the claim and record it in `open_questions`.
 - Checkers set `entailed` one claim at a time. A script that sets "yes" in bulk is a rubber stamp, not a check. A verdict that arrives faster than the claims could be read is not a verdict.
 - Run one command at a time. Requests are rate limited per host, with no keys, and no name or email in requests.
 - A paper reports its own setup. An abstract states the headline result; the caveats (single map, one race, a particular opponent pool, a fixed seed count) are usually in the body. Prefer full text.

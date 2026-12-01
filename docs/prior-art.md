@@ -9,6 +9,10 @@ section was checked on 2026-11-30 against the camera-ready author manuscript
 Page numbers are PDF pages of that manuscript, and quotes come from a text
 extraction, spot-checked by a second read.
 
+For league training, z, interface limits and the follow-up literature, see the claim-checked page
+[research/alphastar-league.md](research/alphastar-league.md) (52 claims, each tied to a quote and an
+independent entailment check).
+
 ## Nature paper
 
 Vinyals, O., Babuschkin, I., et al. (2019). "Grandmaster level in StarCraft II

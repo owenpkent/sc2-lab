@@ -26,8 +26,8 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
 - [x] Fill [docs/prior-art.md](docs/prior-art.md) (Nature paper, AlphaStar presentation, MARL book,
   Zeta process). AlphaStar claims verified against the author manuscript 2026-11-30.
 - [x] Research pipeline ported from synapse ([research/README.md](research/README.md)).
-- [ ] Run `research/questions/alphastar-league.yaml` through all rounds (extract, check, repair,
-  re-check, render). Add the Nature manuscript with `add ... pdf:<path> --as doi:10.1038/s41586-019-1724-z`.
+- [x] Ran `alphastar-league` through all rounds: [52 checked claims](docs/research/alphastar-league.md).
+- [ ] Semantic Scholar needs a free API key, or drop its seeds (every request got HTTP 429).
 - [ ] Question: SMAC, SMACv2 and SMAX as cheap testbeds (scale, speed, what each benchmark measures).
 - [x] First sweep note: [existing code and materials](notes/sweeps/existing_work_2026-11-30.md).
 - [ ] Decide on ares-sc2 (MIT, but requires GPL-3.0 cython-extensions-sc2) before any bot upload.

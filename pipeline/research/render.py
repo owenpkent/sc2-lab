@@ -43,6 +43,11 @@ def citation(doc):
     return f"{out} (`{doc['id']}`)"
 
 
+def short_error(err):
+    """Drop the request URL from a failed seed's error."""
+    return err.split(" for url:")[0].strip().rstrip(":")
+
+
 def latest_run(slug):
     runs = sorted((fetch.RUNS / slug).glob("2*.json"))
     return json.loads(runs[-1].read_text(encoding="utf-8")) if runs else {}
@@ -79,9 +84,12 @@ def render(slug):
         c for c in claims if c.get("verified") and c.get("entailed") == "yes" and docs[c["doc_id"]]
     ]
     excluded = len(claims) - len(facts)
+    cached = fetch.slug_docs(fetch.connect(), slug)  # current cache, including later `add`s
+    kinds = {k: sum(d[3] == k for d in cached) for k in {d[3] for d in cached}}
     scope = q.get("scope") or {}
     seeds = "\n".join(
-        f"- {s['source']}: `{s['query']}`" + (f", FAILED: {s['error']}" if s.get("error") else "")
+        f"- {s['source']}: `{s['query']}`"
+        + (f", FAILED: {short_error(s['error'])}" if s.get("error") else "")
         for s in run.get("seeds", q["seeds"])
     )
     L = [
@@ -106,8 +114,9 @@ def render(slug):
         "",
         seeds,
         "",
-        f"- Documents cached for this question: {run.get('docs_total', 0)}"
-        f" ({run.get('fulltext', 0)} full text, {run.get('abstract_only', 0)} abstract only)",
+        f"- Documents cached for this question: {len(cached)}"
+        f" ({kinds.get('fulltext', 0)} full text, {kinds.get('abstract', 0)} abstract only,"
+        f" {len(cached) - kinds.get('fulltext', 0) - kinds.get('abstract', 0)} other)",
         f"- In scope: {text('; '.join(scope.get('in', [])))}",
         f"- Out of scope: {text('; '.join(scope.get('out', [])))}",
         f"- Exclusion rules: {text('; '.join(q.get('exclusions', [])))}",

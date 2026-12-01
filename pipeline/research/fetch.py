@@ -498,7 +498,7 @@ def fetch(question_path):
     def save(complete):
         # Written after every seed, so an interrupted fetch still leaves a usable record.
         record["complete"] = complete
-        log.write_text(json.dumps(record, indent=1), encoding="utf-8")
+        log.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
 
     total = len(q["seeds"])
     save(False)
