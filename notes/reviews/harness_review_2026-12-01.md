@@ -357,3 +357,9 @@ is a test.
 
 Gate after the fifth round (2026-12-01): ruff, pytest (166 tests), style and records all passing,
 4/4. A1 `--quick` passes; B0 `--quick` was run again in the WSL venv on CPU only and passed.
+
+## Merged (2026-12-01)
+
+All five rounds were merged to `main` in pull request 2 (merge commit `0cf6011`) after a
+fourth review found only two documentation points, both fixed before the merge. The branch
+named in the headings above no longer exists. Open from this review: H10.
