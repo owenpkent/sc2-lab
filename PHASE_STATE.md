@@ -44,8 +44,9 @@ gate); H10, the frameless-window guard, is Owen's call ([TODO.md](TODO.md)).
 ## Last verified state
 
 - Tests: `uv run python tools/run_all_checks.py` (2026-12-01): ruff, pytest (140 tests), style
-  and records gates all passing. B0 `--quick` (WSL, CPU) last passed against `rliable` before the
-  harness-review fixes to `b0_logic.py` and the harness; it has not been re-run since.
+  and records gates all passing. B0 `--quick` (WSL venv, CPU only) re-run after the
+  harness-review fixes: all checks passed, output identical to
+  [b0_quick.txt](experiments/b/_evidence/b0_quick.txt).
 - Last LEARNINGS: none yet (next is #1).
 - Git: `main`, public at github.com/owenpkent/sc2-lab.
 

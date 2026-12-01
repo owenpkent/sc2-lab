@@ -273,7 +273,8 @@ modes, and the B0 frozen values, modes and freeze step.
 
 **Still not verified, in addition to the list above.** The A1 restart path was exercised with
 a mocked game loop, never with StarCraft II. B0 `--quick` was edited (new columns, new
-self-checks) and not run, because it needs the WSL venv; run it there before the pilot. The
+self-checks); it was then run in the WSL venv on CPU only (2026-12-01) and passed every check, with
+output identical to the tracked [b0_quick.txt](../../experiments/b/_evidence/b0_quick.txt). The
 environment hash was computed only in the Windows environment, as a smoke test of the flag.
 The subagent's harness diffs were read line by line in the main loop; its tests were run, not
 read in full. `resume_problems` still compares `commit` only, which is the frozen code

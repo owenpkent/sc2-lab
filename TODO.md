@@ -51,8 +51,8 @@ registrations are drafts, so none of this needed an amendment.
 - [ ] **H10 (Owen):** frameless-window guard vs the work done: register a setup frame or reword it.
 - [x] **H11 to H14:** A1 restart path (`--full --restart`), B0 environment hash recomputed at
   `--full`, B0 `restarts` and `head_commit` columns, B0 C3 comparison must have run.
-- [ ] Run B0 `--quick` in the WSL venv (CPU) before the pilot: it was edited for H13 and H14 and
-  has not been run since.
+- [x] B0 `--quick` re-run in the WSL venv (CPU only) after the H13 and H14 edits, 2026-12-01: all
+  checks passed, output identical to the tracked `b0_quick.txt`.
 
 ## Open: literature
 
