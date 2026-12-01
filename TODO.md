@@ -57,6 +57,8 @@ registrations are drafts, so none of this needed an amendment.
 ## Open: design suggestions from review (2026-12-01, Owen to decide)
 
 From a review of the research design; none is applied. Each changes a registration or a frame.
+Drafts with the exact wording, for approval:
+[notes/reviews/design_proposals_2026-12-01.md](notes/reviews/design_proposals_2026-12-01.md).
 
 - [ ] **A1 reporting.** Put per-map wins beside each pooled level in the report. A level can clear
   32 of 50 pooled with 25 on Simple64 and 7 on AcropolisLE; that split would point at AcropolisLE
