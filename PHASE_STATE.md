@@ -19,13 +19,13 @@ plus learned parts, and give the reporting standard (IQM, stratified bootstrap i
 [notes/sweeps/](notes/sweeps/existing_work_2026-11-30.md). Lecture audio and transcripts are held
 locally, untracked.
 
-StarCraft II and WSL 2 are not installed, no game has been played, LEARNINGS is empty. The first
+StarCraft II is not installed, no game has been played, LEARNINGS is empty. WSL 2 is installed
+(2026-12-01; Ubuntu 26.04, RTX 5090 visible, capped at 16 threads and 32 GB). The first
 frame is drafted, not frozen: [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md) (macro bot
-vs Terran built-in levels 1 to 7, two maps, 50 games per level). Owen is not ready to install WSL yet (2026-11-30).
+vs Terran built-in levels 1 to 7, two maps, 50 games per level).
 
-**Frameless-window guard in force.** Next decisions (Owen): WSL 2 for SMAX on the GPU, or install
-StarCraft II ([SETUP.md](SETUP.md)) and register the first frame (baseline pre-registration for the
-macro bot vs built-in difficulties). The Semantic Scholar key is in
+**Frameless-window guard in force.** Next decisions (Owen): install StarCraft II ([SETUP.md](SETUP.md)) and
+freeze A1, or set up JAX and SMAX inside WSL for B-track MARL work. The Semantic Scholar key is in
 place (`.env`, 2026-12-01).
 
 ## Last verified state

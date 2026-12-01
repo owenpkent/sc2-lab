@@ -56,7 +56,9 @@ root, and upload on aiarena.net. Submission is Owen's decision.
 ## 6. Headless Linux (later)
 
 Large-scale training needs Blizzard's headless Linux build of StarCraft II (no graphics, fast, many
-copies at once) and JAX for SMAX. On this Windows PC both run inside WSL 2, which is not installed
-yet. Plan when it goes in: Ubuntu 24.04, WSL capped at 16 threads and 32 GB, the Windows NVIDIA
-driver only (no Linux driver inside WSL), this repo cloned inside the distro (`~/src/sc2-lab`) with
-its own `uv sync`, and the game at `~/StarCraftII` with `SC2PATH` pointing there.
+copies at once) and JAX for SMAX. On this Windows PC both run inside WSL 2, installed 2026-12-01:
+WSL 3.0.5, kernel 6.18, Ubuntu 26.04 LTS, the RTX 5090 visible through the Windows NVIDIA driver (no
+Linux driver inside WSL). `%UserProfile%\.wslconfig` caps WSL at 16 processors and 32 GB
+(`[wsl2]`, `processors=16`, `memory=32GB`); run `wsl --shutdown` after changing it. Still to do:
+clone this repo inside the distro (`~/src/sc2-lab`) with its own `uv sync`, and put the game at
+`~/StarCraftII` with `SC2PATH` pointing there.

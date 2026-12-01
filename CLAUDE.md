@@ -81,8 +81,8 @@ Never cite into the scratchpad or `replays/`, which are untracked.
 
 ## Game and data
 
-- StarCraft II is NOT installed on this machine yet, and neither is WSL 2 (needed later for Blizzard's
-  headless Linux build and for JAX/SMAX). Never launch a game until [SETUP.md](SETUP.md) is done
+- StarCraft II is NOT installed on this machine yet. WSL 2 is installed (Ubuntu, GPU visible, capped
+  at 16 threads and 32 GB in `.wslconfig`) for Blizzard's headless Linux build and for JAX/SMAX. Never launch a game until [SETUP.md](SETUP.md) is done
   and Owen has said so. Tests must run without the game.
 - Replays go under `replays/` (gitignored). Only summaries (win counts, seeds, versions) are tracked.
 - Terms: Blizzard's AI and Machine Learning License covers API use; do not redistribute maps or replays.
