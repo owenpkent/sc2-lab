@@ -18,7 +18,8 @@ Registration sha256: TBD-AT-FREEZE
   `config/mappo_homogenous_rnn_smax.yaml`)
 - Python packages (WSL venv `~/venvs/marl`): jax and jaxlib 0.12.1, jaxmarl 0.2.0, flax 0.12.12;
   plus rliable, distrax, hydra-core, omegaconf, wandb, and pandas pinned at 2.3.3 (rliable's
-  dependency arch does not import on pandas 3); full `uv pip freeze` hash TBD-AT-FREEZE
+  dependency arch does not import on pandas 3); environment hash (printed by `--env-hash`: sha256
+  of the sorted `name==version` list of every installed distribution) TBD-AT-FREEZE
 - GPU and driver: NVIDIA GeForce RTX 5090, driver 621.14 (WSL 2); confirmed TBD-AT-FREEZE
 - Pilot wall-clock per run (from P0): TBD-AT-FREEZE
 
@@ -193,7 +194,11 @@ shared config), not to rescue H1.
 ## Modes
 
 - `--quick`: offline checks (C2), no GPU.
-- `--pilot`: hook validation, P0 and C3.
+- `--pilot`: hook validation, P0 and C3. The C3 evidence line records `repeats=exactly` or
+  `repeats=approximately`; an exact repeat is not required, but a comparison that did not run
+  (`repeats=not_compared`) fails the pilot.
+- `--env-hash`: prints the environment hash and exits; `--full` refuses unless the live hash equals
+  the frozen one.
 - `--full`: C1 (rows with method `random`) and the 280 registered runs. Refuses unless the title is
   FROZEN, no placeholder remains and each frozen value has its registered form, the registration
   hash matches the registered text, the vendored upstream
@@ -201,7 +206,8 @@ shared config), not to rescue H1.
   freeze-commit check passes, and the backend is the GPU. Writes `b0_smax_ippo_vs_mappo_results.csv`,
   one row per run: method, scenario, training seed, evaluation key, final win rate, wins, losses,
   draws, timeouts, mean episode length, crash or NaN flag, restarts, wall-clock, backend, device,
-  driver, memory fraction, package versions, trainer and config hashes, commit.
+  driver, memory fraction, package versions, trainer and config hashes, the freeze commit and the
+  HEAD commit that ran.
 
 ## Post-freeze record
 
@@ -217,7 +223,9 @@ fixes applied in this revision and the harness.
 To do, in this order:
 1. A short adversary re-check of the fixes.
 2. When Owen says the GPU is free: `--pilot` (hook validation, P0, C3); commit the evidence.
-3. Fill "Frozen values" ("Commit at freeze" is HEAD at that point), run
+3. Fill "Frozen values" ("Commit at freeze" is HEAD at that point). In the WSL venv run
+   `python experiments/b/b0_smax_ippo_vs_mappo.py --env-hash` and paste the printed environment
+   hash into "Frozen values". Then run
    `uv run python experiments/b/b0_smax_ippo_vs_mappo.py --registration-hash`, paste the printed hash
    on the `Registration sha256:` header line, set the FROZEN title, commit. Only then run `--full`,
    which refuses if the registered text (from the first section heading down to "Post-freeze

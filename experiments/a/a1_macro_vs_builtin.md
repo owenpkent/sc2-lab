@@ -116,9 +116,14 @@ rate does not rise with difficulty; the report states the assumption. Early stop
 a level with at most 4 wins already fails the 32-win bar, so L* is fixed below it. No other look at
 results changes what is played.
 
-A harness failure (not a result) may stop the batch; a restart replays the affected level in full with
-the same seeds. The harness refuses to overwrite an existing results file, so a restart is a manual,
-logged step: the partial file is moved to `_evidence/` and named in the report.
+A harness failure (not a result) may stop the batch; a restart replays the affected stage in full with
+the same seeds. The harness refuses to overwrite an existing results file, so a restart is an
+explicit, logged step: `--full --restart` keeps the completed stages, replays the affected stage (a
+control set or a level) in full with the same seeds, moves the partial file to `_evidence/`, and logs
+each restart; the report names every partial file and gives the restart count. There is no cap on
+restarts. A restart is refused when a kept control stage is void, a kept level already triggers the
+early stop, every stage is complete, a row does not match the plan, or the kept rows disagree with
+the current run on game version, python-sc2 version or code.
 
 ## Controls
 
@@ -167,6 +172,8 @@ are not resolved. A larger follow-up is justified only to place L* more precisel
   `a1_macro_vs_builtin_results.csv`, one row per game: kind (eval, C1 or C1b), seed, map, level,
   opponent, start positions, result, game length, crash flag, StarCraft II game version, python-sc2
   version and bot commit (gate 5).
+- `--full --restart`: continues a partial batch as described under "Stopping rule"; it runs every
+  `--full` gate first.
 
 Both game modes refuse to run unless StarCraft II and both maps are present with the frozen hashes,
 no placeholder remains, and the freeze-commit check passes; `--full` also requires the FROZEN title,

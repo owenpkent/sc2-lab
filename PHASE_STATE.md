@@ -36,15 +36,16 @@ applied), not yet frozen:
 **Frameless-window guard in force.** Next decisions (Owen): install StarCraft II ([SETUP.md](SETUP.md)) to
 freeze A1; say when the GPU is free (UE5 is using it) to run the B0 pilot. Before either freeze, a
 short adversary re-check of the fixes (CPU only), which now also covers the
-[harness review](notes/reviews/harness_review_2026-12-01.md) fixes: H1 to H9 are fixed on branch
-`harness-review-fixes` (freeze gates hash the registered text, pipeline verdicts are tied to their
-claims, a records check joined the gate); H10 to H14 are open in [TODO.md](TODO.md).
+[harness review](notes/reviews/harness_review_2026-12-01.md) fixes: all but H10 are fixed on branch
+`harness-review-fixes` (freeze gates hash the registered text, A1 has a logged restart path, B0
+checks its environment hash, pipeline verdicts are tied to their claims, a records check joined the
+gate); H10, the frameless-window guard, is Owen's call ([TODO.md](TODO.md)).
 
 ## Last verified state
 
-- Tests: `uv run python tools/run_all_checks.py` (2026-12-01): ruff, pytest (119 tests), style
+- Tests: `uv run python tools/run_all_checks.py` (2026-12-01): ruff, pytest (140 tests), style
   and records gates all passing. B0 `--quick` (WSL, CPU) last passed against `rliable` before the
-  harness-review fixes to `b0_logic.py`; it has not been re-run since.
+  harness-review fixes to `b0_logic.py` and the harness; it has not been re-run since.
 - Last LEARNINGS: none yet (next is #1).
 - Git: `main`, public at github.com/owenpkent/sc2-lab.
 

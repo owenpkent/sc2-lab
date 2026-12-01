@@ -198,6 +198,168 @@ def test_draft_registration_has_one_post_freeze_heading():
     assert tmpl.splitlines().count(h.POST_FREEZE_HEADING) == 1
 
 
+FLAT = [g for _, games in h.batch_stages() for g in games]
+HERE_META = {"sc2_base_build": "Base1", "burnysc2_version": "7", "bot_commit": CM}
+
+
+def _demo(n, bad_at=-1, level_result=None):
+    """First n planned games as CSV-style rows; controls behave, levels win unless told."""
+    out = []
+    for i, g in enumerate(FLAT[:n]):
+        res = h.LOSS if g.kind == "C1" else h.WIN
+        if g.kind == "eval" and level_result:
+            res = level_result
+        if i == bad_at:
+            res = h.WIN if res == h.LOSS else h.LOSS
+        out.append({"kind": g.kind, "seed": str(g.seed), "map": g.map_name,
+                    "level": str(g.level), "result": res, "sc2_base_build": "Base1",
+                    "sc2_ping_build": "9", "burnysc2_version": "7", "bot_commit": CM})
+    return out
+
+
+def _split(rows, same=lambda a, b: False, meta=HERE_META):
+    return h.restart_split(rows, meta, same)
+
+
+def test_stage_order_is_controls_then_levels():
+    assert [n for n, _ in h.batch_stages()] == ["C1", "C1b"] + [f"L{i}" for i in range(1, 8)]
+    assert len(FLAT) == 5 + 3 + 350
+
+
+def test_restart_nothing_complete():
+    for n in (0, 3):
+        assert _split(_demo(n)) == ([], "C1", None)
+
+
+def test_restart_c1_complete_c1b_partial():
+    kept, nxt, why = _split(_demo(7))
+    assert why is None and nxt == "C1b" and kept == _demo(5)
+
+
+def test_restart_two_levels_complete_third_partial():
+    rows = _demo(8 + 100 + 13)
+    kept, nxt, why = _split(rows)
+    assert why is None and nxt == "L3"
+    assert kept == _demo(8 + 100) and [r["kind"] for r in kept].count("eval") == 100
+
+
+def test_restart_on_a_stage_boundary_drops_nothing():
+    for n, stage in ((5, "C1b"), (8, "L1"), (58, "L2")):
+        kept, nxt, why = _split(_demo(n))
+        assert why is None and nxt == stage and kept == _demo(n)
+
+
+def _refused(rows, **kw):
+    kept, nxt, why = _split(rows, **kw)
+    assert kept == [] and nxt is None and why
+    return why
+
+
+def test_restart_refuses_rows_that_do_not_match_the_plan():
+    assert "does not match" in _refused(list(reversed(_demo(58))))
+    assert "duplicate" in _refused(_demo(8) + _demo(8)[:1])
+    assert "does not match" in _refused([{**_demo(1)[0], "seed": "9999"}])
+    assert "does not match" in _refused(_demo(8)[:7] + _demo(60)[8:])  # a game missing
+    assert "unreadable" in _refused([{**_demo(1)[0], "seed": ""}])
+    # a row of a later stage after an incomplete stage
+    assert _refused(_demo(3) + _demo(10)[8:9])
+    assert "only" in _refused(_demo(len(FLAT)) + _demo(1))
+
+
+def test_restart_refuses_void_controls_and_finished_batches():
+    assert "void" in _refused(_demo(8, bad_at=2))  # a win in C1
+    assert "void" in _refused(_demo(8, bad_at=6))  # a loss in C1b
+    assert "early stop" in _refused(_demo(58, level_result=h.LOSS))
+    assert "finished" in _refused(_demo(len(FLAT)))
+
+
+def test_restart_refuses_version_and_code_disagreements():
+    assert "burnysc2_version" in _refused([{**r, "burnysc2_version": "8"} for r in _demo(8)])
+    assert "sc2_base_build" in _refused([{**r, "sc2_base_build": "Base2"} for r in _demo(8)])
+    mixed = _demo(8)
+    mixed[1]["sc2_ping_build"] = "10"
+    assert "sc2_ping_build" in _refused(mixed)
+    other = [{**r, "bot_commit": OTHER} for r in _demo(8)]
+    assert "bots/ or harness differ" in _refused(other)
+    assert _split(other, same=lambda a, b: True)[2] is None  # identical code: accepted
+    # a stage that will be replayed is not checked
+    assert _split([{**r, "burnysc2_version": "8"} for r in _demo(3)])[2] is None
+
+
+def test_restart_count_counts_log_lines():
+    assert h.restart_count(None) == 0 and h.restart_count("") == 0
+    assert h.restart_count("a\n\nb\n") == 2
+
+
+def _gates_open(monkeypatch, tmp_path):
+    monkeypatch.setattr(h, "RESULTS_CSV", tmp_path / "r.csv")
+    monkeypatch.setattr(h, "EVIDENCE_DIR", tmp_path / "ev")
+    monkeypatch.setattr(h, "RESTART_LOG", tmp_path / "ev" / "log.txt")
+    monkeypatch.setattr(h, "DETERMINISM_FILE", tmp_path / "ev" / "d.txt")
+    monkeypatch.setattr(h, "preflight", lambda *a, **k: None)
+    monkeypatch.setattr(h, "determinism_problem", lambda *a, **k: None)
+    monkeypatch.setattr(h, "_setup", lambda require_title: (None, None, HERE_META, {}))
+
+
+def test_full_restart_refusals_move_nothing(tmp_path, monkeypatch, capsys):
+    _gates_open(monkeypatch, tmp_path)
+    csv_path = tmp_path / "r.csv"
+    assert h.full(restart=True) == 2 and "needs a partial" in capsys.readouterr().out
+    csv_path.write_text("kind,seed\nC1,1350\n", encoding="utf-8")
+    assert h.full() == 2 and "--full --restart" in capsys.readouterr().out
+    before = csv_path.read_text(encoding="utf-8")
+    assert h.full(restart=True) == 2  # a one-column row cannot be matched to the plan
+    assert csv_path.read_text(encoding="utf-8") == before
+    assert not (tmp_path / "ev").exists()
+
+
+def test_full_restart_keeps_stages_moves_partial_and_logs(tmp_path, monkeypatch, capsys):
+    import csv
+
+    _gates_open(monkeypatch, tmp_path)
+    monkeypatch.setattr(h, "_setup", lambda require_title: (
+        None, None, HERE_META, {"Simple64": None, "AcropolisLE": None}))
+    monkeypatch.setattr(h, "make_bots", lambda: (object, object))
+    monkeypatch.setattr(h, "same_code", lambda a, b: False)
+    played = []
+
+    def fake_play(g, cls, meta, map_path, opp=None):
+        played.append((g.kind, g.seed))
+        res = h.WIN if g.kind == "C1b" else h.LOSS
+        return {**{k: "" for k in h.CSV_FIELDS}, "kind": g.kind, "seed": g.seed,
+                "map": g.map_name, "level": g.level, "result": res, **meta}
+
+    monkeypatch.setattr(h, "play_one", fake_play)
+    partial = [{**{k: "" for k in h.CSV_FIELDS}, **r} for r in _demo(7)]
+    with (tmp_path / "r.csv").open("w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=h.CSV_FIELDS)
+        w.writeheader()
+        w.writerows(partial)
+    assert h.full(restart=True) == 0
+    # C1 was kept; C1b and level 1 were played; level 1 all losses stops the batch early.
+    assert played[0] == ("C1b", 1355) and ("C1", 1350) not in played
+    assert len(played) == 3 + 50
+    moved = tmp_path / "ev" / "a1_partial_1.csv"
+    assert len(moved.read_text(encoding="utf-8").splitlines()) == 1 + 7
+    log = (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8").splitlines()
+    assert len(log) == 1 and "kept_rows=5" in log[0] and "replayed_stage=C1b" in log[0]
+    with (tmp_path / "r.csv").open(newline="", encoding="utf-8") as fh:
+        new = list(csv.DictReader(fh))
+    assert [r["seed"] for r in new[:5]] == ["1350", "1351", "1352", "1353", "1354"]
+    assert len(new) == 5 + 3 + 50
+    assert "restarts: 1" in capsys.readouterr().out
+    # the early-stopped batch is finished: a second restart refuses and moves nothing
+    assert h.full(restart=True) == 2  # level 1 early-stopped: finished, nothing to restart
+    assert not (tmp_path / "ev" / "a1_partial_2.csv").exists()
+
+
+def test_full_restart_refuses_while_gates_fail(tmp_path, monkeypatch):
+    monkeypatch.setattr(h, "RESULTS_CSV", tmp_path / "r.csv")
+    (tmp_path / "r.csv").write_text("x\n", encoding="utf-8")
+    assert h.full(restart=True) == 2  # the draft is not frozen: preflight refuses first
+    assert (tmp_path / "r.csv").read_text(encoding="utf-8") == "x\n"
+
+
 def test_l_star_needs_every_level_below():
     by_level = {1: [h.WIN] * 50, 2: [h.LOSS] * 50, 3: [h.WIN] * 50}
     assert h.l_star(by_level) == 1

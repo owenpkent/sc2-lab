@@ -250,6 +250,34 @@ tiers and amendment lines in the header.
   the verdict and that run is not caught, so the README tells checkers to run `verify` at once.
 - H1 to H4 were written by a subagent to a design fixed in the main loop. Its harness diffs for A1
   and B0 were read there line by line; its test changes were run, not read in full.
-- H10 to H14 are open.
+- H10 is open (Owen's call).
 
 Gate after the fixes (2026-12-01): ruff, pytest (119 tests), style and records all passing, 4/4.
+
+## Fixes, second round: H11 to H14 (2026-12-01, same branch)
+
+**Correction to H12.** The finding listed the memory fraction as unchecked provenance. The B0
+registration says the fraction is given on the command line and recorded per run because it
+limits memory, not results. It is not a frozen value, so nothing was missing; only the refusal
+text in `gpu_gate`, which called it a registered value, was wrong and is reworded.
+
+| Id | Fix | Tests |
+|---|---|---|
+| H11 | A1 `--full --restart`: a pure `restart_split` keeps every complete stage (C1, C1b, each level) of the partial file and names the affected one, which is replayed in full with the same seeds. The partial file moves to `_evidence/a1_partial_<n>.csv`, each restart is logged, and the final line prints the count. Refused when a row does not match the plan, a kept control is void, the batch is already finished, or kept rows disagree with the current run on versions or code. | Stage-boundary cases, every refusal, a mocked end-to-end restart, refusals that move nothing, two `--quick` checks. |
+| H12 | The frozen "`uv pip freeze` hash" became an environment hash the harness recomputes: sha256 of the sorted `name==version` list of every installed distribution, printed by `--env-hash`. `--full` refuses when the live hash differs from the frozen one. | Ordering, normalisation, mismatch, the registered wording. |
+| H13 | Result rows gained `restarts` (0 to 2) and `head_commit` (the HEAD that ran); `commit` stays the freeze commit, which identifies the frozen code. `validate_row` checks both. | Row validation; the `--quick` synthetic row now asserts it has exactly the result columns. |
+| H14 | `pilot()` always writes `repeats=exactly`, `approximately` or `not_compared` on the C3 line, and the freeze gate refuses unless the comparison ran. An exact repeat is still not required. | The three values, a missing field, the H1 round trip. |
+
+Both registrations were reworded to match (drafts, so no amendment): the A1 stopping rule and
+modes, and the B0 frozen values, modes and freeze step.
+
+**Still not verified, in addition to the list above.** The A1 restart path was exercised with
+a mocked game loop, never with StarCraft II. B0 `--quick` was edited (new columns, new
+self-checks) and not run, because it needs the WSL venv; run it there before the pilot. The
+environment hash was computed only in the Windows environment, as a smoke test of the flag.
+The subagent's harness diffs were read line by line in the main loop; its tests were run, not
+read in full. `resume_problems` still compares `commit` only, which is the frozen code
+identity; `head_commit` is recorded, not gated.
+
+Gate after the second round (2026-12-01): ruff, pytest (140 tests), style and records all
+passing, 4/4.

@@ -49,8 +49,10 @@ registrations are drafts, so none of this needed an amendment.
 - [x] **H9:** no mechanical check for gate 11 (LEARNINGS needs an adversary PASS) or for
   hand-edited rendered pages.
 - [ ] **H10 (Owen):** frameless-window guard vs the work done: register a setup frame or reword it.
-- [ ] **H11 to H14:** A1 restart path, B0 provenance checked for format only, B0 `restarts`
-  column and row commit, B0 C3 not gating.
+- [x] **H11 to H14:** A1 restart path (`--full --restart`), B0 environment hash recomputed at
+  `--full`, B0 `restarts` and `head_commit` columns, B0 C3 comparison must have run.
+- [ ] Run B0 `--quick` in the WSL venv (CPU) before the pilot: it was edited for H13 and H14 and
+  has not been run since.
 
 ## Open: literature
 

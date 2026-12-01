@@ -62,11 +62,13 @@ TOTAL_RUNS = 280
 RESULT_COLUMNS = (
     "method", "scenario", "training_seed", "evaluation_key", "win_rate", "episodes",
     "wins", "losses", "draws", "timeouts", "mean_episode_length",
-    "crash_nan_flag", "wallclock_s", "train_win_rate_last", "backend", "device_name", "driver",
-    "mem_fraction", "jax_version", "jaxlib_version", "jaxmarl_version", "flax_version",
+    "crash_nan_flag", "restarts", "wallclock_s", "train_win_rate_last", "backend", "device_name",
+    "driver", "mem_fraction", "jax_version", "jaxlib_version", "jaxmarl_version", "flax_version",
     "optax_version", "distrax_version", "numpy_version", "trainer_sha256", "config_sha256",
-    "commit",
+    "commit", "head_commit",
 )
+MAX_RESTARTS = 2  # registered: a crash restarts that run with the same seed, at most twice
+C3_REPEATS_OK = ("exactly", "approximately")  # the C3 comparison must have happened
 COUNT_COLUMNS = ("wins", "losses", "draws", "timeouts")
 FLAGS = ("ok", "crash", "nan")
 
@@ -232,6 +234,10 @@ def validate_row(row: Mapping) -> list[str]:
         bad.append(f"unknown scenario {scen!r}")
     if row["crash_nan_flag"] not in FLAGS:
         bad.append(f"bad crash_nan_flag {row['crash_nan_flag']!r}")
+    if str(row["restarts"]).strip() not in {str(i) for i in range(MAX_RESTARTS + 1)}:
+        bad.append(f"restarts is not an integer in 0..{MAX_RESTARTS}")
+    if not str(row["head_commit"]).strip():
+        bad.append("head_commit is empty")
     try:
         wr = float(row["win_rate"])
         if not 0.0 <= wr <= 1.0:
@@ -368,7 +374,8 @@ DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # (regex capturing the value, pattern the value must match, description)
 FROZEN_FIELDS = (
     (r"Commit at freeze:\s*(\S+)", HEX40, "Commit at freeze (40 hex)"),
-    (r"`uv pip freeze` hash\s+(\S+)", HEX64, "pip freeze hash (64 hex)"),
+    (r"environment hash\s+\(printed by [^)]*\)\s+(\S+)", HEX64,
+     "environment hash (64 hex, from --env-hash)"),
     (r"driver [^\n]*?confirmed\s+(\S+)", DATE, "GPU confirmation date (YYYY-MM-DD)"),
     (r"Pilot wall-clock per run \(from P0\):\s*(\S+)", NUMBER, "pilot wall-clock (a number)"),
 )
@@ -377,6 +384,27 @@ FROZEN_FIELDS = (
 def frozen_value(text: str, field: int) -> str | None:
     m = re.search(FROZEN_FIELDS[field][0], text)
     return m.group(1).rstrip(".,;") if m else None
+
+
+ENV_FIELD = 1  # index of the environment hash in FROZEN_FIELDS
+
+
+def env_hash(pairs: Sequence[tuple[str, str]]) -> str:
+    """sha256 of the sorted, newline-joined `name==version` lines of the installed distributions.
+    Names are lowercased and runs of `-`, `_` and `.` become one `-`; identical lines are listed
+    once, so the same environment gives the same hash however it was found on sys.path."""
+    lines = sorted({f"{re.sub(r'[-_.]+', '-', str(n).lower())}=={v}" for n, v in pairs})
+    return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+
+
+def env_problem(frozen: str | None, live: str) -> str | None:
+    """None when the live environment hash equals the frozen one."""
+    if not frozen or HEX64.match(frozen) is None:
+        return f"no valid frozen environment hash to compare with ({frozen!r})"
+    if frozen != live:
+        return (f"the live environment hash {live[:12]} differs from the frozen {frozen[:12]}: "
+                "the installed packages changed since the freeze")
+    return None
 
 
 POST_FREEZE_HEADING = "## Post-freeze record"
@@ -501,9 +529,18 @@ def parse_pilot(text: str) -> list[dict]:
     return out
 
 
+def repeat_verdict(max_abs_param_diff: float | None, same_win_rate: bool) -> str:
+    """C3 verdict: `exactly` (parameters and win rate identical), `approximately` (compared,
+    not identical; descriptive only), or `not_compared` (a run had no parameters)."""
+    if max_abs_param_diff is None:
+        return "not_compared"
+    return "exactly" if max_abs_param_diff == 0.0 and same_win_rate else "approximately"
+
+
 def pilot_problems(text: str) -> list[str]:
     """The pilot file must hold 4 P0 lines and one C3 line, each with flag ok and a 40-hex
-    commit, all at one commit."""
+    commit, all at one commit. The C3 line must say `repeats=exactly` or `repeats=approximately`
+    (the comparison happened; it need not be exact)."""
     lines = parse_pilot(text)
     bad = []
     if sum(1 for d in lines if d["role"] == "P0") != 4:
@@ -515,6 +552,9 @@ def pilot_problems(text: str) -> list[str]:
             bad.append(f"pilot {d['role']} line is flagged {d.get('flag')!r}, not ok")
         if HEX40.match(d.get("commit", "")) is None:
             bad.append(f"pilot {d['role']} line has no 40-hex commit")
+        if d["role"] == "C3" and d.get("repeats") not in C3_REPEATS_OK:
+            bad.append(f"pilot C3 line has repeats={d.get('repeats')!r}: the determinism "
+                       f"comparison must have run (one of {C3_REPEATS_OK})")
     if len({d.get("commit") for d in lines}) > 1:
         bad.append("pilot lines are from different commits")
     return bad

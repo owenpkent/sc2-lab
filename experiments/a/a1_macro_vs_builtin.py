@@ -5,6 +5,8 @@ Spec: experiments/a/a1_macro_vs_builtin.md (the pre-registration). Modes:
   --full   plays the registered batch one game at a time; fails closed unless frozen, the
            registration hash matches, and the determinism evidence (D0) records a completed
            comparison at code identical to the freeze commit.
+  --full --restart  keeps the completed stages of a partial results file, moves it to
+           _evidence/a1_partial_<n>.csv, logs the restart and replays the affected stage in full.
   --registration-hash  prints the sha256 of the registered text and exits.
   --determinism  plays development seed 999 twice and compares; same preflight minus the title.
 """
@@ -22,6 +24,7 @@ import sys
 import traceback
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -36,6 +39,7 @@ RESULTS_CSV = Path(__file__).with_name("a1_macro_vs_builtin_results.csv")
 EVIDENCE_DIR = Path(__file__).with_name("_evidence")
 CRASH_LOG = EVIDENCE_DIR / "a1_crash_log.txt"
 DETERMINISM_FILE = EVIDENCE_DIR / "a1_determinism.txt"
+RESTART_LOG = EVIDENCE_DIR / "a1_restart_log.txt"
 REPLAY_DIR = ROOT / "replays" / "a1"
 
 LEVELS = (1, 2, 3, 4, 5, 6, 7)  # python-sc2 Difficulty values VeryEasy..VeryHard
@@ -308,6 +312,91 @@ def dirty_paths(porcelain: str) -> list[str]:
     return bad
 
 
+def batch_stages() -> list[tuple[str, list[GamePlan]]]:
+    """The registered stages in playing order: C1, C1b, then levels 1..7 ('L1'..'L7')."""
+    plan = eval_plan()
+    return [("C1", control_plan()), ("C1b", c1b_plan())] + [
+        (f"L{lv}", [g for g in plan if g.level == lv]) for lv in LEVELS
+    ]
+
+
+def _refuse_split(why: str) -> tuple[list[dict], None, str]:
+    return [], None, why
+
+
+def restart_split(
+    rows: Sequence[Mapping],
+    meta: Mapping[str, str],
+    same_code: Callable[[str, str], bool],
+) -> tuple[list[dict], str | None, str | None]:
+    """Split a partial results file for `--full --restart`: (kept_rows, next_stage, problem).
+
+    `rows` are the CSV rows in file order. The rows must be a prefix of the registered game
+    order (same games, same seeds). Every stage whose rows are complete is kept; the first
+    incomplete stage (named in next_stage: 'C1', 'C1b' or 'L1'..'L7') and everything after it
+    is replayed in full. Fails closed (kept_rows empty, next_stage None, problem set) when a row
+    does not match the plan, a kept control stage is void, a kept level already triggers the
+    early stop, every stage is complete, or kept rows disagree on game or python-sc2 version or
+    were written by other code (`same_code(row_commit, current_commit)`; `meta` carries the
+    current sc2_base_build, burnysc2_version and bot_commit)."""
+    stages = batch_stages()
+    flat = [g for _, games in stages for g in games]
+    if len(rows) > len(flat):
+        return _refuse_split(f"{len(rows)} rows, but the plan has only {len(flat)} games")
+    seen: set[int] = set()
+    for i, row in enumerate(rows):
+        try:
+            key = (row["kind"], int(row["seed"]), row["map"], int(row["level"]))
+        except (KeyError, TypeError, ValueError):
+            return _refuse_split(f"row {i + 1} is unreadable (kind, seed, map or level)")
+        g = flat[i]
+        if key != (g.kind, g.seed, g.map_name, g.level):
+            why = "duplicate game" if key[1] in seen else "game does not match the plan"
+            return _refuse_split(
+                f"row {i + 1} ({key[0]} seed {key[1]}): {why}; expected {g.kind} seed {g.seed}"
+            )
+        seen.add(key[1])
+    kept: list[dict] = []
+    next_stage: str | None = None
+    for name, games in stages:
+        chunk = list(rows[len(kept):len(kept) + len(games)])
+        if len(chunk) < len(games):
+            next_stage = name  # first incomplete stage, possibly with zero rows
+            break
+        kept.extend(dict(r) for r in chunk)
+        outs = [r.get("result", "") for r in chunk]
+        if name == "C1" and (c1_void(outs) or kill_k2(outs)):
+            return _refuse_split("C1 is complete and void (not all Defeat): the batch is void "
+                                 "(K2), not restartable")
+        if name == "C1b" and c1b_void(outs):
+            return _refuse_split("C1b is complete and void (not 3 wins): the batch is void, "
+                                 "not restartable")
+        if name.startswith("L") and early_stop(outs):
+            return _refuse_split(f"{name} is complete and triggers the early stop: the batch "
+                                 "is finished, nothing to restart")
+    if next_stage is None:
+        return _refuse_split("every stage is complete: the batch is finished, nothing to restart")
+    for col in ("sc2_base_build", "burnysc2_version"):
+        found = {str(r.get(col, "")) for r in kept}
+        if found and found != {str(meta.get(col, ""))}:
+            return _refuse_split(f"kept rows disagree with the current run on {col}: "
+                                 f"{sorted(found)} vs {meta.get(col)!r}")
+    pings = {str(r.get("sc2_ping_build", "")) for r in kept} - {""}
+    if len(pings) > 1:
+        return _refuse_split(f"kept rows disagree on sc2_ping_build: {sorted(pings)}")
+    here = str(meta.get("bot_commit", ""))
+    for c in sorted({str(r.get("bot_commit", "")) for r in kept}):
+        if c != here and not same_code(c, here):
+            return _refuse_split(f"kept rows were written at {c[:7] or 'no commit'}, whose "
+                                 f"bots/ or harness differ from the current {here[:7]}")
+    return kept, next_stage, None
+
+
+def restart_count(log_text: str | None) -> int:
+    """Restarts so far: non-blank lines in the restart log."""
+    return sum(1 for ln in (log_text or "").splitlines() if ln.strip())
+
+
 # ------------------------------------------------------------- offline checks
 
 def quick() -> int:
@@ -448,6 +537,49 @@ def quick() -> int:
         and registration_hash_problem(reg_ok.replace("\nx\n", "\ny\n")) is not None
         and registration_hash_problem(reg_ok.replace("note", "later note")) is None
         and registration_hash_problem(reg.format("abc")) is not None,
+    )
+    flat = [g for _, games in batch_stages() for g in games]
+    here = {"sc2_base_build": "Base1", "burnysc2_version": "7", "bot_commit": cm}
+
+    def demo(n: int, bad_at: int = -1) -> list[dict]:
+        out = []
+        for i, g in enumerate(flat[:n]):
+            res = LOSS if g.kind == "C1" else WIN
+            if i == bad_at:
+                res = WIN if res == LOSS else LOSS
+            out.append({"kind": g.kind, "seed": str(g.seed), "map": g.map_name,
+                        "level": str(g.level), "result": res,
+                        "sc2_base_build": "Base1", "sc2_ping_build": "9", "burnysc2_version": "7",
+                        "bot_commit": cm})
+        return out
+
+    def split(rows, same=lambda a, b: False):
+        k, nxt, why = restart_split(rows, here, same)
+        return len(k), nxt, why is not None
+
+    d8 = demo(8)
+    check(
+        "restart split keeps complete stages and names the affected one",
+        split([]) == (0, "C1", False)
+        and split(demo(3)) == (0, "C1", False)
+        and split(demo(7)) == (5, "C1b", False)
+        and split(d8) == (8, "L1", False)
+        and split(demo(8 + 50 + 50 + 3)) == (108, "L3", False)
+        and split(demo(8 + 50)) == (58, "L2", False),
+    )
+    check(
+        "restart split refuses on a mismatch, a void control, a finished batch or other code",
+        split(demo(8 + 50)[::-1])[2]
+        and split(d8 + d8[:1])[2]
+        and split(d8[:7] + d8[8:] + demo(60)[8:])[2]
+        and split(demo(8, bad_at=2))[2]
+        and split(demo(8, bad_at=6))[2]
+        and split(d8 + [{**r, "result": LOSS} for r in demo(58)[8:]])[2]  # early stop kept
+        and split(demo(len(flat)))[2]
+        and split([{**r, "burnysc2_version": "8"} for r in d8])[2]
+        and split([{**d8[0], "sc2_ping_build": "8"}] + d8[1:])[2]
+        and split([{**r, "bot_commit": "d" * 40} for r in d8])[2]
+        and not split([{**r, "bot_commit": "d" * 40} for r in d8], lambda a, b: True)[2],
     )
     print(f"quick: {'FAIL' if fails else 'ok'} ({len(fails)} failed)")
     return 1 if fails else 0
@@ -696,7 +828,7 @@ def determinism() -> int:
     return 0 if cmp["reproducible"] else 4
 
 
-def full() -> int:
+def full(restart: bool = False) -> int:
     refusal = preflight()
     if refusal:
         print(f"REFUSED: {refusal}")
@@ -707,16 +839,46 @@ def full() -> int:
     if why:
         print(f"REFUSED: {why}")
         return 2
-    if RESULTS_CSV.exists():
-        print(f"REFUSED: {RESULTS_CSV.name} already exists; move it aside first.")
+    if restart and not RESULTS_CSV.exists():
+        print(f"REFUSED: --restart needs a partial {RESULTS_CSV.name}; there is none.")
+        return 2
+    if RESULTS_CSV.exists() and not restart:
+        print(f"REFUSED: {RESULTS_CSV.name} already exists. Move it aside first, or use "
+              "`--full --restart` to keep its completed stages and replay the affected one.")
         return 2
     _, _root, meta, map_paths = _setup(require_title=True)
+    kept: list[dict] = []
+    start = "C1"
+    if restart:
+        with RESULTS_CSV.open(newline="", encoding="utf-8") as fh:
+            partial = list(csv.DictReader(fh))
+        kept, nxt, problem = restart_split(partial, meta, same_code)
+        if problem or nxt is None:
+            print(f"REFUSED: cannot restart: {problem}. Nothing moved, nothing played.")
+            return 2
+        start = nxt
+        EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
+        n = 1
+        while (EVIDENCE_DIR / f"a1_partial_{n}.csv").exists():
+            n += 1
+        moved = EVIDENCE_DIR / f"a1_partial_{n}.csv"
+        RESULTS_CSV.replace(moved)  # move first: the log never names a file that was not moved
+        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with RESTART_LOG.open("a", encoding="utf-8") as lf:
+            lf.write(f"{stamp} head={meta['bot_commit']} partial_rows={len(partial)} "
+                     f"kept_rows={len(kept)} replayed_stage={start} partial_file={moved.name} "
+                     f"n={n}\n")
+        print(f"restart {n}: moved the partial file to {moved.name}; kept {len(kept)} rows; "
+              f"replaying from stage {start}.")
     macro_cls, nothing_cls = make_bots()
-    rows: list[dict] = []
+    rows: list[dict] = [dict(r) for r in kept]
     by_level: dict[int, list[str]] = {}
     with RESULTS_CSV.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=CSV_FIELDS)
         writer.writeheader()
+        for r in kept:
+            writer.writerow(r)
+        fh.flush()
 
         def run(g: GamePlan, cls, opp=None) -> str:
             row = play_one(g, cls, meta, map_paths[g.map_name], opp)
@@ -725,23 +887,37 @@ def full() -> int:
             rows.append(row)
             return row["result"]
 
-        c1 = [run(g, nothing_cls) for g in control_plan()]  # controls first, one game at a time
-        if c1_void(c1) or kill_k2(c1):
-            print("C1 void (not all Defeat): batch void, K2.")
-            return 3
-        c1b = [run(g, macro_cls, nothing_cls) for g in c1b_plan()]
-        if c1b_void(c1b):
-            print("C1b void (macro bot did not beat the do-nothing bot 3 of 3): batch void.")
-            return 3
-        plan = eval_plan()
-        for level in LEVELS:
-            by_level[level] = [run(g, macro_cls) for g in plan if g.level == level]
-            if early_stop(by_level[level]):
-                print(f"early stop after level {level}; higher levels not played.")
-                break
+        replaying = False
+        offset = 0
+        for name, games in batch_stages():
+            replaying = replaying or name == start
+            if replaying:
+                if name == "C1":
+                    outs = [run(g, nothing_cls) for g in games]  # one game at a time
+                elif name == "C1b":
+                    outs = [run(g, macro_cls, nothing_cls) for g in games]
+                else:
+                    outs = [run(g, macro_cls) for g in games]
+            else:  # a kept stage feeds the same checks as if it had just been played
+                outs = [r["result"] for r in kept[offset:offset + len(games)]]
+            offset += len(games)
+            if name == "C1" and (c1_void(outs) or kill_k2(outs)):
+                print("C1 void (not all Defeat): batch void, K2.")
+                return 3
+            if name == "C1b" and c1b_void(outs):
+                print("C1b void (macro bot did not beat the do-nothing bot 3 of 3): batch void.")
+                return 3
+            if name.startswith("L"):
+                level = int(name[1:])
+                by_level[level] = outs
+                if early_stop(outs):
+                    print(f"early stop after level {level}; higher levels not played.")
+                    break
     all_out = [r["result"] for r in rows]
-    wins = [r["seed"] for r in rows if r["kind"] == "eval" and r["result"] == WIN]
-    print(f"L* = {l_star(by_level)}; K1 {'FIRED' if kill_k1(all_out) else 'clear'}")
+    wins = [int(r["seed"]) for r in rows if r["kind"] == "eval" and r["result"] == WIN]
+    log_text = RESTART_LOG.read_text(encoding="utf-8") if RESTART_LOG.exists() else None
+    print(f"L* = {l_star(by_level)}; K1 {'FIRED' if kill_k1(all_out) else 'clear'}; "
+          f"restarts: {restart_count(log_text)}")
     print(f"C3 audit sample seeds: {sample_c3_wins(wins)}")
     return 0
 
@@ -755,13 +931,18 @@ def main() -> int:
     g.add_argument("--registration-hash", action="store_true",
                    help="print the sha256 of the registered text and exit (paste it on the "
                         "'Registration sha256:' header line at the freeze)")
+    ap.add_argument("--restart", action="store_true",
+                    help="with --full: keep the completed stages of the partial results file, "
+                         "move it to _evidence/, log the restart, replay the affected stage")
     args = ap.parse_args()
+    if args.restart and not args.full:
+        ap.error("--restart is only valid with --full")
     if args.registration_hash:
         print(registration_hash(PREREG.read_text(encoding="utf-8")))
         return 0
     if args.quick:
         return quick()
-    return determinism() if args.determinism else full()
+    return determinism() if args.determinism else full(restart=args.restart)
 
 
 if __name__ == "__main__":

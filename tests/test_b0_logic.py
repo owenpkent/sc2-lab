@@ -102,12 +102,13 @@ def _row(**kw):
     row = {
         "method": "ippo", "scenario": "3m", "training_seed": 0, "evaluation_key": 10000,
         "win_rate": 0.5, "episodes": 1024, "wins": 512, "losses": 400, "draws": 12,
-        "timeouts": 100, "mean_episode_length": 40.0, "crash_nan_flag": "ok", "wallclock_s": 1.0,
-        "train_win_rate_last": 0.4, "backend": "gpu", "device_name": "x", "driver": "x",
+        "timeouts": 100, "mean_episode_length": 40.0, "crash_nan_flag": "ok", "restarts": 0,
+        "wallclock_s": 1.0, "train_win_rate_last": 0.4, "backend": "gpu", "device_name": "x",
+        "driver": "x",
         "mem_fraction": "0.5", "jax_version": "x", "jaxlib_version": "x",
         "jaxmarl_version": "x", "flax_version": "x", "optax_version": "x",
         "distrax_version": "x", "numpy_version": "x", "trainer_sha256": "x",
-        "config_sha256": "x", "commit": "x",
+        "config_sha256": "x", "commit": "x", "head_commit": "x",
     }
     row.update(kw)
     return row
@@ -122,10 +123,21 @@ def test_validate_row():
     for bad in (_row(evaluation_key=10001), _row(scenario="nope"), _row(win_rate=1.5),
                 _row(crash_nan_flag="maybe"), _row(crash_nan_flag="crash", win_rate=0.3),
                 _row(training_seed=77), _row(episodes=10), _row(method="qmix"),
-                _row(wins=500), _row(draws=13),
+                _row(wins=500), _row(draws=13), _row(restarts=3), _row(restarts=-1),
+                _row(restarts=""), _row(restarts="1.5"), _row(head_commit=""),
                 _row(crash_nan_flag="nan", win_rate=0.0, wins=1)):
         assert L.validate_row(bad)
     assert L.validate_row({"method": "ippo"})
+    assert all(L.validate_row(_row(restarts=n)) == [] for n in (0, 1, 2, "2"))
+    old = _row()
+    del old["restarts"], old["head_commit"]
+    assert L.validate_row(old) == ["missing column restarts", "missing column head_commit"]
+
+
+def test_result_columns_match_the_registration_order():
+    cols = list(L.RESULT_COLUMNS)
+    assert cols.index("restarts") == cols.index("crash_nan_flag") + 1
+    assert cols[-2:] == ["commit", "head_commit"] and len(cols) == len(set(cols))
 
 
 def _full_rows(mappo_edge=0.0):
@@ -285,7 +297,8 @@ def test_vendor_detects_extra_edit(vendor):
 
 HEX = "a" * 40
 FROZEN = (
-    "- Commit at freeze: {c}\n- full `uv pip freeze` hash {h}\n"
+    "- Commit at freeze: {c}\n- Python packages: x; environment hash (printed by `--env-hash`:\n"
+    "  sha256 of the sorted `name==version` list of every installed distribution) {h}\n"
     "- GPU and driver: RTX, driver 1; confirmed {d}\n"
     "- Pilot wall-clock per run (from P0): {w}\n"
 )
@@ -299,7 +312,7 @@ def _frozen(c=HEX, h="b" * 64, d="2026-12-02", w="123.4", sign=True):
     return text.format(L.registration_hash(text.format("0" * 64)))
 
 
-def _pilot_text(flag="ok", commit=HEX, n_p0=4, c3=True):
+def _pilot_text(flag="ok", commit=HEX, n_p0=4, c3=True, repeats="exactly"):
     """Evidence lines written with the harness's own writer (`pilot_line`) and the plan's own
     role strings, so the writer and the parser cannot drift apart unnoticed."""
     plan = L.pilot_plan()
@@ -309,14 +322,16 @@ def _pilot_text(flag="ok", commit=HEX, n_p0=4, c3=True):
             continue
         if r["role"] == "P0" and sum(1 for ln in out if ln.startswith("P0")) >= n_p0:
             continue
+        extra = {"repeats": repeats} if r["role"] == "C3" and repeats else {}
         out.append(L.pilot_line(r["role"], method=r["method"], scenario=r["scenario"],
                                 seed=r["training_seed"], key=r["evaluation_key"], flag=flag,
-                                commit=commit))
+                                commit=commit, **extra))
     return "\n".join(out) + "\n"
 
 
 def test_pilot_roundtrip_writer_to_parser():
-    lines = [L.pilot_line(r["role"], method=r["method"], flag="ok", commit=HEX)
+    lines = [L.pilot_line(r["role"], method=r["method"], flag="ok", commit=HEX,
+                          **({"repeats": "exactly"} if r["role"] == "C3" else {}))
              for r in L.pilot_plan()]
     assert L.pilot_problems("\n".join(lines) + "\n") == []
     assert L.pilot_problems(_pilot_text()) == []
@@ -354,13 +369,61 @@ def test_frozen_missing_field_is_rejected(tmp_path, vendor):
 
 
 @pytest.mark.parametrize("kw", [{"flag": "crash"}, {"flag": "hook_mismatch"}, {"n_p0": 3},
-                                {"c3": False}, {"commit": "x"}])
+                                {"c3": False}, {"commit": "x"},
+                                {"repeats": "not_compared"}, {"repeats": None},
+                                {"repeats": "maybe"}])
 def test_pilot_evidence_must_be_complete_and_ok(tmp_path, vendor, kw):
     pilot = tmp_path / "pilot.txt"
     pilot.write_text(_pilot_text(**kw), encoding="utf-8")
     assert L.freeze_problems(_frozen(), vendor, pilot)
     pilot.write_text("some other file\n", encoding="utf-8")
     assert L.freeze_problems(_frozen(), vendor, pilot)
+
+
+def test_c3_repeats_is_required_but_need_not_be_exact():
+    assert L.pilot_problems(_pilot_text(repeats="exactly")) == []
+    assert L.pilot_problems(_pilot_text(repeats="approximately")) == []
+    for bad in ("not_compared", None, "maybe"):
+        why = L.pilot_problems(_pilot_text(repeats=bad))
+        assert len(why) == 1 and "repeats" in why[0] and "C3" in why[0]
+    # a repeats field on a P0 line does not stand in for the C3 one
+    text = _pilot_text(repeats=None).replace("P0 method", "P0 repeats=exactly method", 1)
+    assert L.pilot_problems(text)
+
+
+def test_repeat_verdict_values():
+    assert L.repeat_verdict(0.0, True) == "exactly"
+    assert L.repeat_verdict(0.0, False) == "approximately"
+    assert L.repeat_verdict(1e-7, True) == "approximately"
+    assert L.repeat_verdict(None, True) == "not_compared"
+    assert {L.repeat_verdict(0.0, True), L.repeat_verdict(1.0, True)} <= set(L.C3_REPEATS_OK)
+
+
+def test_env_hash_is_order_free_and_normalised():
+    a = [("Flax", "0.12.12"), ("jax_lib", "1.0"), ("ruamel.yaml", "2")]
+    b = [("ruamel-yaml", "2"), ("flax", "0.12.12"), ("jax-lib", "1.0")]
+    assert L.env_hash(a) == L.env_hash(b) == L.env_hash(a + a)
+    assert L.HEX64.match(L.env_hash(a))
+    assert L.env_hash(a) != L.env_hash(a + [("extra", "1")])
+    assert L.env_hash(a) != L.env_hash([("Flax", "0.12.13")] + a[1:])
+    assert L.env_hash([]) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+
+def test_env_problem():
+    h = L.env_hash([("a", "1")])
+    assert L.env_problem(h, h) is None
+    assert "differs" in L.env_problem(h, L.env_hash([("a", "2")]))
+    assert L.env_problem(None, h) and L.env_problem("TBD-AT-FREEZE", h) and L.env_problem("", h)
+
+
+def test_env_hash_is_a_frozen_field_with_the_registered_wording(tmp_path, vendor):
+    assert L.frozen_value(_frozen(h="c" * 64), L.ENV_FIELD) == "c" * 64
+    assert L.frozen_value(_frozen(h="c" * 64).replace("environment hash", "pip hash"),
+                          L.ENV_FIELD) is None
+    prereg = (ROOT / "experiments" / "b" / "b0_smax_ippo_vs_mappo.md").read_text(encoding="utf-8")
+    assert "uv pip freeze" not in prereg and "--env-hash" in prereg
+    if L.PLACEHOLDER in prereg:  # the draft: the field is found and still a placeholder
+        assert L.frozen_value(prereg, L.ENV_FIELD) == L.PLACEHOLDER
 
 
 def test_pilot_lines_from_two_commits_rejected():
