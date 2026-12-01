@@ -28,6 +28,7 @@ EVAL_EPISODES = 1024
 BOOT_REPS = 10000
 BOOT_SEED = 7
 ALPHA = 0.05
+MARGIN = 0.05  # registered practical margin for D: 5 points of win rate
 K2_SCENARIO = "2s3z"  # K2 is judged on this scenario only (registration, kill criteria)
 CONTROL_METHOD = "random"  # C1 rows share the results file; they are not a trained method
 
@@ -197,6 +198,34 @@ def boot_prob_improvement(x, y, reps: int = BOOT_REPS, seed: int = BOOT_SEED):
     return prob_improvement(x, y), lo, hi
 
 
+def mean_difference(x, y) -> float:
+    """D: the mean over scenarios of (X mean win rate minus Y mean win rate)."""
+    x, y = _as_matrix(x), _as_matrix(y)
+    return float(np.mean(x.mean(axis=0) - y.mean(axis=0)))
+
+
+def boot_mean_difference(x, y, reps: int = BOOT_REPS, seed: int = BOOT_SEED):
+    """(point, lo, hi) for D, the registered effect size: stratified percentile bootstrap, runs
+    resampled within scenario, independently for X and Y."""
+    x, y = _as_matrix(x), _as_matrix(y)
+    rng = np.random.default_rng(seed)
+    bx, by = _resample(x, rng, reps), _resample(y, rng, reps)
+    per_rep = (bx.mean(axis=1) - by.mean(axis=1)).mean(axis=1)
+    lo, hi = _ci(per_rep)
+    return mean_difference(x, y), lo, hi
+
+
+def effect_reading(h1_supported: bool, d_lo: float, d_hi: float, margin: float = MARGIN) -> str:
+    """The registered reading of a result. `practically_equivalent`: the interval for D lies
+    wholly inside [-margin, margin], whatever the PoI test says. `meaningful_difference`: H1
+    holds and the interval lies wholly outside it. Otherwise `small_or_uncertain`."""
+    if -margin <= d_lo and d_hi <= margin:
+        return "practically_equivalent"
+    if h1_supported and (d_lo > margin or d_hi < -margin):
+        return "meaningful_difference"
+    return "small_or_uncertain"
+
+
 def boot_iqm(scores, reps: int = BOOT_REPS, seed: int = BOOT_SEED):
     """(point, lo, hi) for the IQM, stratified percentile bootstrap."""
     scores = _as_matrix(scores)
@@ -301,6 +330,14 @@ def score_matrix(rows: Sequence[Mapping], method: str) -> np.ndarray:
     return mat
 
 
+def control_measured(row: Mapping) -> bool:
+    """True when a C1 row is a measured baseline: flag ok and the registered episode count."""
+    try:
+        return row["crash_nan_flag"] == "ok" and int(float(row["episodes"])) == EVAL_EPISODES
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def summarise(rows: Sequence[Mapping]) -> dict:
     """Registered primary and descriptive quantities from a complete results file, plus the kill
     criteria K1 and K2 (K3 needs the replay audit). Call once, after the last run."""
@@ -308,23 +345,33 @@ def summarise(rows: Sequence[Mapping]) -> dict:
     poi = boot_prob_improvement(mappo, ippo)
     planned = [r for r in rows if r["method"] in METHODS]
     bad = sum(1 for r in planned if r["crash_nan_flag"] != "ok")
-    c1 = {r["scenario"]: float(r["win_rate"]) for r in rows if r["method"] == CONTROL_METHOD}
+    # A control that crashed, or did not play the registered episodes, measured nothing: its
+    # zero win rate is not a baseline.
+    controls = [r for r in rows if r["method"] == CONTROL_METHOD]
+    c1 = {r["scenario"]: float(r["win_rate"]) for r in controls if control_measured(r)}
+    c1_failed = sorted(r["scenario"] for r in controls if not control_measured(r))
     mi, mm = ippo.mean(axis=0), mappo.mean(axis=0)
     not_above = {  # per scenario: flagged when the trained mean is not above random
         "ippo": [s for s, v in zip(SCENARIOS, mi) if s in c1 and v <= c1[s]],
         "mappo": [s for s, v in zip(SCENARIOS, mm) if s in c1 and v <= c1[s]],
     }
     if K2_SCENARIO not in c1:
-        raise ValueError(f"missing C1 random control row for {K2_SCENARIO}: K2 cannot be judged")
+        raise ValueError(f"no measured C1 random control for {K2_SCENARIO} (row missing, crashed, "
+                         f"or not {EVAL_EPISODES} episodes): K2 cannot be judged")
+    h1 = not (poi[1] <= 0.5 <= poi[2])
+    d = boot_mean_difference(mappo, ippo)
     k2_floor = c1[K2_SCENARIO]
     k2_idx = SCENARIOS.index(K2_SCENARIO)
     return {
         "poi_mappo_over_ippo": poi,
-        "h1_supported": not (poi[1] <= 0.5 <= poi[2]),
+        "h1_supported": h1,
+        "d_mappo_minus_ippo": d,  # the registered effect size, read against MARGIN
+        "reading": effect_reading(h1, d[1], d[2]),
         "iqm": {"ippo": boot_iqm(ippo), "mappo": boot_iqm(mappo)},
         "scenario_means": {"ippo": boot_scenario_means(ippo),
                            "mappo": boot_scenario_means(mappo)},
         "c1_random": c1,
+        "c1_failed": c1_failed,
         "flagged_not_above_random": not_above,
         "crash_nan_share": bad / len(planned) if planned else 0.0,
         "K1_triggered": bool(planned) and bad / len(planned) > 0.05,

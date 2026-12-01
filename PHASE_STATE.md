@@ -39,11 +39,12 @@ short adversary re-check of the fixes (CPU only), which now also covers the
 [harness review](notes/reviews/harness_review_2026-12-01.md) fixes: all but H10 are fixed on branch
 `harness-review-fixes` (freeze gates hash the registered text, A1 has a logged restart path, B0
 checks its environment hash, pipeline verdicts are tied to their claims, a records check joined the
-gate); H10, the frameless-window guard, is Owen's call ([TODO.md](TODO.md)).
+gate), and so are the eleven defects a review of pull request 2 found in those fixes; H10, the
+frameless-window guard, and three design suggestions are Owen's call ([TODO.md](TODO.md)).
 
 ## Last verified state
 
-- Tests: `uv run python tools/run_all_checks.py` (2026-12-01): ruff, pytest (140 tests), style
+- Tests: `uv run python tools/run_all_checks.py` (2026-12-01): ruff, pytest (154 tests), style
   and records gates all passing. B0 `--quick` (WSL venv, CPU only) re-run after the
   harness-review fixes: all checks passed, output identical to
   [b0_quick.txt](experiments/b/_evidence/b0_quick.txt).

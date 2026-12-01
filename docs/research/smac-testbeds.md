@@ -379,4 +379,5 @@ Sources and queries:
 - EPO expands to Extended Partial Observability in Ellis 2023 (appendix C.4), outside the quoted span.
 - Hardware for the 31x SMAX speedup in Rutherford 2023 is stated in a separate passage, not in the speedup quote.
 
-<!-- page sha256: f2e11dfb58bbe4ad2fcb6e843d73d4639222fe86a10bbf61fc46e5c0f7b9d245 -->
+<!-- claims sha256: 7df56cb42d75264daed82c7426968f47d8b758948b7eb1072e853454b42002ca -->
+<!-- page sha256: 1cd29749ed895b4577d0abf1c1241493cee8782ae6da6d37e6bd2f448f218e02 -->

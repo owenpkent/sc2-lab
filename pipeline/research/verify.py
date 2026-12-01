@@ -134,8 +134,16 @@ def manifest_entry(doc):
 
 
 def write_manifest(slug, docs):
+    """Re-pin every cited document that is in the cache. A cited document the cache does not
+    hold (a fresh checkout, a lost cache) keeps its last recorded pin, so a later refetch is
+    still compared with what the claims were verified against."""
     old = load_manifest(slug)
-    new = {did: manifest_entry(d) for did, d in sorted(docs.items()) if d}
+    new = {}
+    for did, d in sorted(docs.items()):
+        if d:
+            new[did] = manifest_entry(d)
+        elif did in old:
+            new[did] = old[did]
     for did in sorted(set(old) & set(new)):
         if old[did]["sha256"] != new[did]["sha256"]:
             print(
@@ -185,7 +193,9 @@ def verify(slug):
     if reset:
         print(
             f"RESET entailed to unchecked on {len(reset)} claims edited since their verdict: "
-            f"{', '.join(reset)}. They need a fresh entailment check."
+            f"{', '.join(reset)}. They need a fresh entailment check. (A verdict set on a "
+            "repaired claim is also reset if `verify` did not run between the repair and the "
+            "verdict: run `verify` after every repair, before the re-check.)"
         )
     print(f"{len(data.get('claims', [])) - bad} verified, {bad} failed")
     return 1 if bad else 0

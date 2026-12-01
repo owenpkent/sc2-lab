@@ -17,6 +17,22 @@ TIER_LABEL = {
 
 
 FOOTER = re.compile(r"<!-- page sha256: ([0-9a-f]{64}) -->")
+DIGEST = re.compile(r"<!-- claims sha256: ([0-9a-f]{64}) -->")
+
+
+def claims_digest(facts):
+    """sha256 over the id and verdict fingerprint of every claim a page shows. The page records
+    it; tools/check_records.py recomputes it from the claims file, so a claim corrected and
+    approved again under the same id fails the gate until the page is rendered again."""
+    lines = sorted(f"{c['id']} {c.get('entailed_for')}" for c in facts)
+    return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+
+
+def page_digest(body):
+    """The claims digest recorded on the last line of a page body, or None."""
+    lines = body.rstrip("\n").splitlines()
+    m = DIGEST.fullmatch(lines[-1]) if lines else None
+    return m.group(1) if m else None
 
 
 def page_hash(body):
@@ -34,17 +50,21 @@ def split_page(page):
 def stale_claims(claims, docs, allowed, manifest):
     """Ids of claims marked verified and entailed whose marks no longer hold: the claim or quote
     was edited after the verdict, the quote is not in the cached text, the tier rule fails, or
-    the cached text is not the one the last `verify` recorded."""
+    the cached text or tier is not the one the last `verify` recorded (a fetch for another
+    question can lift a shared document from preprint to primary without changing its text,
+    which changes how this page would cite it)."""
     stale = []
     for c in claims:
         if not (c.get("verified") and c.get("entailed") == "yes"):
             continue
         doc = docs[c["doc_id"]]
+        pin = manifest.get(c["doc_id"]) or {}
         ok = (
             doc
             and all(v == "ok" for v in verify.local_checks(c, doc, allowed).values())
             and c.get("entailed_for") == verify.claim_hash(c)
-            and (manifest.get(c["doc_id"]) or {}).get("sha256") == doc["sha256"]
+            and pin.get("sha256") == doc["sha256"]
+            and pin.get("tier") == doc["tier"]
         )
         if not ok:
             stale.append(c["id"])
@@ -121,7 +141,7 @@ def render(slug):
     if stale:
         raise SystemExit(
             f"research/claims/{slug}.yaml: {len(stale)} claims are marked verified and entailed "
-            f"but changed since the last verify (claim, quote, cached text or tiers): "
+            f"but changed since the last verify (claim, quote, cached text or tier): "
             f"{', '.join(stale)}. Run `verify {slug}` first; nothing rendered."
         )
     facts = [c for c in claims if c.get("verified") and c.get("entailed") == "yes"]
@@ -194,6 +214,6 @@ def render(slug):
 
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"{slug}.md"
-    body = "\n".join(L) + "\n\n"
+    body = "\n".join(L) + f"\n\n<!-- claims sha256: {claims_digest(facts)} -->\n"
     path.write_text(f"{body}<!-- page sha256: {page_hash(body)} -->\n", encoding="utf-8")
     print(f"wrote {path.relative_to(ROOT)} ({len(facts)} facts, {excluded} excluded)")

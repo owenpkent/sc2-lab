@@ -200,4 +200,5 @@ Sources and queries:
 - Enhancing AI Performance in Real-Time Strategy via StarCraft II Learning (Semantic Scholar record) covers minigames only and was skipped; the Wang 2020 SCC full-game training compute (number of GPUs, TPUs or CPU cores) is not in a quotable passage found, and its appendix training platform numbers were not read.
 - Claim on Han et al. (2020) crediting a 90 per cent win rate to the 309,571-replay supervised dataset was deleted: the paper attributes the 90 per cent to further fine-tuning on higher-MMR data (see the carried claims on 68 to 85 and on 43 hours of imitation learning). The TStarBot2 game count (100 in prose, 200 in the Table 2 caption) is inconsistent in Sun et al. (2018) and is not carried.
 
-<!-- page sha256: 23e18ace6fb88332a47c39dc4e854643d975ef3c505ea7fe26d4ac4522cccd22 -->
+<!-- claims sha256: cfc1b884ba9ba8fbb93ec57ae52ac671b571c260203bc3ae8fb4a288e29d0412 -->
+<!-- page sha256: b075fcdf4872e7193e566d5825a9a8278bfb2a89cf43c986952e0286cc439308 -->

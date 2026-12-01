@@ -397,6 +397,45 @@ def restart_count(log_text: str | None) -> int:
     return sum(1 for ln in (log_text or "").splitlines() if ln.strip())
 
 
+def commit_restart(n_partial: int, kept: Sequence[Mapping], start: str, head: str
+                   ) -> tuple[int, str]:
+    """Make a restart durable without ever leaving the batch without its results file.
+
+    Order: open the restart log (an unwritable log stops everything before a byte changes),
+    archive a copy of the partial file, stage the header plus the kept rows in a temp file under
+    `_evidence/`, atomically replace the active results file with it, then write the log line.
+    A failure before the replace leaves the active file exactly as it was, so the same
+    `--full --restart` can be run again; that retry reuses an archive a failed attempt left
+    behind (same bytes, not named in the log). Returns (n, archive file name)."""
+    EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
+    data = RESULTS_CSV.read_bytes()
+    with RESTART_LOG.open("a+", encoding="utf-8") as lf:
+        lf.seek(0)
+        logged = lf.read()
+        n = 1
+        while (EVIDENCE_DIR / f"a1_partial_{n}.csv").exists():
+            n += 1
+        prev = EVIDENCE_DIR / f"a1_partial_{n - 1}.csv"
+        if n > 1 and prev.name not in logged and prev.read_bytes() == data:
+            n -= 1  # left by a failed attempt at this same restart
+        archive = EVIDENCE_DIR / f"a1_partial_{n}.csv"
+        if not archive.exists():
+            archive.write_bytes(data)
+        staged = EVIDENCE_DIR / "a1_results_staged.csv"
+        with staged.open("w", newline="", encoding="utf-8") as fh:
+            writer = csv.DictWriter(fh, fieldnames=CSV_FIELDS)
+            writer.writeheader()
+            writer.writerows(kept)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(staged, RESULTS_CSV)
+        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        lf.seek(0, os.SEEK_END)
+        lf.write(f"{stamp} head={head} partial_rows={n_partial} kept_rows={len(kept)} "
+                 f"replayed_stage={start} partial_file={archive.name} n={n}\n")
+    return n, archive.name
+
+
 # ------------------------------------------------------------- offline checks
 
 def quick() -> int:
@@ -851,34 +890,36 @@ def full(restart: bool = False) -> int:
     start = "C1"
     if restart:
         with RESULTS_CSV.open(newline="", encoding="utf-8") as fh:
-            partial = list(csv.DictReader(fh))
+            reader = csv.DictReader(fh)
+            partial = list(reader)
+            header = list(reader.fieldnames or [])
+        if header != list(CSV_FIELDS):
+            print(f"REFUSED: cannot restart: {RESULTS_CSV.name} does not have the columns this "
+                  "harness writes. Nothing changed, nothing played.")
+            return 2
         kept, nxt, problem = restart_split(partial, meta, same_code)
         if problem or nxt is None:
-            print(f"REFUSED: cannot restart: {problem}. Nothing moved, nothing played.")
+            print(f"REFUSED: cannot restart: {problem}. Nothing changed, nothing played.")
             return 2
         start = nxt
-        EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
-        n = 1
-        while (EVIDENCE_DIR / f"a1_partial_{n}.csv").exists():
-            n += 1
-        moved = EVIDENCE_DIR / f"a1_partial_{n}.csv"
-        RESULTS_CSV.replace(moved)  # move first: the log never names a file that was not moved
-        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        with RESTART_LOG.open("a", encoding="utf-8") as lf:
-            lf.write(f"{stamp} head={meta['bot_commit']} partial_rows={len(partial)} "
-                     f"kept_rows={len(kept)} replayed_stage={start} partial_file={moved.name} "
-                     f"n={n}\n")
-        print(f"restart {n}: moved the partial file to {moved.name}; kept {len(kept)} rows; "
+        try:
+            n, archive = commit_restart(len(partial), kept, start, meta["bot_commit"])
+        except OSError as exc:
+            print(f"REFUSED: the restart could not be recorded ({exc}). The results file is "
+                  "intact (the partial file, or its completed stages); fix the cause and run "
+                  "`--full --restart` again. Nothing played.")
+            return 2
+        print(f"restart {n}: archived the partial file as {archive}; kept {len(kept)} rows; "
               f"replaying from stage {start}.")
     macro_cls, nothing_cls = make_bots()
     rows: list[dict] = [dict(r) for r in kept]
     by_level: dict[int, list[str]] = {}
-    with RESULTS_CSV.open("w", newline="", encoding="utf-8") as fh:
+    # A restart appends to the file commit_restart staged (header plus kept rows).
+    with RESULTS_CSV.open("a" if restart else "w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=CSV_FIELDS)
-        writer.writeheader()
-        for r in kept:
-            writer.writerow(r)
-        fh.flush()
+        if not restart:
+            writer.writeheader()
+            fh.flush()
 
         def run(g: GamePlan, cls, opp=None) -> str:
             row = play_one(g, cls, meta, map_paths[g.map_name], opp)

@@ -54,6 +54,21 @@ registrations are drafts, so none of this needed an amendment.
 - [x] B0 `--quick` re-run in the WSL venv (CPU only) after the H13 and H14 edits, 2026-12-01: all
   checks passed, output identical to the tracked `b0_quick.txt`.
 
+## Open: design suggestions from review (2026-12-01, Owen to decide)
+
+From a review of the research design; none is applied. Each changes a registration or a frame.
+
+- [ ] **A1 reporting.** Put per-map wins beside each pooled level in the report. A level can clear
+  32 of 50 pooled with 25 on Simple64 and 7 on AcropolisLE; that split would point at AcropolisLE
+  replays before any change to the bot, and the pooled L* alone hides it. Per-map win rate is
+  already registered as secondary; check that the harness prints it.
+- [ ] **B0 decision.** Before spending the GPU time on 280 runs, write into the registration what
+  a meaningful difference, a practical tie and an uncertain result would each change for the
+  full-game bot. SMAX is unit combat only; the eventual bot also has production and timing.
+- [ ] **B1 question.** Narrow the first learned policy to one question: does learning when to
+  attack beat the best fixed attack threshold tuned on development games (A2), with production
+  and unit control identical, both frozen, on fresh seeds and a held-out map?
+
 ## Open: literature
 
 - [x] Fill [docs/prior-art.md](docs/prior-art.md) (Nature paper, AlphaStar presentation, MARL book,

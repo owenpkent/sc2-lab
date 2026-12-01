@@ -353,6 +353,88 @@ def test_full_restart_keeps_stages_moves_partial_and_logs(tmp_path, monkeypatch,
     assert not (tmp_path / "ev" / "a1_partial_2.csv").exists()
 
 
+def _restartable(tmp_path, monkeypatch, n_rows=7):
+    """Gates open, a mocked game, and a partial results file of the first n planned games."""
+    import csv
+
+    _gates_open(monkeypatch, tmp_path)
+    monkeypatch.setattr(h, "_setup", lambda require_title: (
+        None, None, HERE_META, {"Simple64": None, "AcropolisLE": None}))
+    monkeypatch.setattr(h, "make_bots", lambda: (object, object))
+    played = []
+
+    def fake_play(g, cls, meta, map_path, opp=None):
+        played.append((g.kind, g.seed))
+        res = h.WIN if g.kind == "C1b" else h.LOSS
+        return {**{k: "" for k in h.CSV_FIELDS}, "kind": g.kind, "seed": g.seed,
+                "map": g.map_name, "level": g.level, "result": res, **meta}
+
+    monkeypatch.setattr(h, "play_one", fake_play)
+    partial = [{**{k: "" for k in h.CSV_FIELDS}, **r} for r in _demo(n_rows)]
+    with (tmp_path / "r.csv").open("w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=h.CSV_FIELDS)
+        w.writeheader()
+        w.writerows(partial)
+    return played
+
+
+def _rows(path):
+    import csv
+
+    with path.open(newline="", encoding="utf-8") as fh:
+        return list(csv.DictReader(fh))
+
+
+def test_restart_survives_an_unwritable_log_and_retries(tmp_path, monkeypatch, capsys):
+    played = _restartable(tmp_path, monkeypatch)
+    monkeypatch.setattr(h, "RESTART_LOG", tmp_path / "ev" / "missing_dir" / "log.txt")
+    before = (tmp_path / "r.csv").read_bytes()
+    assert h.full(restart=True) == 2 and "could not be recorded" in capsys.readouterr().out
+    # Nothing moved: the active file is the partial file, no archive, no game played.
+    assert (tmp_path / "r.csv").read_bytes() == before and played == []
+    assert not list((tmp_path / "ev").glob("a1_partial_*.csv"))
+    (tmp_path / "ev" / "missing_dir").mkdir()
+    assert h.full(restart=True) == 0
+    assert played[0] == ("C1b", 1355) and ("C1", 1350) not in played  # same stages kept
+    assert (tmp_path / "ev" / "a1_partial_1.csv").read_bytes() == before
+    assert len(_rows(tmp_path / "r.csv")) == 5 + 3 + 50
+    log = (tmp_path / "ev" / "missing_dir" / "log.txt").read_text(encoding="utf-8")
+    assert h.restart_count(log) == 1
+
+
+def test_restart_interrupted_while_writing_back_keeps_the_partial_file(tmp_path, monkeypatch):
+    played = _restartable(tmp_path, monkeypatch)
+    before = (tmp_path / "r.csv").read_bytes()
+    real_replace, calls = h.os.replace, []
+
+    def flaky(src, dst):
+        calls.append(src)
+        if len(calls) == 1:
+            raise OSError("interrupted")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(h.os, "replace", flaky)
+    assert h.full(restart=True) == 2
+    # The active file still holds every row, completed stages included; nothing was played.
+    assert (tmp_path / "r.csv").read_bytes() == before and played == []
+    assert (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8") == ""
+    assert h.full(restart=True) == 0
+    # The retry reused the archive the failed attempt left, and counted one restart.
+    assert [p.name for p in (tmp_path / "ev").glob("a1_partial_*.csv")] == ["a1_partial_1.csv"]
+    assert (tmp_path / "ev" / "a1_partial_1.csv").read_bytes() == before
+    assert h.restart_count((tmp_path / "ev" / "log.txt").read_text(encoding="utf-8")) == 1
+    assert played[0] == ("C1b", 1355) and [r["seed"] for r in _rows(tmp_path / "r.csv")[:5]] == [
+        "1350", "1351", "1352", "1353", "1354"]
+
+
+def test_restart_refuses_a_file_with_other_columns(tmp_path, monkeypatch, capsys):
+    _restartable(tmp_path, monkeypatch)
+    text = (tmp_path / "r.csv").read_text(encoding="utf-8")
+    (tmp_path / "r.csv").write_text(text.replace("kind,", "kind,extra,", 1), encoding="utf-8")
+    assert h.full(restart=True) == 2 and "columns" in capsys.readouterr().out
+    assert not (tmp_path / "ev").exists()
+
+
 def test_full_restart_refuses_while_gates_fail(tmp_path, monkeypatch):
     monkeypatch.setattr(h, "RESULTS_CSV", tmp_path / "r.csv")
     (tmp_path / "r.csv").write_text("x\n", encoding="utf-8")

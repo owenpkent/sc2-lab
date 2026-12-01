@@ -119,7 +119,7 @@ results changes what is played.
 A harness failure (not a result) may stop the batch; a restart replays the affected stage in full with
 the same seeds. The harness refuses to overwrite an existing results file, so a restart is an
 explicit, logged step: `--full --restart` keeps the completed stages, replays the affected stage (a
-control set or a level) in full with the same seeds, moves the partial file to `_evidence/`, and logs
+control set or a level) in full with the same seeds, archives the partial file in `_evidence/`, and logs
 each restart; the report names every partial file and gives the restart count. There is no cap on
 restarts. A restart is refused when a kept control stage is void, a kept level already triggers the
 early stop, every stage is complete, a row does not match the plan, or the kept rows disagree with

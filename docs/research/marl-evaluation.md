@@ -164,4 +164,5 @@ Sources and queries:
 - Whether Agarwal 2021 recommend a number of bootstrap resamples: the text layer shows 2000, 50,000 and 200,000 resamples in different figure captions and appendices, so none is claimed as a recommendation.
 - The off-topic cached documents (computer-use agents, V2X, blood glucose, drone coordination, dormant neurons, primacy bias, sparse training and similar) were skipped as out of scope; arxiv:2605.08261 (Computer Use at the Edge of the Statistical Precipice) is an abstract-only 2026 paper on a different domain.
 
-<!-- page sha256: 6104e69ef749f99278ba8c2c225db6523c2002d4370614f969cff8818c36037f -->
+<!-- claims sha256: 5b64dfd4cdaae105ea438f2bd823a6f2990589b6d2a61ad55e07f44b759a79b8 -->
+<!-- page sha256: 6a4e808c42211fb78b29ce186095485a8fe6bc844151e98158daee54e7b17548 -->

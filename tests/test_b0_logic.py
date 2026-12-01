@@ -203,6 +203,50 @@ def test_k2_is_judged_on_2s3z_only():
     assert L.summarise(rows)["K2_triggered"]
 
 
+def test_k2_needs_a_measured_2s3z_control():
+    rows = _full_rows()  # trained ~0.5 on 2s3z
+    for r in rows:
+        if r["method"] == "random" and r["scenario"] == "2s3z":
+            # the control crashed after its restarts: zero episodes, win rate 0
+            r.update(crash_nan_flag="crash", episodes=0, win_rate=0.0, wins=0, losses=0)
+    with pytest.raises(ValueError, match="no measured C1 random control for 2s3z"):
+        L.summarise(rows)
+    rows = _full_rows()
+    for r in rows:
+        if r["method"] == "random" and r["scenario"] == "2s3z":
+            r.update(episodes=512)  # ran, but not the registered 1,024 episodes
+    with pytest.raises(ValueError, match="2s3z"):
+        L.summarise(rows)
+    rows = _full_rows()
+    for r in rows:
+        if r["method"] == "random" and r["scenario"] == "3m":
+            r.update(crash_nan_flag="crash", episodes=0, win_rate=0.0)
+    s = L.summarise(rows)  # another scenario's failed control is reported, not used as a floor
+    assert s["c1_failed"] == ["3m"] and "3m" not in s["c1_random"] and not s["K2_triggered"]
+
+
+def test_registered_effect_size_and_reading():
+    rng = np.random.default_rng(3)
+    x = np.clip(rng.normal(0.70, 0.05, (10, 14)), 0, 1)
+    y = np.clip(rng.normal(0.50, 0.05, (10, 14)), 0, 1)
+    pt, lo, hi = L.boot_mean_difference(x, y)
+    assert pt == pytest.approx(float(x.mean() - y.mean())) and lo < pt < hi
+    assert L.boot_mean_difference(y, x)[0] == pytest.approx(-pt)
+    assert L.boot_mean_difference(x, y) == L.boot_mean_difference(x, y)  # seeded
+    assert L.effect_reading(True, 0.06, 0.20) == "meaningful_difference"
+    assert L.effect_reading(True, -0.20, -0.06) == "meaningful_difference"
+    assert L.effect_reading(False, 0.06, 0.20) == "small_or_uncertain"  # H1 must hold too
+    assert L.effect_reading(True, 0.02, 0.20) == "small_or_uncertain"  # straddles the margin
+    assert L.effect_reading(True, 0.01, 0.04) == "practically_equivalent"  # whatever PoI says
+    assert L.effect_reading(False, -0.05, 0.05) == "practically_equivalent"
+    s = L.summarise(_full_rows(0.3))
+    d = s["d_mappo_minus_ippo"]
+    assert d[1] > L.MARGIN and s["reading"] == "meaningful_difference"
+    s = L.summarise(_full_rows(0.0))
+    assert s["reading"] in ("practically_equivalent", "small_or_uncertain")
+    assert abs(s["d_mappo_minus_ippo"][0]) < 0.05
+
+
 def test_k2_fails_closed_without_2s3z_control_row():
     rows = [r for r in _full_rows() if not (r["method"] == "random" and r["scenario"] == "2s3z")]
     with pytest.raises(ValueError, match="2s3z"):
@@ -510,3 +554,57 @@ def test_draft_prereg_refuses_today():
     text = (ROOT / "experiments" / "b" / "b0_smax_ippo_vs_mappo.md").read_text(encoding="utf-8")
     if L.TITLE_RE.match(text.splitlines()[0]) is None:
         assert L.freeze_problems(text, VENDOR, ROOT / "no_such_file")
+
+
+# ---------- pilot exit status (mocked training; no jax, no GPU) ----------
+
+
+def _mock_pilot(monkeypatch, tmp_path, c3_crashes):
+    import types
+
+    import b0_smax_ippo_vs_mappo as H
+
+    commit = "c" * 40
+    calls = []
+
+    def fake_run(**kw):
+        calls.append(kw)
+        crashed = c3_crashes and len(calls) == len(L.pilot_plan())
+        return {
+            "method": kw["method"], "scenario": kw["scenario"], "training_seed": kw["seed"],
+            "evaluation_key": kw["eval_key"], "win_rate": 0.0 if crashed else 0.5,
+            "train_win_rate_last": "" if crashed else 0.5, "wins": 0 if crashed else 512,
+            "losses": 0 if crashed else 512, "draws": 0, "timeouts": 0,
+            "mean_episode_length": 0.0 if crashed else 40.0,
+            "crash_nan_flag": "crash" if crashed else "ok", "wallclock_s": 1.0, "_eval_s": 0.5,
+            "backend": "gpu", "device_name": "x", "driver": "1", "mem_fraction": "0.5",
+            "commit": commit, "_params": None if crashed else [np.zeros(2)],
+        }
+
+    monkeypatch.setitem(sys.modules, "jax", types.SimpleNamespace(
+        tree=types.SimpleNamespace(leaves=lambda params: params)))
+    monkeypatch.setattr(H, "gpu_gate", lambda args: None)
+    monkeypatch.setattr(H, "code_problems", lambda *a, **k: [])
+    monkeypatch.setattr(H, "set_gpu_env", lambda args: None)
+    monkeypatch.setattr(H, "git_commit", lambda: commit)
+    monkeypatch.setattr(H, "versions", lambda: {"jax_version": "x"})
+    monkeypatch.setattr(H, "run_with_restarts", fake_run)
+    monkeypatch.setattr(H, "EVIDENCE", tmp_path)
+    monkeypatch.setattr(H, "PILOT_FILE", tmp_path / "b0_pilot.txt")
+    return H
+
+
+def test_pilot_exit_status_matches_the_freeze_gate(tmp_path, monkeypatch, capsys):
+    H = _mock_pilot(monkeypatch, tmp_path, c3_crashes=False)
+    assert H.pilot(None) == 0
+    text = (tmp_path / "b0_pilot.txt").read_text(encoding="utf-8")
+    assert L.pilot_problems(text) == [] and "repeats=exactly" in text
+
+
+def test_pilot_fails_when_c3_could_not_compare(tmp_path, monkeypatch, capsys):
+    H = _mock_pilot(monkeypatch, tmp_path, c3_crashes=True)
+    assert H.pilot(None) == 1  # four good P0 runs do not make a passed pilot
+    out = capsys.readouterr().out
+    assert "PILOT FAILED" in out and "repeats='not_compared'" in out
+    text = (tmp_path / "b0_pilot.txt").read_text(encoding="utf-8")
+    assert "repeats=not_compared" in text and L.pilot_problems(text)

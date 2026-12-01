@@ -290,6 +290,73 @@ def test_verify_writes_manifest_of_cited_docs(env, capsys):
     assert verify.load_manifest("q")["arxiv:1901.00001"]["sha256"] == "f00d"
 
 
+def test_verify_without_the_cache_keeps_the_recorded_pins(env, capsys):
+    doc = put()
+    write_question(env)
+    write_claims(env, [claim("c1")])
+    assert verify.verify("q") == 0
+    pins = verify.load_manifest("q")
+    assert pins["arxiv:1901.00001"]["sha256"] == doc["sha256"]
+    # A fresh checkout: the tracked manifest is there, the gitignored cache is not.
+    con = fetch.connect()
+    con.execute("DELETE FROM research_docs")
+    con.commit()
+    assert verify.verify("q") == 1
+    assert verify.load_manifest("q") == pins
+    # The refetched source differs: the kept pin is what makes the change visible.
+    put(text=PAPER + "A sentence added in a later version.\n")
+    capsys.readouterr()
+    assert verify.verify("q") == 0
+    assert "NOTE cached text of arxiv:1901.00001 changed" in capsys.readouterr().out
+    # A document that is no longer cited leaves the manifest.
+    put("arxiv:2002.00002", arxiv="2002.00002", text="Other\nPFSP picks opponents.")
+    write_claims(env, [claim("c1", doc_id="arxiv:2002.00002", claim="PFSP picks opponents.",
+                             quote="PFSP picks opponents.")])
+    verify.verify("q")
+    assert set(verify.load_manifest("q")) == {"arxiv:2002.00002"}
+
+
+def _set(path, cid, **fields):
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    next(c for c in data["claims"] if c["id"] == cid).update(fields)
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+
+
+def test_repair_round_keeps_the_new_verdict_when_verify_runs_after_the_repair(env):
+    put()
+    write_question(env)
+    write_claims(env, [claim("c1", entailed="no", quote="The league has three agent types")])
+    verify.verify("q")  # stamps the "no"
+    path = verify.load_claims("q")[0]
+    # Repair as the README says: widen the quote, set unchecked, then run verify.
+    _set(path, "c1", quote=QUOTE, entailed="unchecked")
+    verify.verify("q")
+    assert "entailed_for" not in verify.load_claims("q")[1]["claims"][0]
+    # Re-check: the third agent approves, then runs verify. The verdict stands and renders.
+    _set(path, "c1", entailed="yes")
+    verify.verify("q")
+    c1 = verify.load_claims("q")[1]["claims"][0]
+    assert c1["entailed"] == "yes" and c1["entailed_for"] == verify.claim_hash(c1)
+    render.render("q")
+    assert "1 extracted, 1 shown" in (env / "docs" / "research" / "q.md").read_text(
+        encoding="utf-8")
+
+
+def test_repair_round_without_that_verify_fails_closed_and_says_why(env, capsys):
+    put()
+    write_question(env)
+    write_claims(env, [claim("c1", entailed="no", quote="The league has three agent types")])
+    verify.verify("q")
+    path = verify.load_claims("q")[0]
+    _set(path, "c1", quote=QUOTE, entailed="unchecked")  # no verify here
+    _set(path, "c1", entailed="yes")
+    capsys.readouterr()
+    verify.verify("q")
+    out = capsys.readouterr().out
+    assert verify.load_claims("q")[1]["claims"][0]["entailed"] == "unchecked"
+    assert "RESET" in out and "after every repair" in out
+
+
 # ---------- render ----------
 
 
@@ -334,6 +401,8 @@ def test_render_output(env, monkeypatch):
     assert "not in the paper at all" not in page
     body, recorded = render.split_page(page)
     assert recorded == render.page_hash(body) and page.endswith(f"{recorded} -->\n")
+    shown = [c for c in verify.load_claims("q")[1]["claims"] if c["id"] in ("c1", "c2", "c3")]
+    assert render.page_digest(body) == render.claims_digest(shown)
     edited, still = render.split_page(page.replace("Test question", "Edited"))
     assert still == recorded and render.page_hash(edited) != recorded
 
@@ -381,6 +450,28 @@ def test_render_refuses_cache_changed_since_verify(env):
         render.render("q")
     verify.verify("q")
     render.render("q")
+
+
+def test_render_refuses_a_tier_changed_since_verify(env):
+    put("arxiv:2002.00002", tier="preprint", arxiv="2002.00002", year="2020",
+        text="A preprint\nPFSP picks opponents by win rate.", journal=None)
+    write_question(env)
+    write_claims(env, [claim("c1", doc_id="arxiv:2002.00002",
+                             claim="PFSP picks opponents by win rate.",
+                             quote="PFSP picks opponents by win rate.")])
+    verify.verify("q")
+    render.render("q")
+    assert "PREPRINT" in (env / "docs" / "research" / "q.md").read_text(encoding="utf-8")
+    # A fetch for another question finds a venue: same text and hash, new tier and journal.
+    better = fetch.make_doc("arxiv:2002.00002", "oa", "primary", "abstract", "x",
+                            arxiv="2002.00002", journal="Nature")
+    assert fetch.store(fetch.connect(), better, "other")[1] == "dup"
+    assert verify.load_manifest("q")["arxiv:2002.00002"]["tier"] == "preprint"
+    with pytest.raises(SystemExit, match="c1"):
+        render.render("q")  # the page would drop the preprint label and cite the journal
+    verify.verify("q")
+    render.render("q")
+    assert "PREPRINT" not in (env / "docs" / "research" / "q.md").read_text(encoding="utf-8")
 
 
 def test_render_refuses_tier_no_longer_allowed(env):

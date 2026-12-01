@@ -194,7 +194,8 @@ shared config), not to rescue H1.
 ## Modes
 
 - `--quick`: offline checks (C2), no GPU.
-- `--pilot`: hook validation, P0 and C3. The C3 evidence line records `repeats=exactly` or
+- `--pilot`: hook validation, P0 and C3; it exits nonzero unless its evidence would pass the
+  freeze gate. The C3 evidence line records `repeats=exactly` or
   `repeats=approximately`; an exact repeat is not required, but a comparison that did not run
   (`repeats=not_compared`) fails the pilot.
 - `--env-hash`: prints the environment hash and exits; `--full` refuses unless the live hash equals

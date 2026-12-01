@@ -478,12 +478,19 @@ def pilot(args) -> int:
     ts = {m: L.file_hashes(VENDOR, m) for m in L.METHODS}
     lines.append("HASHES " + " ".join(
         f"{m}_trainer={t} {m}_config={c}" for m, (t, c) in ts.items()))
-    PILOT_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print("\n".join(lines))
+    text = "\n".join(lines) + "\n"
+    PILOT_FILE.write_text(text, encoding="utf-8")
+    print(text, end="")
+    status = 0
     if hook_bad:
         print("HOOK CHECK FAILED (P0 fails closed): " + "; ".join(hook_bad))
-        return 1
-    return 0
+        status = 1
+    # The freeze gate will read this file with the same validator: say so now, not at --full.
+    bad = L.pilot_problems(text)
+    if bad:
+        print("PILOT FAILED (this evidence would not pass the freeze gate): " + "; ".join(bad))
+        status = 1
+    return status
 
 
 def full(args) -> int:

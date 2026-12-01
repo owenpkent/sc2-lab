@@ -233,7 +233,7 @@ fix follows the registration, not the finding.
 | H8 | The surveyor has Bash, and its brief says a claim about a paper comes from the cache. | None (agent definition). |
 | H9 | New [check_records.py](../../tools/check_records.py) in the gate and CI: a LEARNINGS entry needs a linked, passing, non-pre-run adversary report and gap-free numbering; a rendered page must match its sha256 footer and show exactly the verified and entailed claims. | [test_records.py](../../tests/test_records.py). |
 
-All four claims files were re-verified (238 claims, 0 failed, no verdict reset) and all four pages
+All four claims files were re-verified (258 claims, 0 failed, no verdict reset) and all four pages
 re-rendered. The only page changes are the sha256 footer and, for `sc2-full-game-builtin`, the
 tiers and amendment lines in the header.
 
@@ -282,3 +282,41 @@ identity; `head_commit` is recorded, not gated.
 
 Gate after the second round (2026-12-01): ruff, pytest (140 tests), style and records all
 passing, 4/4.
+
+## Fixes, third round: PR review findings (2026-12-01, same branch)
+
+A review of pull request 2 reproduced eleven defects in the first two rounds of fixes, offline,
+and found one error in this note. All twelve are addressed. They are listed here by the fix they
+correct, because every one was a gap in work this note had called fixed.
+
+**Correction to this note.** The first round said 238 claims were re-verified. The four claims
+files hold 83, 35, 48 and 92 claims: 258. The count above is corrected.
+
+| Corrects | Defect found by the review | Fix | Tests |
+|---|---|---|---|
+| H11 | `--full --restart` moved the active results file before the log was written. A failure there left no active file, and the next restart refused. | The log is opened first, the partial file is copied (not moved) to `_evidence/`, the kept rows are staged and swapped in atomically, then the log line is written. A retry reuses the archive a failed attempt left. A file with other columns is refused. | A failed log and a failed swap, each followed by a retry that keeps the same stages. |
+| H2 | A 2s3z random control that crashed (zero episodes, win rate 0) was used as the K2 baseline. | A control counts only with flag `ok` and the registered 1,024 episodes; otherwise K2 raises, and other scenarios' failed controls are reported in `c1_failed`, not used as a floor. | A crashed control, a short control, a failed control elsewhere. |
+| H14 | `pilot()` wrote `repeats=not_compared` and still exited 0. | `pilot()` runs the freeze gate's own validator on the evidence it wrote and exits 1 on any problem. | A mocked pilot with a passing and a crashed C3. |
+| H5 | A repaired claim kept its old verdict fingerprint, so the re-checker's new verdict was reset. | The README and the repair and check briefs now require `verify` after a repair and before a re-check; the `RESET` message names this cause. | The repair round with and without that `verify`. |
+| H6 | `verify` on a checkout without the cache replaced the tracked pins with nothing. | A cited document missing from the cache keeps its last recorded pin. | Empty cache, then a changed refetch that is noticed. |
+| H6 | A fetch for another question could lift a shared document from preprint to primary; `render` then cited the journal against a manifest that still said preprint. | `render` compares the tier with the manifest as well as the hash. | A tier lifted after `verify`. |
+| H9 | A claim corrected and approved again under the same id passed the gate against the old page. | Each page records a digest of the ids and verdict fingerprints of the claims it shows; the gate recomputes it from the claims file. | The 10 trials to 12 trials case. |
+| H9 | A LEARNINGS entry for B0 passed with a link to a passing A1 report. | The entry heading must name its id as `(id, date)` and the report must be for that id. | A B0 entry with an A1 report; `a1` against `a10`. |
+| H9 | Claim ids were read from any line ending in parentheses, so an open question ending "(control)" failed the gate. | Ids are no longer scraped from the page; the digest replaces the comparison. | An open question ending in "(control)". |
+| H9 | "PASS (8/8 checks passed)." was rejected for its slash. | The leading verdict token is parsed; only the unfilled template list is rejected. | Fractions, paths, and FAIL in the explanation. |
+
+**H15, from a second review of the research design.** The B0 registration registers an effect size
+D (the mean over scenarios of MAPPO mean win rate minus IPPO mean win rate, with a stratified
+bootstrap interval) and a reading against a 0.05 margin. `summarise` did not compute either. It
+now returns `d_mappo_minus_ippo` and `reading` (`meaningful_difference`, `practically_equivalent`
+or `small_or_uncertain`), with tests. The same review made three design suggestions that are
+Owen's to decide; they are in [TODO.md](../../TODO.md) and nothing was changed for them.
+
+**What this round says about the first two.** The gates added there were tested on their intended
+path and not on failure in the middle of a step, on a missing cache, or on a second question
+sharing a document. Treat any gate in this note as tested only for the cases its tests name.
+
+Still not verified: as listed above. Nothing has run against StarCraft II or a GPU.
+
+Gate after the third round (2026-12-01): ruff, pytest (154 tests), style and records
+all passing, 4/4. B0 `--quick` was run again in the WSL venv on CPU only and passed.
