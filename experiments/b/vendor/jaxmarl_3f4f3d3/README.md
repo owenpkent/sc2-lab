@@ -23,12 +23,14 @@ differs.
 
 - (a) `train` also returns `final_params` (IPPO: the network; MAPPO: the actor, which is all
   evaluation needs). The one upstream line replaced is `return {"runner_state": runner_state}`.
-- (b) a new `make_evaluate(config, num_episodes, random_policy=False)` inserted before the
-  `@hydra.main` entry point. It runs `num_episodes` parallel envs for their first episode each,
-  samples actions from the policy with the available-action mask as in training, and reads
-  `info["returned_won_episode"][:, 0]` of `SMAXLogWrapper` at the step `done["__all__"]` is
-  true, the same quantity the trainers log as `win_rate`. `random_policy=True` draws uniformly
-  from the available actions (control C1).
+- (b) a new `make_evaluate(config, num_episodes, random_policy=False, policy_fn=None)` inserted
+  before the `@hydra.main` entry point. It runs `num_episodes` parallel envs for their first
+  episode each, samples actions from the policy with the available-action mask as in training, and
+  reads `info["returned_won_episode"][:, 0]` of `SMAXLogWrapper` at the step `done["__all__"]` is
+  true, the same quantity the trainers log as `win_rate`. It also returns losses, draws, timeouts,
+  mean episode length, a win count from the final env state (a mismatch flags the run), and, for
+  the C4 scenarios, per-episode end states. `random_policy=True` draws uniformly from the available
+  actions (control C1); `policy_fn` takes a scripted policy (hook validation).
 
-The harness checks mechanically (`b0_logic.edit_is_minimal`) that nothing else changed. Show the
+The harness pins the sha256 of both edited trainers, so any further change refuses to run. Show the
 diff in the dossier with `diff ippo_rnn_smax.orig.py ippo_rnn_smax.py` (same for MAPPO).

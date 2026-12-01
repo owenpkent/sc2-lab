@@ -633,14 +633,22 @@ def make_train(config):
 
 
 # ---- B0 EDIT (b): evaluation hook. Everything above is upstream except the return in train. ----
-def make_evaluate(config, num_episodes, random_policy=False):
-    """Returns evaluate(params, rng) -> {"win_rate", "episodes"}.
+def make_evaluate(config, num_episodes, random_policy=False, policy_fn=None):
+    """Returns evaluate(params, rng) -> dict of scalars and per-episode arrays.
 
     Plays `num_episodes` independent first episodes (one per parallel env), sampling actions from
     the policy as in training (action = pi.sample with the available-action mask). A win is the
     `returned_won_episode` value of SMAXLogWrapper at the step the episode ends, exactly the
-    quantity the trainer logs as win_rate. With random_policy=True, actions are drawn uniformly
-    from the available actions instead (control C1) and `params` is ignored.
+    quantity the trainer logs as win_rate (reward >= 1.0 on the last step). With
+    random_policy=True, actions are drawn uniformly from the available actions (control C1) and
+    `params` is ignored. `policy_fn(rng, avail, obs_batch) -> action` (used for known-positive
+    validation with a scripted policy) overrides both.
+
+    The end state of every episode is read from `step_env` on the inner env with the same key
+    split `step` uses, i.e. the state BEFORE the auto-reset. Outcomes from that state:
+    win = enemies dead and an ally alive; loss = allies dead, an enemy alive; draw = all dead;
+    timeout = both teams alive at the step limit. `wins_state` counts wins from the state, an
+    independent check of `wins` (the wrapper count).
     """
     scenario = map_name_to_scenario(config["MAP_NAME"])
     env = HeuristicEnemySMAX(scenario=scenario, **config["ENV_KWARGS"])
@@ -648,6 +656,8 @@ def make_evaluate(config, num_episodes, random_policy=False):
     n_agents = env.num_agents
     n_actors = n_agents * num_episodes
     n_act = env.action_space(env.agents[0]).n
+    n_allies = env._env.num_allies
+    map_dims = jnp.array([env._env.map_width, env._env.map_height])
     network = ActorRNN(n_act, config=config)
     max_loop = 1000  # safety cap; SMAX episodes end by max_steps (default 100)
 
@@ -658,17 +668,21 @@ def make_evaluate(config, num_episodes, random_policy=False):
         last_done = jnp.zeros((n_actors,), dtype=bool)
         finished = jnp.zeros((num_episodes,), dtype=bool)
         won = jnp.zeros((num_episodes,))
+        zi = jnp.zeros((num_episodes,), dtype=jnp.int32)
+        rec = (zi, zi, zi, zi, zi)  # allies alive, enemies alive, length, wall-dead allies/enemies
 
         def cond(c):
             return jnp.logical_and(~jnp.all(c[5]), c[7] < max_loop)
 
         def body(c):
-            rng, env_state, obsv, last_done, hstate, finished, won, t = c
+            rng, env_state, obsv, last_done, hstate, finished, won, t, rec = c
             rng, _rng = jax.random.split(rng)
             avail = jax.vmap(env.get_avail_actions)(env_state.env_state)
             avail = batchify(avail, env.agents, n_actors)
             obs_batch = batchify(obsv, env.agents, n_actors)
-            if random_policy:
+            if policy_fn is not None:
+                action = policy_fn(_rng, avail, obs_batch)
+            elif random_policy:
                 action = jax.random.categorical(_rng, jnp.where(avail > 0, 0.0, -1e10))
             else:
                 ac_in = (obs_batch[np.newaxis, :], last_done[np.newaxis, :], avail)
@@ -677,19 +691,49 @@ def make_evaluate(config, num_episodes, random_policy=False):
             env_act = unbatchify(action, env.agents, num_episodes, n_agents)
             env_act = {k: v.squeeze() for k, v in env_act.items()}
             rng, _rng = jax.random.split(rng)
-            obsv, env_state, _, done, info = jax.vmap(env.step, in_axes=(0, 0, 0))(
-                jax.random.split(_rng, num_episodes), env_state, env_act
+            step_keys = jax.random.split(_rng, num_episodes)
+            obsv, env_state_new, _, done, info = jax.vmap(env.step, in_axes=(0, 0, 0))(
+                step_keys, env_state, env_act
+            )
+            # pre-reset end state: same key split as MultiAgentEnv.step
+            end_keys = jax.vmap(lambda k: jax.random.split(k)[0])(step_keys)
+            _, end_st, _, _, _ = jax.vmap(env._env.step_env, in_axes=(0, 0, 0))(
+                end_keys, env_state.env_state, env_act
+            )
+            end_st = end_st.state  # the underlying SMAX state
+            alive = end_st.unit_alive
+            touch = jnp.any(end_st.unit_positions <= 0.0, axis=-1) | jnp.any(
+                end_st.unit_positions >= map_dims, axis=-1
+            )
+            wall_dead = touch & ~alive
+            new = (
+                jnp.sum(alive[:, :n_allies], axis=1), jnp.sum(alive[:, n_allies:], axis=1),
+                end_st.step, jnp.sum(wall_dead[:, :n_allies], axis=1),
+                jnp.sum(wall_dead[:, n_allies:], axis=1),
             )
             done_batch = batchify(done, env.agents, n_actors).squeeze()
             newly = jnp.logical_and(done["__all__"], ~finished)
             won = jnp.where(newly, info["returned_won_episode"][:, 0], won)
+            rec = tuple(jnp.where(newly, a.astype(jnp.int32), r) for a, r in zip(new, rec))
             finished = jnp.logical_or(finished, done["__all__"])
-            return rng, env_state, obsv, done_batch, hstate, finished, won, t + 1
+            return rng, env_state_new, obsv, done_batch, hstate, finished, won, t + 1, rec
 
-        c = (rng, env_state, obsv, last_done, hstate, finished, won, 0)
+        c = (rng, env_state, obsv, last_done, hstate, finished, won, 0, rec)
         c = jax.lax.while_loop(cond, body, c)
-        finished, won = c[5], c[6]
-        return {"win_rate": jnp.sum(won) / num_episodes, "episodes": jnp.sum(finished)}
+        finished, won, (ally, enemy, length, ally_wall, enemy_wall) = c[5], c[6], c[8]
+        win_s = (enemy == 0) & (ally > 0) & finished
+        loss_s = (ally == 0) & (enemy > 0) & finished
+        draw_s = (ally == 0) & (enemy == 0) & finished
+        time_s = (ally > 0) & (enemy > 0) & finished
+        return {
+            "win_rate": jnp.sum(won) / num_episodes, "episodes": jnp.sum(finished),
+            "wins": jnp.sum(won).astype(jnp.int32), "wins_state": jnp.sum(win_s),
+            "losses": jnp.sum(loss_s), "draws": jnp.sum(draw_s), "timeouts": jnp.sum(time_s),
+            "mean_episode_length": jnp.sum(length * finished) / jnp.maximum(jnp.sum(finished), 1),
+            "ep_allies_alive": ally, "ep_enemies_alive": enemy, "ep_length": length,
+            "ep_ally_wall_dead": ally_wall, "ep_enemy_wall_dead": enemy_wall,
+            "ep_finished": finished,
+        }
 
     return evaluate
 

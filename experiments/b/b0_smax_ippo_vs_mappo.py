@@ -5,8 +5,10 @@ Spec: experiments/b/b0_smax_ippo_vs_mappo.md (the pre-registration). Modes:
                schema, freeze-gate self test. No GPU. Run it in the WSL venv (needs rliable).
   --pilot      P0 and C3 (2s3z, seeds 100 and 101, full budget). Refuses unless the GPU is
                confirmed free by Owen (--gpu-free-confirmed) and a memory fraction is given.
-  --full       C1 and the 280 registered runs. Refuses unless frozen, vendored trainers verified,
-               pilot evidence exists, and the GPU is confirmed free.
+  --full       C1 (14 random evaluations) first, then the 280 registered runs. Refuses unless
+               frozen, vendored trainers verified, pilot evidence ok, git state clean, and the
+               GPU is confirmed free. Prints run index and ok/crash flag only.
+  --hook-validate  CPU known-positive check of the evaluation hook (scripted policy).
   --cpu-smoke  tiny CPU-only end to end check of the edited trainers (not a result). Refuses
                unless JAX_PLATFORMS=cpu.
 
@@ -39,6 +41,7 @@ RESULTS_CSV = HERE / "b0_smax_ippo_vs_mappo_results.csv"
 EVIDENCE = HERE / "_evidence"
 PILOT_FILE = EVIDENCE / "b0_pilot.txt"
 RESTART_LOG = EVIDENCE / "b0_restart_log.txt"
+C4_DIR = EVIDENCE / "c4"
 VENDOR = ROOT / L.VENDOR_REL
 TRAINERS = {
     "ippo": ("ippo_rnn_smax.py", "ippo_rnn_smax.orig.yaml"),
@@ -47,7 +50,7 @@ TRAINERS = {
 MAX_RESTARTS = 2  # registered rule is "a crash restarts that run with the same seed"; cap is ours
 # Tolerances for the rliable cross-check (C2). Points are deterministic; CIs are Monte Carlo.
 POINT_TOL = 1e-9
-CI_TOL = 0.01
+CI_TOL = 0.003
 
 
 def refuse(msg: str, code: int = 2) -> int:
@@ -117,9 +120,13 @@ def quick() -> int:
     # Results schema round trip.
     good = {
         "method": "ippo", "scenario": "3m", "training_seed": 0, "evaluation_key": 10000,
-        "win_rate": 0.5, "episodes": 1024, "crash_nan_flag": "ok", "wallclock_s": 1.0,
-        "train_win_rate_last": 0.4, "jax_version": "x", "jaxlib_version": "x",
-        "jaxmarl_version": "x", "flax_version": "x", "commit": "x",
+        "win_rate": 0.5, "episodes": 1024, "wins": 512, "losses": 400, "draws": 12,
+        "timeouts": 100, "mean_episode_length": 40.0, "crash_nan_flag": "ok", "wallclock_s": 1.0,
+        "train_win_rate_last": 0.4, "backend": "gpu", "device_name": "x", "driver": "x",
+        "mem_fraction": "0.5", "jax_version": "x", "jaxlib_version": "x",
+        "jaxmarl_version": "x", "flax_version": "x", "optax_version": "x",
+        "distrax_version": "x", "numpy_version": "x", "trainer_sha256": "x",
+        "config_sha256": "x", "commit": "x",
     }
     if L.validate_row(good):
         problems.append(f"a good row was rejected: {L.validate_row(good)}")
@@ -143,6 +150,11 @@ def quick() -> int:
 
 # ---------------------------------------------------------------- one run (jax inside)
 
+class EnvironmentAbort(Exception):
+    """A missing scenario, import or non-GPU backend: aborts the batch (gate 10), never a crash
+    row. Deliberately not a RuntimeError, so run_with_restarts cannot swallow it."""
+
+
 def versions() -> dict:
     def v(name):
         try:
@@ -150,7 +162,30 @@ def versions() -> dict:
         except md.PackageNotFoundError:
             return "absent"
     return {"jax_version": v("jax"), "jaxlib_version": v("jaxlib"),
-            "jaxmarl_version": v("jaxmarl"), "flax_version": v("flax")}
+            "jaxmarl_version": v("jaxmarl"), "flax_version": v("flax"),
+            "optax_version": v("optax"), "distrax_version": v("distrax"),
+            "numpy_version": v("numpy")}
+
+
+def driver_version() -> str:
+    try:
+        out = subprocess.run(
+            ["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"],
+            capture_output=True, text=True, check=True, timeout=30).stdout.strip()
+        return out.splitlines()[0] if out else "unknown"
+    except Exception:
+        return "unknown"
+
+
+def backend_info(require_gpu: bool) -> dict:
+    """Backend, device and driver for each row. Aborts the batch unless the backend is gpu."""
+    import jax
+    backend = jax.default_backend()
+    if require_gpu and backend != "gpu":
+        raise EnvironmentAbort(f"jax backend is {backend!r}, not 'gpu'; refusing to run")
+    return {"backend": backend, "device_name": str(jax.devices()[0].device_kind).replace(",", ";"),
+            "driver": driver_version() if backend == "gpu" else "n/a",
+            "mem_fraction": os.environ.get("XLA_PYTHON_CLIENT_MEM_FRACTION", "unset")}
 
 
 def git_commit() -> str:
@@ -159,6 +194,28 @@ def git_commit() -> str:
                               text=True, check=True).stdout.strip()
     except Exception:
         return "unknown"
+
+
+def git_lines(*args) -> list[str]:
+    out = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True)
+    return [x for x in out.stdout.splitlines() if x]
+
+
+def code_problems(commit: str, check_dirty: bool = True) -> list[str]:
+    """Git-state problems for a registered or pilot commit (see L.tree_problems)."""
+    head = git_commit()
+    if L.HEX40.match(commit or "") is None:
+        return L.tree_problems(commit, head, False, [])
+    try:
+        anc = subprocess.run(["git", "merge-base", "--is-ancestor", commit, head], cwd=ROOT,
+                             capture_output=True).returncode == 0
+        changed = git_lines("diff", "--name-only", commit, head, "--") if anc else []
+        bad = L.tree_problems(commit, head, anc, changed)
+        if check_dirty:
+            bad += L.dirty_problems(git_lines("status", "--porcelain", "--", "experiments/b"))
+    except Exception as exc:
+        return [f"git check failed: {exc}"]
+    return bad
 
 
 class _WandbStub:
@@ -188,19 +245,48 @@ def load_trainer(method: str):
     return mod, cfg, stub
 
 
-def run_one(method: str, scenario: str, seed: int, eval_key: int, episodes: int,
-            overrides: dict | None = None, random_control: bool = False) -> dict:
-    """Train (unless random_control) and evaluate one run. Returns a results row (no crash
-    handling here). Training uses PRNGKey(seed); evaluation PRNGKey(eval_key)."""
+def evaluate_episodes(mod, cfg, params, episodes, eval_key, random_control=False,
+                      policy_fn=None) -> dict:
+    """Run the hook; returns counts, per-episode end states (numpy) and a consistency verdict."""
     import jax
-    import jax.numpy as jnp
     import numpy as np
 
-    mod, cfg, stub = load_trainer(method if not random_control else "ippo")
+    ev = mod.make_evaluate(copy.deepcopy(cfg), episodes, random_policy=random_control,
+                           policy_fn=policy_fn)
+    res = {k: np.asarray(v) for k, v in jax.jit(ev)(params, jax.random.PRNGKey(eval_key)).items()}
+    out = {
+        "win_rate": float(res["win_rate"]), "episodes": int(res["episodes"]),
+        "wins": int(res["wins"]), "wins_state": int(res["wins_state"]),
+        "losses": int(res["losses"]), "draws": int(res["draws"]),
+        "timeouts": int(res["timeouts"]), "mean_episode_length": float(res["mean_episode_length"]),
+        "episode_arrays": {k: res[k] for k in res if k.startswith("ep_")},
+    }
+    state = L.outcome_counts(res["ep_allies_alive"], res["ep_enemies_alive"], res["ep_finished"])
+    out["consistent"] = (out["wins"] == out["wins_state"] == state["wins"]
+                         and out["wins"] + out["losses"] + out["draws"] + out["timeouts"]
+                         == out["episodes"])
+    return out
+
+
+def run_one(method: str, scenario: str, seed: int, eval_key: int, episodes: int,
+            overrides: dict | None = None, random_control: bool = False,
+            require_gpu: bool = True, commit: str | None = None) -> dict:
+    """Train (unless random_control) and evaluate one run. Returns a results row (no crash
+    handling here). Training uses PRNGKey(seed); evaluation PRNGKey(eval_key). Environment
+    problems raise EnvironmentAbort or ImportError (never a crash row)."""
+    import jax
+    import jax.numpy as jnp
+
     if scenario not in L.SCENARIOS:
-        raise ValueError(f"scenario {scenario!r} is not registered")
-    from jaxmarl.environments.smax import map_name_to_scenario
-    map_name_to_scenario(scenario)  # raises if the installed jaxmarl lacks it (gate 10)
+        raise EnvironmentAbort(f"scenario {scenario!r} is not registered")
+    info = backend_info(require_gpu)
+    base = method if not random_control else "ippo"
+    mod, cfg, stub = load_trainer(base)
+    try:
+        from jaxmarl.environments.smax import map_name_to_scenario
+        map_name_to_scenario(scenario)  # raises if the installed jaxmarl lacks it (gate 10)
+    except Exception as exc:
+        raise EnvironmentAbort(f"scenario {scenario!r} unavailable in jaxmarl: {exc}") from exc
     cfg["MAP_NAME"], cfg["SEED"], cfg["WANDB_MODE"] = scenario, seed, "disabled"
     if "NUM_SEEDS" in cfg:
         cfg["NUM_SEEDS"] = 1
@@ -213,45 +299,73 @@ def run_one(method: str, scenario: str, seed: int, eval_key: int, episodes: int,
         jax.block_until_ready(params)
         if not all(bool(jnp.all(jnp.isfinite(leaf))) for leaf in jax.tree.leaves(params)):
             flag = "nan"
-    win = 0.0
-    n_eps = 0
+    t_eval = time.time()
+    res = {"win_rate": 0.0, "episodes": 0, "wins": 0, "losses": 0, "draws": 0, "timeouts": 0,
+           "mean_episode_length": 0.0, "episode_arrays": None}
     if flag == "ok":
-        ev = mod.make_evaluate(copy.deepcopy(cfg), episodes, random_policy=random_control)
-        res = jax.jit(ev)(params, jax.random.PRNGKey(eval_key))
-        win, n_eps = float(res["win_rate"]), int(res["episodes"])
-        if n_eps != episodes or not np.isfinite(win):
-            flag, win = "crash", 0.0
+        res = evaluate_episodes(mod, cfg, params, episodes, eval_key, random_control)
+        if res["episodes"] != episodes or not res["consistent"]:
+            flag = "crash"  # hook count disagrees with the end-state count: fail closed
+        elif res["win_rate"] != res["win_rate"]:
+            flag = "crash"
+    if flag != "ok":
+        res.update(win_rate=0.0, wins=0, losses=0, draws=0, timeouts=0, mean_episode_length=0.0,
+                   episodes=0, episode_arrays=None)
+    tsha, csha = L.file_hashes(VENDOR, base)
     return {
         "method": L.CONTROL_METHOD if random_control else method, "scenario": scenario,
         "training_seed": -1 if random_control else seed, "evaluation_key": eval_key,
-        "win_rate": win, "episodes": n_eps, "crash_nan_flag": flag,
-        "wallclock_s": round(time.time() - t0, 2),
+        "win_rate": res["win_rate"], "episodes": res["episodes"],
+        **{k: res[k] for k in L.COUNT_COLUMNS}, "mean_episode_length": res["mean_episode_length"],
+        "crash_nan_flag": flag, "wallclock_s": round(time.time() - t0, 2),
         "train_win_rate_last": stub.win_rates[-1] if stub.win_rates else "",
-        **versions(), "commit": git_commit(), "_params": params,
+        **info, **versions(), "trainer_sha256": tsha, "config_sha256": csha,
+        "commit": commit or git_commit(), "_params": params,
+        "_eval_s": round(time.time() - t_eval, 2), "_episodes": res["episode_arrays"],
     }
 
 
 def run_with_restarts(**kw) -> dict:
-    """A crash restarts the run with the same seed (logged in _evidence/); no run is dropped."""
+    """A runtime training error restarts the run with the same seed (logged in _evidence/); no
+    run is dropped. Only RuntimeError and ArithmeticError are caught: a missing scenario,
+    ImportError or a non-GPU backend (EnvironmentAbort) aborts the batch."""
     for attempt in range(MAX_RESTARTS + 1):
         try:
             return run_one(**kw)
-        except Exception:
+        except (RuntimeError, ArithmeticError):
             EVIDENCE.mkdir(exist_ok=True)
             with RESTART_LOG.open("a", encoding="utf-8") as f:
                 f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} attempt {attempt} "
                         f"{kw['method']} {kw['scenario']} seed {kw['seed']}\n"
                         f"{traceback.format_exc()}\n")
+    tsha, csha = L.file_hashes(VENDOR, "ippo" if kw.get("random_control") else kw["method"])
     return {
         "method": L.CONTROL_METHOD if kw.get("random_control") else kw["method"],
         "scenario": kw["scenario"], "training_seed": kw["seed"],
         "evaluation_key": kw["eval_key"], "win_rate": 0.0, "episodes": 0,
+        "wins": 0, "losses": 0, "draws": 0, "timeouts": 0, "mean_episode_length": 0.0,
         "crash_nan_flag": "crash", "wallclock_s": 0, "train_win_rate_last": "",
-        **versions(), "commit": git_commit(), "_params": None,
+        **backend_info(kw.get("require_gpu", True)), **versions(), "trainer_sha256": tsha,
+        "config_sha256": csha, "commit": kw.get("commit") or git_commit(), "_params": None,
+        "_eval_s": 0.0, "_episodes": None,
     }
 
 
+def write_c4(row: dict) -> None:
+    """Per-episode end states for the C4 scenarios, one sidecar file per run."""
+    arr = row.get("_episodes")
+    if row["scenario"] not in L.C4_SCENARIOS or arr is None:
+        return
+    C4_DIR.mkdir(parents=True, exist_ok=True)
+    name = L.c4_sidecar_name(row["method"], row["scenario"], row["training_seed"],
+                             row["evaluation_key"])
+    (C4_DIR / name).write_text(L.c4_csv(
+        arr["ep_allies_alive"], arr["ep_enemies_alive"], arr["ep_length"],
+        arr["ep_ally_wall_dead"], arr["ep_enemy_wall_dead"]), encoding="utf-8")
+
+
 def append_row(row: dict) -> None:
+    write_c4(row)
     row = {k: v for k, v in row.items() if k in L.RESULT_COLUMNS}
     bad = L.validate_row(row)
     if bad:
@@ -291,20 +405,32 @@ def pilot(args) -> int:
     msg = gpu_gate(args)
     if msg:
         return refuse(msg)
-    bad = L.check_vendor(VENDOR)
+    bad = L.check_vendor(VENDOR) + code_problems(git_commit())
     if bad:
         return refuse("; ".join(bad))
     set_gpu_env(args)
     EVIDENCE.mkdir(exist_ok=True)
-    lines, rows = [], []
+    head = git_commit()
+    lines, rows, hook_bad = [], [], []
     for r in L.pilot_plan():
         row = run_with_restarts(method=r["method"], scenario=r["scenario"], seed=r["training_seed"],
-                                eval_key=r["evaluation_key"], episodes=L.EVAL_EPISODES)
+                                eval_key=r["evaluation_key"], episodes=L.EVAL_EPISODES,
+                                commit=head)
+        flag = row["crash_nan_flag"]
+        why = L.hook_problem(row["win_rate"], row["train_win_rate_last"]) if flag == "ok" else None
+        if why and r["role"] == "P0":
+            flag = "hook_mismatch"
+            hook_bad.append(f"{row['method']} seed {row['training_seed']}: {why}")
         rows.append((r["role"], row))
-        lines.append(f"{r['role']} {row['method']} {row['scenario']} seed {row['training_seed']} "
-                     f"key {row['evaluation_key']} win_rate {row['win_rate']:.4f} "
-                     f"flag {row['crash_nan_flag']} wallclock_s {row['wallclock_s']} "
-                     f"commit {row['commit']} {row['jax_version']} {row['jaxmarl_version']}")
+        lines.append(L.pilot_line(
+            r["role"], method=row["method"], scenario=row["scenario"],
+            seed=row["training_seed"], key=row["evaluation_key"], win_rate=f"{row['win_rate']:.4f}",
+            train_win_rate_last=row["train_win_rate_last"], wins=row["wins"],
+            losses=row["losses"], draws=row["draws"], timeouts=row["timeouts"],
+            mean_episode_length=f"{row['mean_episode_length']:.2f}", flag=flag,
+            wallclock_s=row["wallclock_s"], eval_s=row["_eval_s"], backend=row["backend"],
+            device_name=row["device_name"].replace(" ", "_"), driver=row["driver"],
+            mem_fraction=row["mem_fraction"], commit=row["commit"]))
     import jax
     import numpy as np
     first, repeat = rows[0][1], rows[-1][1]
@@ -312,16 +438,35 @@ def pilot(args) -> int:
         diffs = [float(np.max(np.abs(a - b))) for a, b in zip(
             jax.tree.leaves(first["_params"]), jax.tree.leaves(repeat["_params"]))]
         exact = max(diffs) == 0.0 and first["win_rate"] == repeat["win_rate"]
-        lines.append(f"C3 max abs parameter difference {max(diffs):.3e}; win rates "
-                     f"{first['win_rate']:.4f} vs {repeat['win_rate']:.4f}; "
-                     f"{'repeats exactly' if exact else 'repeats only approximately'}")
+        lines[-1] += (f" c3_max_abs_param_diff={max(diffs):.3e} "
+                      f"repeats={'exactly' if exact else 'approximately'}")
+    p0 = [rw for role, rw in rows if role == "P0" and rw["crash_nan_flag"] == "ok"]
+    if p0:
+        est = L.batch_estimate([rw["wallclock_s"] for rw in p0], [rw["_eval_s"] for rw in p0])
+        lines.append(f"ESTIMATE per_run_s={est['per_run_s']:.1f} per_c1_s={est['per_c1_s']:.1f} "
+                     f"runs={L.TOTAL_RUNS}+{len(L.SCENARIOS)}_C1 total_s={est['total_s']:.0f} "
+                     f"total_h={est['total_h']:.2f} note=2s3z_based_lower_end")
+    lines.append("VERSIONS " + " ".join(f"{k}={v}" for k, v in versions().items()))
+    ts = {m: L.file_hashes(VENDOR, m) for m in L.METHODS}
+    lines.append("HASHES " + " ".join(
+        f"{m}_trainer={t} {m}_config={c}" for m, (t, c) in ts.items()))
     PILOT_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
+    if hook_bad:
+        print("HOOK CHECK FAILED (P0 fails closed): " + "; ".join(hook_bad))
+        return 1
     return 0
 
 
 def full(args) -> int:
     problems = L.freeze_problems(PREREG.read_text(encoding="utf-8"), VENDOR, PILOT_FILE)
+    text = PREREG.read_text(encoding="utf-8")
+    frozen = L.frozen_value(text, 0)
+    if not problems:
+        problems += code_problems(frozen)
+        problems += code_problems(L.pilot_commit(PILOT_FILE.read_text(encoding="utf-8")),
+                                  check_dirty=False)
+        problems += L.resume_problems(read_rows(), frozen)
     if problems:
         return refuse("; ".join(problems) + ". Nothing played.")
     msg = gpu_gate(args)
@@ -329,23 +474,84 @@ def full(args) -> int:
         return refuse(msg)
     set_gpu_env(args)
     done = {L.row_id(r) for r in read_rows()}
-    for r in L.c1_plan():
+    # Registered order: C1 (14 random evaluations) first, then all IPPO runs, then all MAPPO.
+    for i, r in enumerate(L.c1_plan()):
         if (r["method"], r["scenario"], -1) not in done:
             row = run_with_restarts(method="ippo", scenario=r["scenario"], seed=-1,
                                     eval_key=r["evaluation_key"], episodes=L.EVAL_EPISODES,
-                                    random_control=True)
+                                    random_control=True, commit=frozen)
             append_row(row)
+            print(f"C1 {i + 1}/{len(L.SCENARIOS)} {row['crash_nan_flag']}")
     for r in L.run_plan():
         if (r["method"], r["scenario"], r["training_seed"]) in done:
             continue
         row = run_with_restarts(method=r["method"], scenario=r["scenario"],
                                 seed=r["training_seed"], eval_key=r["evaluation_key"],
-                                episodes=L.EVAL_EPISODES)
+                                episodes=L.EVAL_EPISODES, commit=frozen)
         append_row(row)
-        print(f"run {r['run_index'] + 1}/280 {r['method']} {r['scenario']} "
-              f"seed {r['training_seed']} win_rate {row['win_rate']:.4f} {row['crash_nan_flag']}")
+        # No win rate on the console: results are not looked at before the last run.
+        print(f"run {r['run_index'] + 1}/{L.TOTAL_RUNS} {row['crash_nan_flag']}")
     print(L.summarise(read_rows()))  # the first look at results, after the last run
     return 0
+
+
+def scripted_attack_policy(num_movement_actions: int):
+    """First available attack action, else a uniformly random available action. Known-positive
+    policy for hook validation (it wins sometimes, unlike a random policy)."""
+    import jax
+    import jax.numpy as jnp
+
+    def policy(rng, avail, obs):
+        atk = avail[:, num_movement_actions:] > 0
+        first = jnp.argmax(atk, axis=1) + num_movement_actions
+        rnd = jax.random.categorical(rng, jnp.where(avail > 0, 0.0, -1e10))
+        return jnp.where(jnp.any(atk, axis=1), first, rnd)
+
+    return policy
+
+
+def hook_validate(args) -> int:
+    """Known-positive check of the evaluation hook on CPU (needs JAX_PLATFORMS=cpu): a scripted
+    attack policy must give win_rate > 0, and the hook's win count must equal the count from the
+    pre-reset end states (all enemies dead and at least one ally alive, which is when SMAX pays
+    the won-battle bonus; smax_env.compute_reward) for both trainers."""
+    if os.environ.get("JAX_PLATFORMS") != "cpu":
+        return refuse("--hook-validate needs JAX_PLATFORMS=cpu; not touching the GPU.")
+    import jax
+    if jax.default_backend() != "cpu":
+        return refuse(f"jax backend is {jax.default_backend()}, not cpu.")
+    from jaxmarl.environments.smax import HeuristicEnemySMAX, map_name_to_scenario
+    lines = [f"hook validation, backend {jax.default_backend()}, commit {git_commit()}",
+             f"scripted policy: first available attack action, else random; scenario "
+             f"{args.validate_scenario}; {args.validate_episodes} episodes; key {args.smoke_key}"]
+    ok = True
+    for method in L.METHODS:
+        mod, cfg, _ = load_trainer(method)
+        cfg["MAP_NAME"] = args.validate_scenario
+        env = HeuristicEnemySMAX(scenario=map_name_to_scenario(args.validate_scenario),
+                                 **cfg["ENV_KWARGS"])
+        pol = scripted_attack_policy(env.num_movement_actions)
+        res = evaluate_episodes(mod, cfg, None, args.validate_episodes, args.smoke_key,
+                                policy_fn=pol)
+        arr = res["episode_arrays"]
+        state = L.outcome_counts(arr["ep_allies_alive"], arr["ep_enemies_alive"],
+                                 arr["ep_finished"])
+        good = (res["win_rate"] > 0 and res["wins"] == state["wins"] == res["wins_state"]
+                and res["consistent"])
+        ok &= good
+        lines.append(
+            f"{method}: win_rate {res['win_rate']:.4f} hook_wins {res['wins']} "
+            f"state_wins {state['wins']} losses {res['losses']} (state {state['losses']}) "
+            f"draws {res['draws']} (state {state['draws']}) timeouts {res['timeouts']} "
+            f"(state {state['timeouts']}) mean_len {res['mean_episode_length']:.2f} "
+            f"enemy_wall_dead_mean {float(arr['ep_enemy_wall_dead'].mean()):.3f} "
+            f"ally_wall_dead_mean {float(arr['ep_ally_wall_dead'].mean()):.3f} "
+            f"-> {'PASS' if good else 'FAIL'}")
+    lines.append("overall: " + ("PASS" if ok else "FAIL"))
+    EVIDENCE.mkdir(exist_ok=True)
+    (EVIDENCE / "b0_hook_validation.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("\n".join(lines))
+    return 0 if ok else 1
 
 
 def cpu_smoke(args) -> int:
@@ -358,12 +564,14 @@ def cpu_smoke(args) -> int:
     over = {"NUM_ENVS": 4, "NUM_STEPS": 32, "TOTAL_TIMESTEPS": 4 * 32 * 2}
     for method in L.METHODS:
         row = run_one(method, "3m", seed=1000, eval_key=args.smoke_key,
-                      episodes=args.smoke_episodes, overrides=over)
-        row.pop("_params")
+                      episodes=args.smoke_episodes, overrides=over, require_gpu=False)
+        for k in ("_params", "_episodes"):
+            row.pop(k)
         print("SMOKE", method, row)
     row = run_one("ippo", "3m", seed=-1, eval_key=args.smoke_key, episodes=args.smoke_episodes,
-                  overrides=over, random_control=True)
-    row.pop("_params")
+                  overrides=over, random_control=True, require_gpu=False)
+    for k in ("_params", "_episodes"):
+        row.pop(k)
     print("SMOKE random", row)
     print("(smoke only: tiny budget, not a result, nothing written to the results file)")
     return 0
@@ -376,10 +584,13 @@ def main(argv=None) -> int:
     g.add_argument("--pilot", action="store_true")
     g.add_argument("--full", action="store_true")
     g.add_argument("--cpu-smoke", action="store_true")
+    g.add_argument("--hook-validate", action="store_true")
     ap.add_argument("--gpu-free-confirmed", action="store_true")
     ap.add_argument("--mem-fraction", type=float, default=None)
     ap.add_argument("--smoke-episodes", type=int, default=8)
     ap.add_argument("--smoke-key", type=int, default=999999)  # outside every registered range
+    ap.add_argument("--validate-scenario", default="3m")
+    ap.add_argument("--validate-episodes", type=int, default=256)
     args = ap.parse_args(argv)
     if args.quick:
         return quick()
@@ -387,6 +598,8 @@ def main(argv=None) -> int:
         return pilot(args)
     if args.full:
         return full(args)
+    if args.hook_validate:
+        return hook_validate(args)
     return cpu_smoke(args)
 
 

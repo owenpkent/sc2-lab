@@ -1,6 +1,7 @@
 # B0: smax_ippo_vs_mappo. PRE-REGISTRATION (DRAFT, NOT FROZEN)
 
-Status: PLANNED. Drafted 2026-12-01. A calibration experiment for track B: it checks that our SMAX
+Status: PLANNED. Drafted 2026-12-01; revised 2026-12-01 after the pre-run adversary pass
+([_b0_smax_ippo_vs_mappo_preRun_adversary.md](_b0_smax_ippo_vs_mappo_preRun_adversary.md)). A calibration experiment for track B: it checks that our SMAX
 pipeline trains, evaluates and reports learned policies to the registered standard before any new
 method is tried. Not frozen: fill every placeholder under "Frozen values", set the title to
 `(FROZEN YYYY-MM-DD)` and commit before the first evaluation-seed training run. Afterwards, dated
@@ -21,18 +22,30 @@ amendments only.
 
 ## Question
 
-On all 14 SMAX scenarios against the heuristic enemy, at 10 million environment steps and with each
-method's JaxMARL reference config unchanged, does MAPPO reach a different final win rate from IPPO?
+On all 14 SMAX scenarios against the heuristic enemy, at a budget of 10 million environment steps and
+with each method's JaxMARL reference config unchanged, does MAPPO reach a different final win rate
+from IPPO? Inference is over these 14 scenarios and this enemy only.
 
-This compares the two reference configurations as shipped, not the algorithms in isolation: the
-configs differ in learning rate (0.004 vs 0.002), clip epsilon (0.05 vs 0.2) and entropy coefficient
-(0.01 vs 0.0). The report says so in its first line.
+This compares the two JaxMARL reference implementations as shipped, not the algorithms in isolation.
+Known differences, all disclosed in the report's first paragraph:
 
-Prior expectation (assume known): on SMAC, Yu et al. 2021 report that IPPO and MAPPO both reach
-strong performance on most maps and at least match QMIX
-([smac-testbeds](../../docs/research/smac-testbeds.md)). Rutherford et al. 2023 state that SMAX and
-SMAC are different environments with different opponent policies and dynamics, so SMAC results do
-not transfer by default. A null result here is the expected outcome and is useful as a calibration.
+- Hyperparameters: learning rate 0.004 vs 0.002, clip epsilon 0.05 vs 0.2, entropy coefficient 0.01
+  vs 0.0.
+- Critic: IPPO's critic sees each agent's observation; MAPPO's critic sees a world state with agent
+  ids, and MAPPO has a separate critic optimiser.
+- JaxMARL's MAPPO is its own implementation and is not the Yu et al. 2021 code.
+- Some scenarios mix unit types (heterogeneous) while MAPPO's config is the "homogenous" one.
+- Budget: with 128 environments x 128 steps per update, 1e7 rounds down to 610 updates, i.e.
+  9,994,240 steps per run.
+- Seeds: both methods use the same training seeds 0 to 9, and our harness seeds each run with
+  `PRNGKey(seed)` directly in place of the upstream `main()` path that vmaps over split keys.
+
+Prior evidence (assume known), from [smac-testbeds](../../docs/research/smac-testbeds.md): on SMAC,
+Yu et al. 2021 report that IPPO and MAPPO both reach strong performance on most maps and at least
+match QMIX, while de Witt et al. 2020 report that IPPO substantially outperforms MAPPO on a variety of
+hard SMAC maps. Rutherford et al. 2023 state that SMAX and SMAC are different environments with
+different opponent policies and dynamics (our research page records only "some similarity" between
+them as measured), so neither SMAC result transfers by default. We expect no large difference.
 
 ## Hypothesis
 
@@ -43,6 +56,17 @@ Primary quantity: the average probability of improvement P(MAPPO > IPPO) across 
 - H1 (two-sided): the interval excludes 0.5. Above 0.5 favours MAPPO, below favours IPPO.
 - H0: the interval contains 0.5.
 
+Effect size, registered with the test because the test alone is too sensitive to be read as
+importance: the adversary pass found that at this design a 2 point shift in win rate already rejects
+H0 about 42 per cent of the time. So every result is also read through D, the mean over scenarios of
+(MAPPO mean win rate minus IPPO mean win rate), with a 95 per cent stratified bootstrap interval.
+Our own practical margin (not taken from a source) is 0.05, i.e. 5 points of win rate:
+
+- Meaningful difference: H1 holds and the interval for D lies wholly outside [-0.05, 0.05].
+- Practically equivalent: the interval for D lies wholly inside [-0.05, 0.05], whatever the PoI test
+  says.
+- Otherwise: a small or uncertain difference, reported as such.
+
 ## Methods under test
 
 - IPPO: `ippo_rnn_smax.py` with `ippo_rnn_smax.yaml`, every hyperparameter as in the source commit
@@ -51,13 +75,14 @@ Primary quantity: the average probability of improvement P(MAPPO > IPPO) across 
 - Both: `TOTAL_TIMESTEPS` 1e7, `NUM_ENVS` 128, `NUM_STEPS` 128, env `HeuristicEnemySMAX` with
   `see_enemy_actions: True`, `walls_cause_death: True`, `attack_mode: closest`, WandB disabled.
   The last training-time win rate is written to the results file (`train_win_rate_last`) for
-  reference only; it is not the result.
-- Baseline control: a policy choosing uniformly among each agent's available actions (C1). Configurations tried: 2 (no tuning, before or
-  after).
+  reference and for the P0 hook check only; it is not the result.
+- Baseline control: a policy choosing uniformly among each agent's available actions (C1).
+- Configurations tried: 2 (no tuning, before or after).
 
 The two trainer files are vendored into `experiments/b/vendor/jaxmarl_3f4f3d3/` with their licence
-(Apache-2.0) and the source commit noted; both log the same `returned_won_episode` metric; the only edits are the evaluation hook and parameter saving, shown as a
-diff in the dossier.
+(Apache-2.0), the source commit and the sha256 of each upstream file; both log the same
+`returned_won_episode` metric. The only edits are the evaluation hook and returning the final
+parameters; the edited files' sha256 are pinned in the harness, and the diff is shown in the dossier.
 
 ## Task pool
 
@@ -74,87 +99,114 @@ If a scenario name is missing from the installed package, the harness abstains (
 - Training seeds: 0 to 9. Pilot seeds (P0): 100 and 101. Evaluation keys: 10000 + run index, used only
   for the final evaluation. Random-policy keys (C1): 20000 + scenario index. Pilot evaluation keys:
   30000 and up. The ranges never overlap.
-- Final evaluation (gate 6): after training, each run's final parameters play 1024 episodes against
-  the heuristic enemy with the run's evaluation key, sampling actions from the policy as in training.
-  The evaluation set is touched once. A run's score is its share of episodes won
-  (`returned_won_episode`). Training-time win rates are logged but are not the result.
+- Final evaluation: after training, each run's final parameters play 1024 episodes against the
+  heuristic enemy with the run's evaluation key, sampling actions from the policy as in training. The
+  evaluation set is touched once. Gate 6 is met for seeds only: the evaluation uses the same scenarios
+  and the same enemy as training (in-distribution), so the result says nothing about new maps or new
+  opponents.
+- Outcomes per episode, from the hook: win (the env's `returned_won_episode`, which JaxMARL sets when
+  the episode reward reaches 1.0), loss, draw (simultaneous elimination) or timeout. Only wins count;
+  draws and timeouts are non-wins. All four counts and the mean episode length are written per run
+  (gate 4).
 - Runs execute one at a time (seeds of one cell may be vectorised inside one process), with
-  `XLA_PYTHON_CLIENT_PREALLOCATE=false` and a GPU memory fraction given on the command line and recorded
-  per run (it limits memory, not results), and only when Owen says the GPU is free; the harness's
-  game modes require an explicit `--gpu-free-confirmed` flag.
+  `XLA_PYTHON_CLIENT_PREALLOCATE=false` and a GPU memory fraction given on the command line and
+  recorded per run (it limits memory, not results), and only when Owen says the GPU is free; the
+  harness's game modes require an explicit `--gpu-free-confirmed` flag and abort if JAX's backend is
+  not the GPU.
 
 ## Primary metric
 
 Per run: final evaluation win rate (higher is better). A run that crashes or produces NaN parameters
-scores 0 and is reported separately.
+after its restarts scores 0 and is reported separately.
 
 Primary: average probability of improvement P(MAPPO > IPPO) over scenarios, 95 per cent stratified
-bootstrap interval (10,000 resamples, seed 7). Secondary (descriptive): interquartile mean of win rate
-per method across all runs, with stratified bootstrap intervals; per-scenario mean win rate per
-method with a bootstrap interval over the 10 seeds; performance profiles. Episodes within a run are
-not independent, so no interval is computed over pooled episodes.
+bootstrap interval (10,000 resamples, seed 7), read together with D as registered above. Secondary
+(descriptive): interquartile mean of win rate per method across all runs, with stratified bootstrap
+intervals; per-scenario mean win rate per method with a bootstrap interval over the 10 seeds;
+performance profiles. Episodes within a run are not independent, so no interval is computed over
+pooled episodes.
 
-The bootstrap code is checked against the `rliable` library on synthetic data in `--quick`; if the two
-disagree, the harness abstains.
+The bootstrap code is checked against the `rliable` library on synthetic data in `--quick` (points
+within 1e-9, interval ends within 0.003); if the two disagree, the harness abstains.
 
 ## Stopping rule
 
-Fixed N, no interim looks at evaluation results. Order: P0 pilot, then all IPPO runs, then all MAPPO
-runs, each scenario in the listed order. A crash restarts that run with the same seed; a restart is
-logged in `_evidence/`. No run is dropped.
+Fixed N, no interim looks at evaluation results: the batch prints only run index and an ok or crash
+flag, never a win rate, until the batch ends. Order: P0 and C3 in `--pilot`; then in `--full`, C1
+first, then all IPPO runs, then all MAPPO runs, each scenario in the listed order. A crash restarts
+that run with the same seed, at most twice; restarts are logged in `_evidence/`. No run is dropped.
+
+If the GPU is needed back mid-batch, the batch is stopped and later resumed from the runs already
+written; the harness resumes only at the same commit and refuses a results file from a different
+one.
 
 ## Controls
 
 - P0, pilot: IPPO and MAPPO on 2s3z with pilot seeds 100 and 101 at the full budget. Checks that both
-  trainers run, that the evaluation hook produces a win rate, and measures wall-clock time. Pilot
-  results are not part of the analysis and do not change any registered setting except the GPU memory
-  fraction and the time estimate.
-- C1, random policy: 1024 episodes per scenario with a uniform random policy, evaluation keys 20000
-  plus scenario index. A trained method whose mean win rate on a scenario is not above the random
-  policy's is flagged on that scenario.
-- C2, `--quick`: offline checks of the seed plan, the evaluation-key separation, the bootstrap and
-  probability-of-improvement code (against `rliable`), and the result file schema.
+  trainers run, that the evaluation hook's win rate is within 0.15 of the run's last training win
+  rate (otherwise the pilot fails and nothing is frozen), and records wall-clock per run and an
+  estimate for the whole batch. Pilot results are not part of the analysis and change no registered
+  setting except the GPU memory fraction and the time estimate.
+- Hook validation (before P0): on CPU, a scripted policy that sometimes wins must give a win rate
+  above 0, equal to an independent count from the final environment state
+  (`_evidence/b0_hook_validation.txt`).
+- C1, random policy: 1024 episodes per scenario with the uniform available-action policy, keys 20000
+  plus scenario index. A method whose mean win rate on a scenario is not above the random policy's is
+  flagged on that scenario. This is a floor check: on hard scenarios both methods may score 0.
+- C2, `--quick`: offline checks of the seed plan, the key separation, the bootstrap and
+  probability-of-improvement code (against `rliable`), the result schema and the freeze gate.
 - C3, determinism: one pilot run is repeated; final parameters and evaluation win rate are compared.
   GPU reductions may not be bitwise deterministic; the report states whether runs repeat exactly or
   only approximately.
-- C4, exploit audit (gate 9): for the scenario with the highest win rate per method, 20 evaluation
-  episodes are rendered or summarised, recording how the enemy was eliminated and whether wins depend
-  on enemy units dying to walls (`walls_cause_death`) rather than combat. Report the mix.
+- C4, outcome audit (gate 9): for every evaluation episode on 3m, 5m_vs_6m and 27m_vs_30m, the end
+  state (allies alive, enemies alive, episode length) is recorded per run. The report gives, per
+  method, the mix of wins by margin (allies left alive) and of timeouts and draws. Wall deaths are unmeasured:
+  SMAX keeps no cause of death (walls set health to zero in `_kill_agents_touching_walls`, then the
+  usual dead-unit update runs). The sidecars record a proxy, dead units lying on the map boundary,
+  which cannot tell a wall kill from a damage kill at the wall; it is reported as a proxy only.
 
 ## Multiple-testing accounting
 
 Configurations tried: 2 methods, one config each, 14 scenarios. One primary comparison (aggregate
-probability of improvement). Per-scenario results are descriptive and carry no claim of
+probability of improvement, read with D). Per-scenario results are descriptive and carry no claim of
 significance.
 
 ## Kill criteria (any one ends the experiment)
 
 - K1. More than 5 per cent of runs crash or produce NaN after up to 2 restarts with the same seed:
   result not interpretable. Restarts are logged; only final failures count toward K1.
-- K2. Both methods fail to beat the random policy (C1) on more than half of the scenarios: the
+- K2. Neither method beats the random policy on 2s3z, the scenario both reference configs name: the
   pipeline is suspect, not the methods.
-- K3. The exploit audit finds that most wins on the audited scenario come from enemies dying to walls:
-  win rates are not reported as combat skill on that scenario.
+- K3. Not applicable: wall deaths are unmeasured (see C4). The report says that win rates may include
+  enemies killed by walls and gives the boundary proxy beside them.
 
 ## Null result plan
 
-If H0 stands, bank in LEARNINGS: the probability-of-improvement interval, the IQM per method, the
-per-scenario table, and the random-policy floor, as the calibrated SMAX baseline for later B-track
-work. A null is reported with the same prominence as a difference. A follow-up is justified only to
-separate algorithm from hyperparameters (both methods on a shared config), not to rescue H1.
+If H0 stands, or D falls inside the practical margin, bank in LEARNINGS: the PoI interval, D with its
+interval, the IQM per method, the per-scenario table and the random-policy floor, as the calibrated
+SMAX baseline for later B-track work. A null is reported with the same prominence as a difference. A
+follow-up is justified only to separate algorithm from hyperparameters and critic (both methods on a
+shared config), not to rescue H1.
 
 ## Modes
 
 - `--quick`: offline checks (C2), no GPU.
-- `--pilot`: P0 and C3 only.
-- `--full`: C1 and the 280 registered runs; refuses unless the title is FROZEN, no placeholder
-  remains, the vendored trainers match the frozen source commit, and the pilot evidence exists.
-  Writes `b0_smax_ippo_vs_mappo_results.csv`, one row per run: method, scenario, training seed,
-  evaluation key, final win rate, episodes, crash or NaN flag, wall-clock, package versions, commit.
+- `--pilot`: hook validation, P0 and C3.
+- `--full`: C1 (rows with method `random`) and the 280 registered runs. Refuses unless the title is
+  FROZEN, no placeholder remains and each frozen value has its registered form, the vendored upstream
+  and edited trainer files match their pinned sha256, the pilot evidence is complete and passed, the
+  freeze-commit check passes, and the backend is the GPU. Writes `b0_smax_ippo_vs_mappo_results.csv`,
+  one row per run: method, scenario, training seed, evaluation key, final win rate, wins, losses,
+  draws, timeouts, mean episode length, crash or NaN flag, restarts, wall-clock, backend, device,
+  driver, memory fraction, package versions, trainer and config hashes, commit.
 
 ## Freeze sequence
 
-1. Vendor the two trainers and write the harness (builder agent); `--quick` passing.
-2. Pre-run adversary pass.
-3. Run P0 and C3 (`--pilot`) when the GPU is free; commit the evidence.
-4. Fill "Frozen values", set the FROZEN title, commit. Only then run `--full`.
+Done (2026-12-01): trainers vendored and harness written; pre-run adversary pass (PASS_WITH_FIXES),
+fixes applied in this revision and the harness.
+
+To do, in this order:
+1. A short adversary re-check of the fixes.
+2. When Owen says the GPU is free: `--pilot` (hook validation, P0, C3); commit the evidence.
+3. Fill "Frozen values" ("Commit at freeze" is HEAD at that point), set the FROZEN title, commit.
+   Only then run `--full`.

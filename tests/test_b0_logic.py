@@ -101,9 +101,13 @@ def test_bootstrap_resamples_within_scenario():
 def _row(**kw):
     row = {
         "method": "ippo", "scenario": "3m", "training_seed": 0, "evaluation_key": 10000,
-        "win_rate": 0.5, "episodes": 1024, "crash_nan_flag": "ok", "wallclock_s": 1.0,
-        "train_win_rate_last": 0.4, "jax_version": "x", "jaxlib_version": "x",
-        "jaxmarl_version": "x", "flax_version": "x", "commit": "x",
+        "win_rate": 0.5, "episodes": 1024, "wins": 512, "losses": 400, "draws": 12,
+        "timeouts": 100, "mean_episode_length": 40.0, "crash_nan_flag": "ok", "wallclock_s": 1.0,
+        "train_win_rate_last": 0.4, "backend": "gpu", "device_name": "x", "driver": "x",
+        "mem_fraction": "0.5", "jax_version": "x", "jaxlib_version": "x",
+        "jaxmarl_version": "x", "flax_version": "x", "optax_version": "x",
+        "distrax_version": "x", "numpy_version": "x", "trainer_sha256": "x",
+        "config_sha256": "x", "commit": "x",
     }
     row.update(kw)
     return row
@@ -117,7 +121,9 @@ def test_validate_row():
                                evaluation_key=20003)) == []
     for bad in (_row(evaluation_key=10001), _row(scenario="nope"), _row(win_rate=1.5),
                 _row(crash_nan_flag="maybe"), _row(crash_nan_flag="crash", win_rate=0.3),
-                _row(training_seed=77), _row(episodes=10), _row(method="qmix")):
+                _row(training_seed=77), _row(episodes=10), _row(method="qmix"),
+                _row(wins=500), _row(draws=13),
+                _row(crash_nan_flag="nan", win_rate=0.0, wins=1)):
         assert L.validate_row(bad)
     assert L.validate_row({"method": "ippo"})
 
@@ -127,13 +133,15 @@ def _full_rows(mappo_edge=0.0):
     rows = []
     for r in L.run_plan():
         edge = mappo_edge if r["method"] == "mappo" else 0.0
-        wr = float(np.clip(rng.normal(0.5 + edge, 0.1), 0, 1))
+        wins = int(np.clip(rng.normal(0.5 + edge, 0.1), 0, 1) * 1024)
         rows.append(_row(method=r["method"], scenario=r["scenario"],
                          training_seed=r["training_seed"], evaluation_key=r["evaluation_key"],
-                         win_rate=wr))
+                         win_rate=wins / 1024, wins=wins, losses=1024 - wins, draws=0,
+                         timeouts=0))
     for r in L.c1_plan():
         rows.append(_row(method="random", scenario=r["scenario"], training_seed=-1,
-                         evaluation_key=r["evaluation_key"], win_rate=0.0))
+                         evaluation_key=r["evaluation_key"], win_rate=0.0, wins=0, losses=1024,
+                         draws=0, timeouts=0))
     return rows
 
 
@@ -184,14 +192,32 @@ def test_vendor_detects_tampering_and_missing(vendor):
 def test_vendor_detects_extra_edit(vendor):
     p = vendor / "mappo_rnn_smax.py"
     p.write_text(p.read_text(encoding="utf-8").replace("GAMMA", "GAMMX", 1), encoding="utf-8")
-    assert any("more than the registered edits" in m for m in L.check_vendor(vendor))
+    assert any("pinned sha256" in m for m in L.check_vendor(vendor))
+
+
+HEX = "a" * 40
+FROZEN = (
+    "- Commit at freeze: {c}\n- full `uv pip freeze` hash {h}\n"
+    "- GPU and driver: RTX, driver 1; confirmed {d}\n"
+    "- Pilot wall-clock per run (from P0): {w}\n"
+)
+
+
+def _frozen(c=HEX, h="b" * 64, d="2026-12-02", w="123.4"):
+    return GOOD_TITLE + "\n\n" + FROZEN.format(c=c, h=h, d=d, w=w)
+
+
+def _pilot_text(flag="ok", commit=HEX, n_p0=4, c3=True):
+    ln = "P0 method=ippo win_rate=0.5 flag={f} commit={c}\n"
+    s = ln.format(f=flag, c=commit) * n_p0
+    return s + ("C3 method=ippo flag=ok commit=" + commit + "\n" if c3 else "")
 
 
 def test_freeze_gate(tmp_path, vendor):
     pilot = tmp_path / "pilot.txt"
-    ok = GOOD_TITLE + "\n\nbody\n"
+    ok = _frozen()
     assert L.freeze_problems(ok, vendor, pilot) == ["pilot evidence (P0 and C3) does not exist"]
-    pilot.write_text("P0 done\n", encoding="utf-8")
+    pilot.write_text(_pilot_text(), encoding="utf-8")
     assert L.freeze_problems(ok, vendor, pilot) == []
     draft = "# B0: smax_ippo_vs_mappo. PRE-REGISTRATION (DRAFT, NOT FROZEN)\n- x: TBD-AT-FREEZE\n"
     msgs = L.freeze_problems(draft, vendor, pilot)
@@ -199,6 +225,100 @@ def test_freeze_gate(tmp_path, vendor):
     assert any("TBD-AT-FREEZE" in m for m in L.freeze_problems(ok + "TBD-AT-FREEZE", vendor, pilot))
     relaxed = L.freeze_problems(draft, vendor, None, require_frozen=False, require_pilot=False)
     assert len(relaxed) == 1 and "TBD-AT-FREEZE" in relaxed[0]
+
+
+@pytest.mark.parametrize("kw", [{"c": "x"}, {"c": "A" * 40}, {"h": "x"}, {"d": "yes"},
+                                {"w": "soon"}])
+def test_frozen_junk_is_rejected(tmp_path, vendor, kw):
+    pilot = tmp_path / "pilot.txt"
+    pilot.write_text(_pilot_text(), encoding="utf-8")
+    assert L.freeze_problems(_frozen(**kw), vendor, pilot)
+
+
+def test_frozen_missing_field_is_rejected(tmp_path, vendor):
+    pilot = tmp_path / "pilot.txt"
+    pilot.write_text(_pilot_text(), encoding="utf-8")
+    text = GOOD_TITLE + "\n- Commit at freeze: " + HEX + "\n"
+    assert any("missing" in m for m in L.freeze_problems(text, vendor, pilot))
+
+
+@pytest.mark.parametrize("kw", [{"flag": "crash"}, {"flag": "hook_mismatch"}, {"n_p0": 3},
+                                {"c3": False}, {"commit": "x"}])
+def test_pilot_evidence_must_be_complete_and_ok(tmp_path, vendor, kw):
+    pilot = tmp_path / "pilot.txt"
+    pilot.write_text(_pilot_text(**kw), encoding="utf-8")
+    assert L.freeze_problems(_frozen(), vendor, pilot)
+    pilot.write_text("some other file\n", encoding="utf-8")
+    assert L.freeze_problems(_frozen(), vendor, pilot)
+
+
+def test_pilot_lines_from_two_commits_rejected():
+    text = _pilot_text() + "P0 method=mappo flag=ok commit=" + "c" * 40 + "\n"
+    assert any("different commits" in m for m in L.pilot_problems(text))
+
+
+def test_pinned_trainer_hashes_catch_any_edit(vendor):
+    p = vendor / "ippo_rnn_smax.py"
+    s = p.read_text(encoding="utf-8")
+    key = 'config["NUM_UPDATES"]'
+    assert key in s
+    p.write_text(s.replace(key, 'config["NUM_UPDATES"]  # x\n        config["LR"] = 0.1', 1),
+                 encoding="utf-8")
+    assert any("pinned sha256" in m for m in L.check_vendor(vendor))
+
+
+def test_tree_problems():
+    head, old = "a" * 40, "b" * 40
+    assert L.tree_problems(head, head, False, []) == []
+    assert L.tree_problems("x", head, True, []) and L.tree_problems(old, head, False, [])
+    assert L.tree_problems(old, head, True, ["experiments/b/b0_logic.py"])
+    assert L.tree_problems(old, head, True, ["experiments/b/vendor/jaxmarl_3f4f3d3/x.py"])
+    ok = ["experiments/b/_evidence/b0_pilot.txt", L.RESULTS_REL, "experiments/b/foo.md",
+          "tests/test_b0_logic.py"]
+    assert L.tree_problems(old, head, True, ok) == []
+
+
+def test_dirty_problems():
+    assert L.dirty_problems([]) == []
+    assert L.dirty_problems([f" M {L.RESULTS_REL}", "?? experiments/b/_evidence/c4/x.csv",
+                             " M tests/test_b0_logic.py"]) == []
+    assert L.dirty_problems([" M experiments/b/b0_logic.py"])
+    assert L.dirty_problems(["?? experiments/b/new_file.py"])
+
+
+def test_resume_refuses_other_commit():
+    rows = [{"commit": HEX}, {"commit": HEX}]
+    assert L.resume_problems(rows, HEX) == []
+    assert L.resume_problems(rows + [{"commit": "c" * 40}], HEX)
+    assert L.resume_problems([], HEX) == []
+
+
+def test_hook_tolerance():
+    assert L.HOOK_TOL == 0.15
+    assert L.hook_problem(0.50, 0.40) is None
+    assert L.hook_problem(0.50, 0.66) is not None
+    assert L.hook_problem(0.0, 0.0) is None
+    assert L.hook_problem(0.5, "") is not None
+
+
+def test_outcome_counts_from_end_states():
+    allies = [2, 0, 0, 1, 3]
+    enemies = [0, 1, 0, 2, 0]
+    fin = [True, True, True, True, False]
+    c = L.outcome_counts(allies, enemies, fin)
+    assert c == {"wins": 1, "losses": 1, "draws": 1, "timeouts": 1}
+
+
+def test_c4_csv_and_names():
+    s = L.c4_csv([1, 0], [0, 2], [10, 20], [0, 1], [0, 0])
+    assert s.splitlines()[0] == ",".join(L.C4_COLUMNS) and len(s.splitlines()) == 3
+    assert L.c4_sidecar_name("ippo", "3m", 0, 10000) == "ippo_3m_seed0_key10000.csv"
+    assert set(L.C4_SCENARIOS) == {"3m", "5m_vs_6m", "27m_vs_30m"}
+
+
+def test_batch_estimate():
+    e = L.batch_estimate([100.0, 300.0], [10.0, 20.0])
+    assert e["per_run_s"] == 200.0 and e["total_s"] == 280 * 200.0 + 14 * 15.0
 
 
 @pytest.mark.parametrize("title,good", [

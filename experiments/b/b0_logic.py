@@ -5,7 +5,6 @@ numpy only (plus the standard library), so it imports on Windows without jax. Th
 """
 from __future__ import annotations
 
-import difflib
 import hashlib
 import re
 from collections.abc import Mapping, Sequence
@@ -45,17 +44,29 @@ UPSTREAM_SHA256 = {
         "df3b5ec84fdc9aa15414c83a1b56c4174bdd3744a9e3647c38a19cd87b542720",
     "LICENSE": "194e94abef030f092fde5f16e9966ba07f1c83455467a7f2cf9f9282335288c4",
 }
-EDITED_TRAINERS = {  # edited copy -> upstream copy
-    "ippo_rnn_smax.py": "ippo_rnn_smax.orig.py",
-    "mappo_rnn_smax.py": "mappo_rnn_smax.orig.py",
+# Edited trainers (upstream plus registered edits a and b), pinned by sha256. Any other byte
+# change makes the freeze gate refuse; change these only through a dated registration amendment.
+EDITED_SHA256 = {
+    "ippo_rnn_smax.py": "8a98c9cdbd81e289f111daeed2feeaae4b3c3898acfc4bbff9f94b19011afb46",
+    "mappo_rnn_smax.py": "10340b7115af825db8c49e2ee63166360c724cbbf8c4c8293fa33b38bd9fc663",
 }
-ALLOWED_REMOVED_LINE = '        return {"runner_state": runner_state}'
+CONFIG_FILES = {"ippo": "ippo_rnn_smax.orig.yaml", "mappo": "mappo_homogenous_rnn_smax.orig.yaml"}
+TRAINER_FILES = {"ippo": "ippo_rnn_smax.py", "mappo": "mappo_rnn_smax.py"}
+HOOK_TOL = 0.15  # P0 fails closed if |eval win_rate - last training win_rate| exceeds this
+C4_SCENARIOS = ("3m", "5m_vs_6m", "27m_vs_30m")  # per-episode end states recorded (C4)
+RESULTS_REL = "experiments/b/b0_smax_ippo_vs_mappo_results.csv"
+EVIDENCE_REL = "experiments/b/_evidence/"
+TOTAL_RUNS = 280
 
 RESULT_COLUMNS = (
     "method", "scenario", "training_seed", "evaluation_key", "win_rate", "episodes",
-    "crash_nan_flag", "wallclock_s", "train_win_rate_last", "jax_version", "jaxlib_version",
-    "jaxmarl_version", "flax_version", "commit",
+    "wins", "losses", "draws", "timeouts", "mean_episode_length",
+    "crash_nan_flag", "wallclock_s", "train_win_rate_last", "backend", "device_name", "driver",
+    "mem_fraction", "jax_version", "jaxlib_version", "jaxmarl_version", "flax_version",
+    "optax_version", "distrax_version", "numpy_version", "trainer_sha256", "config_sha256",
+    "commit",
 )
+COUNT_COLUMNS = ("wins", "losses", "draws", "timeouts")
 FLAGS = ("ok", "crash", "nan")
 
 
@@ -229,6 +240,20 @@ def validate_row(row: Mapping) -> list[str]:
     except (TypeError, ValueError):
         bad.append("win_rate not a number")
     try:
+        counts = [int(row[c]) for c in COUNT_COLUMNS]
+        n_ep = int(row["episodes"])
+        if row["crash_nan_flag"] == "ok":
+            if sum(counts) != n_ep:
+                bad.append("wins + losses + draws + timeouts != episodes")
+            elif n_ep and abs(counts[0] / n_ep - float(row["win_rate"])) > 1e-6:
+                bad.append("win_rate != wins / episodes")
+            if not 0.0 <= float(row["mean_episode_length"]) <= 1000:
+                bad.append("mean_episode_length out of range")
+        elif any(counts):
+            bad.append("a crash or NaN run must have zero counts")
+    except (TypeError, ValueError):
+        bad.append("counts, episodes and mean_episode_length must be numbers")
+    try:
         if int(row["episodes"]) != EVAL_EPISODES and row["crash_nan_flag"] == "ok":
             bad.append(f"episodes is not {EVAL_EPISODES}")
         key = int(row["evaluation_key"])
@@ -303,19 +328,9 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def edit_is_minimal(orig: str, edited: str) -> bool:
-    """True when the edited trainer only inserts lines, except for replacing the single
-    `return {"runner_state": runner_state}` line (edit a: also return final parameters)."""
-    a, b = orig.splitlines(), edited.splitlines()
-    removed = []
-    for tag, i1, i2, _, _ in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
-        if tag in ("replace", "delete"):
-            removed.extend(a[i1:i2])
-    return all(line == ALLOWED_REMOVED_LINE for line in removed) and len(removed) <= 1
-
-
 def check_vendor(vendor_dir: Path) -> list[str]:
-    """Problems with the vendored trainers (empty = fine)."""
+    """Problems with the vendored files (empty = fine): upstream copies and configs match the
+    recorded upstream sha256, edited trainers match the pinned sha256."""
     vendor_dir = Path(vendor_dir)
     bad = []
     for name, want in UPSTREAM_SHA256.items():
@@ -324,20 +339,163 @@ def check_vendor(vendor_dir: Path) -> list[str]:
             bad.append(f"vendored upstream copy missing: {name}")
         elif sha256_file(p) != want:
             bad.append(f"{name} does not match the recorded sha256 of commit {SOURCE_COMMIT[:7]}")
-    for edited, orig in EDITED_TRAINERS.items():
-        p, o = vendor_dir / edited, vendor_dir / orig
+    for name, want in EDITED_SHA256.items():
+        p = vendor_dir / name
         if not p.is_file():
-            bad.append(f"edited trainer missing: {edited}")
-        elif o.is_file() and not edit_is_minimal(
-            o.read_text(encoding="utf-8"), p.read_text(encoding="utf-8")
-        ):
-            bad.append(f"{edited} differs from {orig} by more than the registered edits")
+            bad.append(f"edited trainer missing: {name}")
+        elif sha256_file(p) != want:
+            bad.append(f"edited trainer {name} differs from the pinned sha256 {want[:12]}")
     return bad
+
+
+def file_hashes(vendor_dir: Path, method: str) -> tuple[str, str]:
+    """(trainer sha256, config sha256) of the files a method actually uses."""
+    v = Path(vendor_dir)
+    return sha256_file(v / TRAINER_FILES[method]), sha256_file(v / CONFIG_FILES[method])
+
+
+# ---------------------------------------------------------------- frozen values and git state
+
+HEX40 = re.compile(r"^[0-9a-f]{40}$")
+HEX64 = re.compile(r"^[0-9a-f]{64}$")
+NUMBER = re.compile(r"^\d+(\.\d+)?s?$")
+DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# (regex capturing the value, pattern the value must match, description)
+FROZEN_FIELDS = (
+    (r"Commit at freeze:\s*(\S+)", HEX40, "Commit at freeze (40 hex)"),
+    (r"`uv pip freeze` hash\s+(\S+)", HEX64, "pip freeze hash (64 hex)"),
+    (r"driver [^\n]*?confirmed\s+(\S+)", DATE, "GPU confirmation date (YYYY-MM-DD)"),
+    (r"Pilot wall-clock per run \(from P0\):\s*(\S+)", NUMBER, "pilot wall-clock (a number)"),
+)
+
+
+def frozen_value(text: str, field: int) -> str | None:
+    m = re.search(FROZEN_FIELDS[field][0], text)
+    return m.group(1).rstrip(".,;") if m else None
+
+
+def frozen_values_problems(text: str) -> list[str]:
+    """Every registered frozen value must be present and match its pattern (no junk)."""
+    bad = []
+    for i, (_, pat, what) in enumerate(FROZEN_FIELDS):
+        v = frozen_value(text, i)
+        if v is None:
+            bad.append(f"frozen value missing: {what}")
+        elif pat.match(v) is None:
+            bad.append(f"frozen value is not valid: {what}, got {v!r}")
+    return bad
+
+
+def _ignorable_change(path: str) -> bool:
+    return path == RESULTS_REL or path.startswith(EVIDENCE_REL) or path.endswith(".md")
+
+
+def tree_problems(commit: str, head: str, is_ancestor: bool, changed_paths: Sequence[str]
+                  ) -> list[str]:
+    """`commit` must be HEAD, or an ancestor of HEAD with nothing under experiments/b changed
+    since it except the results CSV, `_evidence/` and documents (.md). `changed_paths` are the
+    paths git reports as different between `commit` and HEAD."""
+    if HEX40.match(commit or "") is None:
+        return [f"commit {commit!r} is not a 40-hex commit"]
+    if commit == head:
+        return []
+    if not is_ancestor:
+        return [f"commit {commit[:7]} is not HEAD or an ancestor of HEAD"]
+    changed = sorted(p for p in changed_paths
+                     if p.startswith("experiments/b/") and not _ignorable_change(p))
+    if changed:
+        return [f"experiments/b changed since {commit[:7]}: {changed[:5]}"]
+    return []
+
+
+def dirty_problems(status_lines: Sequence[str]) -> list[str]:
+    """Modified or untracked files under experiments/b (git status --porcelain lines), except
+    the results CSV and `_evidence/`."""
+    dirty = []
+    for line in status_lines:
+        path = line[3:].strip().strip('"')
+        if " -> " in path:
+            path = path.split(" -> ")[-1]
+        if path.startswith("experiments/b") and path != RESULTS_REL \
+                and not path.startswith(EVIDENCE_REL):
+            dirty.append(path)
+    return [f"uncommitted files under experiments/b: {sorted(dirty)[:5]}"] if dirty else []
+
+
+def resume_problems(rows: Sequence[Mapping], commit: str) -> list[str]:
+    """A results CSV written at a different commit is refused (resume via the done set only)."""
+    other = sorted({r["commit"] for r in rows if r["commit"] != commit})
+    return [f"results file has rows from other commits: {[c[:7] for c in other]}"] if other else []
+
+
+# ---------------------------------------------------------------- pilot evidence
+
+def hook_problem(eval_win_rate, train_win_rate_last) -> str | None:
+    """None when the evaluation hook agrees with the last training win rate (within HOOK_TOL)."""
+    try:
+        e, tr = float(eval_win_rate), float(train_win_rate_last)
+    except (TypeError, ValueError):
+        return "no training win rate to compare the hook with"
+    if abs(e - tr) > HOOK_TOL:
+        return f"|eval {e:.3f} - train {tr:.3f}| > {HOOK_TOL}"
+    return None
+
+
+def pilot_line(role: str, **kw) -> str:
+    """One evidence line: ROLE key=value ... (no spaces inside values)."""
+    return role + " " + " ".join(f"{k}={v}" for k, v in kw.items())
+
+
+def parse_pilot(text: str) -> list[dict]:
+    out = []
+    for line in text.splitlines():
+        parts = line.split()
+        if parts and parts[0] in ("P0", "C3"):
+            d = {"role": parts[0]}
+            d.update(p.split("=", 1) for p in parts[1:] if "=" in p)
+            out.append(d)
+    return out
+
+
+def pilot_problems(text: str) -> list[str]:
+    """The pilot file must hold 4 P0 lines and one C3 line, each with flag ok and a 40-hex
+    commit, all at one commit."""
+    lines = parse_pilot(text)
+    bad = []
+    if sum(1 for d in lines if d["role"] == "P0") != 4:
+        bad.append("pilot evidence does not have exactly 4 P0 lines")
+    if sum(1 for d in lines if d["role"] == "C3") != 1:
+        bad.append("pilot evidence does not have exactly 1 C3 line")
+    for d in lines:
+        if d.get("flag") != "ok":
+            bad.append(f"pilot {d['role']} line is flagged {d.get('flag')!r}, not ok")
+        if HEX40.match(d.get("commit", "")) is None:
+            bad.append(f"pilot {d['role']} line has no 40-hex commit")
+    if len({d.get("commit") for d in lines}) > 1:
+        bad.append("pilot lines are from different commits")
+    return bad
+
+
+def pilot_commit(text: str) -> str | None:
+    lines = parse_pilot(text)
+    return lines[0].get("commit") if lines else None
+
+
+def batch_estimate(p0_wallclock_s: Sequence[float], eval_s: Sequence[float]) -> dict:
+    """Total-batch estimate from the pilot: 280 runs at the mean P0 wall-clock plus 14 C1
+    evaluations at the mean evaluation-only time. 2s3z is a mid-size scenario; larger ones
+    (27m_vs_30m) cost more, so treat this as a lower-end guess."""
+    per_run = sum(p0_wallclock_s) / len(p0_wallclock_s)
+    per_eval = sum(eval_s) / len(eval_s)
+    total = TOTAL_RUNS * per_run + len(SCENARIOS) * per_eval
+    return {"per_run_s": per_run, "per_c1_s": per_eval, "total_s": total,
+            "total_h": total / 3600.0}
 
 
 def freeze_problems(prereg_text: str, vendor_dir: Path, pilot_file: Path | None,
                     require_frozen: bool = True, require_pilot: bool = True) -> list[str]:
-    """Reasons `--full` must refuse (empty = may run). `--full` uses the defaults."""
+    """Reasons `--full` must refuse (empty = may run). `--full` uses the defaults. Git-state
+    checks (`tree_problems`, `dirty_problems`) are added by the harness, which can call git."""
     bad = []
     first = prereg_text.splitlines()[0] if prereg_text.strip() else ""
     if require_frozen and TITLE_RE.match(first) is None:
@@ -345,8 +503,43 @@ def freeze_problems(prereg_text: str, vendor_dir: Path, pilot_file: Path | None,
     if PLACEHOLDER in prereg_text:
         n = prereg_text.count(PLACEHOLDER)
         bad.append(f"{PLACEHOLDER} remains in the pre-registration ({n} occurrences)")
+    elif require_frozen:
+        bad.extend(frozen_values_problems(prereg_text))
     bad.extend(check_vendor(vendor_dir))
-    if require_pilot and (pilot_file is None or not Path(pilot_file).is_file()
-                          or Path(pilot_file).stat().st_size == 0):
-        bad.append("pilot evidence (P0 and C3) does not exist")
+    if require_pilot:
+        if pilot_file is None or not Path(pilot_file).is_file() \
+                or Path(pilot_file).stat().st_size == 0:
+            bad.append("pilot evidence (P0 and C3) does not exist")
+        else:
+            bad.extend(pilot_problems(Path(pilot_file).read_text(encoding="utf-8")))
     return bad
+
+
+# ---------------------------------------------------------------- C4 per-episode sidecar
+
+C4_COLUMNS = ("episode", "allies_alive", "enemies_alive", "episode_length", "ally_wall_dead",
+              "enemy_wall_dead")
+
+
+def c4_sidecar_name(method: str, scenario: str, seed: int, key: int) -> str:
+    return f"{method}_{scenario}_seed{seed}_key{key}.csv"
+
+
+def c4_csv(allies, enemies, length, ally_wall, enemy_wall) -> str:
+    """Per-episode end states as CSV text (sequences of equal length)."""
+    lines = [",".join(C4_COLUMNS)]
+    for i, row in enumerate(zip(allies, enemies, length, ally_wall, enemy_wall)):
+        lines.append(f"{i}," + ",".join(str(int(v)) for v in row))
+    return "\n".join(lines) + "\n"
+
+
+def outcome_counts(allies, enemies, finished) -> dict:
+    """Win / loss / draw / timeout counts from end states (independent of the wrapper count).
+    Win = all enemies dead and an ally alive (SMAX pays the won-battle bonus only then);
+    draw = both teams dead; timeout = both alive (step limit)."""
+    a, e, f = np.asarray(allies), np.asarray(enemies), np.asarray(finished, dtype=bool)
+    return {
+        "wins": int(np.sum((e == 0) & (a > 0) & f)), "losses": int(np.sum((a == 0) & (e > 0) & f)),
+        "draws": int(np.sum((a == 0) & (e == 0) & f)),
+        "timeouts": int(np.sum((a > 0) & (e > 0) & f)),
+    }
