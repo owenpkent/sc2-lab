@@ -27,7 +27,7 @@ subfolders). Do not commit maps to this repo.
 ## 3. Python environment (uv)
 
 ```
-uv sync                      # Python 3.12 venv, burnysc2, pytest, ruff
+uv sync                      # Python 3.12 venv, burnysc2, dev tools
 uv run pytest -q             # tests, no StarCraft II needed
 uv run ruff check .          # lint
 uv run python tools/check_style.py       # style gate (no em dash, links)

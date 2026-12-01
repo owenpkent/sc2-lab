@@ -10,15 +10,18 @@ KEEP TO ROUGHLY ONE SCREEN. Amend "Current state" in place; rotate superseded pa
 (`bots/protoss_macro.py`), local runner, AI Arena ladder entry, tests. AlphaStar claims in
 [docs/prior-art.md](docs/prior-art.md) are verified against the author manuscript. A research pipeline
 adapted from Owen's synapse repo ([research/README.md](research/README.md)) makes claim-checked pages;
-first question drafted (`alphastar-league`), not yet run. Lecture audio and transcripts are held
+first question `alphastar-league` ran through all rounds (52 checked claims,
+[page](docs/research/alphastar-league.md)). An existing-work sweep is in
+[notes/sweeps/](notes/sweeps/existing_work_2026-11-30.md). Lecture audio and transcripts are held
 locally, untracked.
 
 StarCraft II and WSL 2 are not installed, no game has been played, no frame is registered, LEARNINGS
 is empty. Owen is not ready to install WSL yet (2026-11-30).
 
-**Frameless-window guard in force.** Next decisions (Owen): run the `alphastar-league` question, or
-install StarCraft II ([SETUP.md](SETUP.md)) and register the first frame (baseline pre-registration
-for the macro bot vs built-in difficulties).
+**Frameless-window guard in force.** Next decisions (Owen): a second research question (SMAC,
+SMACv2 and SMAX as testbeds), or install StarCraft II ([SETUP.md](SETUP.md)) and register the first
+frame (baseline pre-registration for the macro bot vs built-in difficulties). A Semantic Scholar key
+is requested; when it arrives, re-fetch `alphastar-league`.
 
 ## Last verified state
 

@@ -97,6 +97,7 @@ Never cite into the scratchpad or `replays/`, which are untracked.
 | [OPERATIONS.md](OPERATIONS.md) | Session loop, verification stack, cadences. |
 | [SETUP.md](SETUP.md) | Install SC2, maps, `SC2PATH`, uv commands. |
 | [docs/prior-art.md](docs/prior-art.md) | Prior-art notes. |
+| [notes/sweeps/](notes/sweeps/existing_work_2026-11-30.md) | Sweep notes (existing code and materials). |
 | [research/README.md](research/README.md) | Research pipeline: procedure, agent briefs, failure modes. |
 | `docs/research/` | Generated, claim-checked pages, one per question. |
 | [experiments/README.md](experiments/README.md) | Experiment layout, ids, file set. |

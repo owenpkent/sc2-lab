@@ -87,7 +87,7 @@ For a paper you hold as a file (an author manuscript, say): `add <slug> pdf:<pat
 - A system name that appears in the cited paper's own title (TStarBot-X, mini-AlphaStar, SCC) identifies the study, like author and year, so it may sit outside the quote. A system named only elsewhere still needs to be in the quote.
 - Never state a number the PDF text layer has garbled. Superscripts are lost in extraction, so 10^10 reads as "1010" and 2x10^9 as "2x109". Leave the number out of the claim and record it in `open_questions`.
 - Checkers set `entailed` one claim at a time. A script that sets "yes" in bulk is a rubber stamp, not a check. A verdict that arrives faster than the claims could be read is not a verdict.
-- Run one command at a time. Requests are rate limited per host, with no keys, and no name or email in requests.
+- Run one command at a time. Requests are rate limited per host, and carry no name or email.
 - A paper reports its own setup. An abstract states the headline result; the caveats (single map, one race, a particular opponent pool, a fixed seed count) are usually in the body. Prefer full text.
 
 ### The failure modes that get claims rejected
@@ -126,4 +126,4 @@ Templates for the three agent rounds. Replace `<slug>` and the bracketed parts.
 
 The `slug` column of `research_docs` holds a comma-separated list, so one cached document can serve several questions.
 
-Dependencies: `requests`, `pyyaml` and `pypdf` (dev group). No API keys, no accounts, no paid services.
+Dependencies: `requests`, `pyyaml` and `pypdf` (dev group). No accounts, no paid services. The only key is the optional `S2_API_KEY` (see above).

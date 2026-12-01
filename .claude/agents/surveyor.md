@@ -14,6 +14,7 @@ All agents: use rg, not grep. No em dashes. Never launch StarCraft II unless Owe
 
 ## Primary task pattern
 
+- Literature questions run through the research pipeline: follow [research/README.md](../../research/README.md).
 - Search arXiv, publisher sites, GitHub (python-sc2, s2client-proto, pysc2, AI Arena bots) per track.
 - Tag every citation VERIFIED-AT-SOURCE, SECONDARY, NOT FOUND, or SINGLE-SOURCE.
 - Write notes/sweeps/<track>_sweep_<date>.md; grade WATCH items NEW-LOAD-BEARING / CANDIDATE / KNOWN-TO-REPO / ADJACENT-WATCH / OFF-TARGET.
