@@ -1,0 +1,49 @@
+slug: sc2-full-game-builtin
+title: Full-game StarCraft II agents against the built-in AI, and the interfaces they use
+question: >-
+  Which published agents play the full StarCraft II game against the built-in AI, how far up the
+  difficulty levels do they get, and with what mix of scripted macro and learned policy? Which
+  interface does each use (PySC2 feature layers, the raw API, python-sc2 or a custom wrapper), what
+  action and observation spaces does it expose, and what compute and training time did each need?
+scope:
+  in:
+    - the StarCraft II Learning Environment (SC2LE, PySC2) and its observation and action interfaces
+    - full-game agents evaluated against the built-in AI at stated difficulty levels
+    - hybrid agents mixing scripted macro or rules with learned components
+    - hierarchical or macro-action reinforcement learning for the full game
+    - compute, training time, map, race and matchup conditions of those results
+  out:
+    - AlphaStar league mechanics (covered by alphastar-league) except as a stated comparison
+    - SMAC micro scenarios (covered by smac-testbeds)
+    - StarCraft Brood War agents, except as a direct comparison
+    - language-model agents, except where evaluated against the built-in AI at a stated difficulty
+created: 2026-12-01
+tiers_allowed: [primary, book, preprint]
+exclusions:
+  - grey sources (blogs, docs pages, READMEs) support text claims only, and the claim must say "reported by"
+  - documents without retrievable text are not cited
+seeds:
+  - source: arxiv
+    query: ti:"StarCraft II" AND ti:"New Challenge"
+    max_docs: 4
+  - source: arxiv
+    query: ti:TStarBots
+    max_docs: 4
+  - source: arxiv
+    query: ti:"full-length game" AND ti:StarCraft
+    max_docs: 6
+  - source: arxiv
+    query: abs:"StarCraft II" AND abs:"built-in AI" AND abs:"full game"
+    max_docs: 10
+  - source: arxiv
+    query: abs:"StarCraft II" AND abs:"macro-action"
+    max_docs: 6
+  - source: openalex
+    query: StarCraft II full game reinforcement learning built-in AI difficulty
+    max_docs: 8
+  - source: semanticscholar
+    query: StarCraft II full game agent defeats built-in AI hierarchical reinforcement learning
+    max_docs: 10
+  - source: semanticscholar
+    query: StarCraft II learning environment PySC2 interface
+    max_docs: 6

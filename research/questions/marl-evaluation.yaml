@@ -1,0 +1,37 @@
+slug: marl-evaluation
+title: Statistical evaluation protocols for deep RL and cooperative MARL
+question: >-
+  What do published evaluation protocols recommend for reporting deep RL and cooperative MARL
+  results with few runs: how many independent runs or seeds, which aggregate statistics (mean,
+  median, interquartile mean, probability of improvement), which interval estimates, and which
+  reporting practices they found missing or misleading in published work?
+scope:
+  in:
+    - evaluation protocols and statistical reporting guidance for deep RL and cooperative MARL
+    - audits of reporting practice in published RL or MARL results, including SMAC results
+    - recommended run counts, aggregate metrics and confidence intervals
+  out:
+    - new RL or MARL algorithms, except as a worked example of the protocol
+    - hyperparameter tuning methods
+    - game-theoretic evaluation of populations (Elo, Nash averaging), except as a stated comparison
+created: 2026-12-01
+tiers_allowed: [primary, book, preprint]
+exclusions:
+  - grey sources support text claims only, and the claim must say "reported by"
+  - documents without retrievable text are not cited
+seeds:
+  - source: arxiv
+    query: ti:"Statistical Precipice"
+    max_docs: 3
+  - source: arxiv
+    query: ti:"Standardised Performance Evaluation Protocol"
+    max_docs: 3
+  - source: arxiv
+    query: abs:"multi-agent reinforcement learning" AND abs:evaluation AND abs:"confidence intervals"
+    max_docs: 6
+  - source: semanticscholar
+    query: evaluation protocol cooperative multi-agent reinforcement learning reporting standards
+    max_docs: 6
+  - source: openalex
+    query: deep reinforcement learning statistical evaluation few runs interquartile mean
+    max_docs: 6
