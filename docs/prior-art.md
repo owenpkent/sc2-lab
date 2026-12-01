@@ -15,6 +15,8 @@ using multi-agent reinforcement learning." *Nature* 575, 350-354. Published
 online 30 October 2019. DOI 10.1038/s41586-019-1724-z. `[SECONDARY]`
 
 - Paper: https://www.nature.com/articles/s41586-019-1724-z
+- Free read-only full text (Springer Nature share link, as linked from
+  DeepMind's blog): https://rdcu.be/bVI7G
 - DeepMind summary: https://deepmind.google/discover/blog/alphastar-grandmaster-level-in-starcraft-ii-using-multi-agent-reinforcement-learning/
 
 Headline: Grandmaster for all three races, rated above 99.8% of ranked
