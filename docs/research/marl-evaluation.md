@@ -163,3 +163,5 @@ Sources and queries:
 - Singh 2023 per-year percentages for aggregation functions (figure 4a and 4b) are in figure labels and are not claimed.
 - Whether Agarwal 2021 recommend a number of bootstrap resamples: the text layer shows 2000, 50,000 and 200,000 resamples in different figure captions and appendices, so none is claimed as a recommendation.
 - The off-topic cached documents (computer-use agents, V2X, blood glucose, drone coordination, dormant neurons, primacy bias, sparse training and similar) were skipped as out of scope; arxiv:2605.08261 (Computer Use at the Edge of the Statistical Precipice) is an abstract-only 2026 paper on a different domain.
+
+<!-- page sha256: 6104e69ef749f99278ba8c2c225db6523c2002d4370614f969cff8818c36037f -->

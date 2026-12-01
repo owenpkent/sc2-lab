@@ -1,0 +1,72 @@
+{
+ "arxiv:1708.04782": {
+  "sha256": "692c01fe1b07c620ec0206a19d22ddf2ef853583bf543dfc006409d499f2ea36",
+  "text_kind": "fulltext",
+  "tier": "preprint",
+  "fetched_at": "2026-12-01T19:45:48+00:00",
+  "url": "https://arxiv.org/abs/1708.04782"
+ },
+ "arxiv:1809.07193": {
+  "sha256": "373e4990a4cef59507b37e3d9f3b786f7fb9499930611ee274ab8473d4b3d43f",
+  "text_kind": "fulltext",
+  "tier": "preprint",
+  "fetched_at": "2026-12-01T19:45:50+00:00",
+  "url": "https://arxiv.org/abs/1809.07193"
+ },
+ "arxiv:1809.09095": {
+  "sha256": "54d407004c63fa0ea3b43fe97fa67287fe5035695177ad232779ab90b0fcb009",
+  "text_kind": "fulltext",
+  "tier": "primary",
+  "fetched_at": "2026-12-01T19:45:52+00:00",
+  "url": "https://arxiv.org/abs/1809.09095"
+ },
+ "arxiv:2011.13729": {
+  "sha256": "36bd275cb38b9400eaab2b426e0637ba07f791db7f4ca2178d3865b296bad793",
+  "text_kind": "fulltext",
+  "tier": "preprint",
+  "fetched_at": "2026-12-01T03:56:42+00:00",
+  "url": "https://arxiv.org/abs/2011.13729"
+ },
+ "arxiv:2012.13169": {
+  "sha256": "142f011cb1ad415918716e72fe0ad4c6df578285392d4298dfa6a88313e37b0b",
+  "text_kind": "fulltext",
+  "tier": "primary",
+  "fetched_at": "2026-12-01T03:56:45+00:00",
+  "url": "https://arxiv.org/abs/2012.13169"
+ },
+ "arxiv:2209.11553": {
+  "sha256": "f7839beb539f5bee104f1d8c17202f4df7e644862cfadd7f826ac7752a4d0c8e",
+  "text_kind": "fulltext",
+  "tier": "primary",
+  "fetched_at": "2026-12-01T19:45:54+00:00",
+  "url": "https://arxiv.org/abs/2209.11553"
+ },
+ "arxiv:2411.05348": {
+  "sha256": "34a2fe73d9eb9bc958d5f70808862ab08530667fcf961963f52082ca11e20ee2",
+  "text_kind": "abstract",
+  "tier": "preprint",
+  "fetched_at": "2026-12-01T19:43:11+00:00",
+  "url": "https://arxiv.org/abs/2411.05348"
+ },
+ "arxiv:2609.27331": {
+  "sha256": "cb47954df4e28070de88f25811449ba3238ea7ca4e26b8cee3a19626c13c91d3",
+  "text_kind": "abstract",
+  "tier": "preprint",
+  "fetched_at": "2026-12-01T19:42:58+00:00",
+  "url": "https://arxiv.org/abs/2609.27331"
+ },
+ "s2:297b209f9eac50f30cdeff43bdd278c4f2eddbe1": {
+  "sha256": "64aa433a12c5e13fe50975fa2df27d9120be86e800989f3459c722e25afad910",
+  "text_kind": "abstract",
+  "tier": "primary",
+  "fetched_at": "2026-12-01T19:43:03+00:00",
+  "url": "https://www.semanticscholar.org/paper/297b209f9eac50f30cdeff43bdd278c4f2eddbe1"
+ },
+ "web:8bd36d6456e7": {
+  "sha256": "ee5e63f2d0e9862d5399c3ddb2db1710d3096f835c1f71901cefd99fc7801664",
+  "text_kind": "page",
+  "tier": "grey",
+  "fetched_at": "2026-12-01T20:20:35+00:00",
+  "url": "https://raw.githubusercontent.com/BurnySc2/python-sc2/e9dc167af2806339068aa808eecb694c74a3ed24/README.md"
+ }
+}

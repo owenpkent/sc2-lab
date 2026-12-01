@@ -8,7 +8,7 @@ Question: Which published agents play the full StarCraft II game against the bui
 
 ## Method
 
-Run date: 2026-12-01. Question file: `research/questions/sc2-full-game-builtin.yaml`. Tiers allowed: primary, book, preprint.
+Run date: 2026-12-01. Question file: `research/questions/sc2-full-game-builtin.yaml`. Tiers allowed: primary, book, preprint, grey.
 
 Sources and queries:
 
@@ -24,7 +24,7 @@ Sources and queries:
 - Documents cached for this question: 14 (6 full text, 7 abstract only, 1 other)
 - In scope: the StarCraft II Learning Environment (SC2LE, PySC2) and its observation and action interfaces; full-game agents evaluated against the built-in AI at stated difficulty levels; hybrid agents mixing scripted macro or rules with learned components; hierarchical or macro-action reinforcement learning for the full game; compute, training time, map, race and matchup conditions of those results
 - Out of scope: AlphaStar league mechanics (covered by alphastar-league) except as a stated comparison; SMAC micro scenarios (covered by smac-testbeds); StarCraft Brood War agents, except as a direct comparison; language-model agents, except where evaluated against the built-in AI at a stated difficulty
-- Exclusion rules: grey sources (blogs, docs pages, READMEs) support text claims only, and the claim must say "reported by"; documents without retrievable text are not cited
+- Exclusion rules: grey sources (blogs, docs pages, READMEs) support text claims only, and the claim must say "reported by"; documents without retrievable text are not cited; amended 2026-12-01: grey added to tiers_allowed. Claims c51 to c53 cite the python-sc2 README (grey, reported by) and the list did not allow it; verify now enforces the list (harness review H7)
 - Claims: 48 extracted, 48 shown, 0 excluded (failed verification or entailment, or not yet checked)
 
 ## Interfaces
@@ -199,3 +199,5 @@ Sources and queries:
 - Abstract-only papers are carried by one or two claims each: JEV-Star (arxiv:2609.27331), LLM-PySC2 (arxiv:2411.05348) and the multi-agent hierarchical decision paper (Semantic Scholar record). Full text would give the maps, races, game counts and compute behind their win rates. The latter reports a level 7 win rate of over 93 per cent and may share lineage with Pang et al. (2018) and Liu et al. (2022); not established.
 - Enhancing AI Performance in Real-Time Strategy via StarCraft II Learning (Semantic Scholar record) covers minigames only and was skipped; the Wang 2020 SCC full-game training compute (number of GPUs, TPUs or CPU cores) is not in a quotable passage found, and its appendix training platform numbers were not read.
 - Claim on Han et al. (2020) crediting a 90 per cent win rate to the 309,571-replay supervised dataset was deleted: the paper attributes the 90 per cent to further fine-tuning on higher-MMR data (see the carried claims on 68 to 85 and on 43 hours of imitation learning). The TStarBot2 game count (100 in prose, 200 in the Table 2 caption) is inconsistent in Sun et al. (2018) and is not carried.
+
+<!-- page sha256: 23e18ace6fb88332a47c39dc4e854643d975ef3c505ea7fe26d4ac4522cccd22 -->

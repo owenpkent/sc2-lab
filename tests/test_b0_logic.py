@@ -41,7 +41,7 @@ def test_key_overlap_is_detected(monkeypatch):
 
 def test_pilot_plan_has_c3_repeat():
     p = L.pilot_plan()
-    assert [r["role"] for r in p] == ["P0"] * 4 + ["C3_repeat"]
+    assert [r["role"] for r in p] == ["P0"] * 4 + ["C3"]
     assert {r["scenario"] for r in p} == {"2s3z"}
     assert {r["training_seed"] for r in p} == {100, 101}
     assert p[0]["evaluation_key"] == p[-1]["evaluation_key"]
@@ -167,6 +167,94 @@ def test_summarise_k1_and_k2():
     assert L.summarise(rows)["K2_triggered"]
 
 
+def _set_wr(rows, method, scenario, wr):
+    for r in rows:
+        if r["method"] == method and r["scenario"] == scenario:
+            r["win_rate"] = wr
+
+
+def test_k2_is_judged_on_2s3z_only():
+    rows = _full_rows()  # trained ~0.5 everywhere, random 0.0 everywhere
+    assert not L.summarise(rows)["K2_triggered"]
+    _set_wr(rows, "random", "2s3z", 0.95)  # both methods at or below random on 2s3z only
+    s = L.summarise(rows)
+    assert s["K2_triggered"]
+    assert s["flagged_not_above_random"]["ippo"] == ["2s3z"]  # descriptive output kept
+    rows = _full_rows()
+    _set_wr(rows, "random", "2s3z", 0.95)
+    _set_wr(rows, "mappo", "2s3z", 0.99)  # one method above random: not triggered
+    assert not L.summarise(rows)["K2_triggered"]
+    rows = _full_rows()
+    for m in ("ippo", "mappo"):
+        _set_wr(rows, m, "2s3z", 0.3)
+    _set_wr(rows, "random", "2s3z", 0.3)  # exactly at random counts as not beating it
+    assert L.summarise(rows)["K2_triggered"]
+
+
+def test_k2_fails_closed_without_2s3z_control_row():
+    rows = [r for r in _full_rows() if not (r["method"] == "random" and r["scenario"] == "2s3z")]
+    with pytest.raises(ValueError, match="2s3z"):
+        L.summarise(rows)
+
+
+SPAN = "## Question\nWhat?\n\n## Kill criteria\n- K1\n"
+
+
+def _reg(header="# B0: x\n\nStatus: draft\n", span=SPAN, tail="", nl="\n"):
+    text = header + span + ("\n## Post-freeze record\n" + tail if tail is not None else "")
+    return text.replace("\n", nl)
+
+
+def test_registration_hash_normalisation_and_scope():
+    base = L.registration_hash(_reg())
+    assert len(base) == 64
+    assert L.registration_hash(_reg(nl="\r\n")) == base
+    assert L.registration_hash(_reg(span="## Question  \nWhat?\t\n\n## Kill criteria\n- K1\n\n\n")
+                               ) == base
+    assert L.registration_hash(_reg(header="# other title\n\nFrozen on: today\n")) == base
+    assert L.registration_hash(_reg(tail="2026-12-05 amendment: x\n")) == base
+    assert L.registration_hash(_reg(header="# B0: x\n\nRegistration sha256: " + "a" * 64 + "\n")
+                               ) == base
+    for i in range(len(SPAN)):
+        changed = SPAN[:i] + ("Z" if SPAN[i] != "Z" else "Y") + SPAN[i + 1:]
+        if SPAN[i] == "\n":
+            continue  # newline swaps are covered by the whitespace test above
+        assert L.registration_hash(_reg(span=changed)) != base, i
+    assert L.registration_hash(_reg(span=SPAN + "- K2\n")) != base
+    assert L.registered_span("no headings") == ""
+
+
+def test_registration_hash_problem():
+    def signed(h=None, **kw):
+        h = h or L.registration_hash(_reg(**kw))
+        return _reg(header=f"# B0: x\n\nRegistration sha256: {h}\n", **kw)
+
+    assert L.registration_hash_problem(signed()) is None
+    assert L.registration_hash_problem(signed(tail="2026-12-05 results\n")) is None
+    assert L.registration_hash_problem(_reg()) is not None  # missing
+    for bad in ("abc", "A" * 64, "a" * 63, "a" * 64):
+        assert L.registration_hash_problem(signed(bad)) is not None, bad
+    edited = signed().replace("- K1", "- K1 (relaxed)")
+    assert "edited after the freeze" in L.registration_hash_problem(edited)
+
+
+def test_registration_hash_enforced_by_freeze_gate(tmp_path, vendor):
+    pilot = tmp_path / "pilot.txt"
+    pilot.write_text(_pilot_text(), encoding="utf-8")
+    assert L.freeze_problems(_frozen(), vendor, pilot) == []
+    assert any("Registration sha256" in m for m in
+               L.freeze_problems(_frozen(sign=False), vendor, pilot))
+    assert any("edited after the freeze" in m for m in
+               L.freeze_problems(_frozen().replace("123.4", "99.9"), vendor, pilot))
+
+
+def test_draft_registration_has_one_post_freeze_heading():
+    text = (ROOT / "experiments" / "b" / "b0_smax_ippo_vs_mappo.md").read_text(encoding="utf-8")
+    assert text.splitlines().count(L.POST_FREEZE_HEADING) == 1
+    assert L.registered_span(text).startswith("## ")
+    assert L.registration_hash(text) == L.registration_hash(text + "\n2026-12-09 note\n")
+
+
 @pytest.fixture
 def vendor(tmp_path):
     d = tmp_path / "v"
@@ -203,14 +291,37 @@ FROZEN = (
 )
 
 
-def _frozen(c=HEX, h="b" * 64, d="2026-12-02", w="123.4"):
-    return GOOD_TITLE + "\n\n" + FROZEN.format(c=c, h=h, d=d, w=w)
+def _frozen(c=HEX, h="b" * 64, d="2026-12-02", w="123.4", sign=True):
+    body = "## Frozen values\n\n" + FROZEN.format(c=c, h=h, d=d, w=w)
+    if not sign:
+        return GOOD_TITLE + "\n\n" + body
+    text = GOOD_TITLE + "\n\nRegistration sha256: {}\n\n" + body
+    return text.format(L.registration_hash(text.format("0" * 64)))
 
 
 def _pilot_text(flag="ok", commit=HEX, n_p0=4, c3=True):
-    ln = "P0 method=ippo win_rate=0.5 flag={f} commit={c}\n"
-    s = ln.format(f=flag, c=commit) * n_p0
-    return s + ("C3 method=ippo flag=ok commit=" + commit + "\n" if c3 else "")
+    """Evidence lines written with the harness's own writer (`pilot_line`) and the plan's own
+    role strings, so the writer and the parser cannot drift apart unnoticed."""
+    plan = L.pilot_plan()
+    out = []
+    for r in plan:
+        if r["role"] == "C3" and not c3:
+            continue
+        if r["role"] == "P0" and sum(1 for ln in out if ln.startswith("P0")) >= n_p0:
+            continue
+        out.append(L.pilot_line(r["role"], method=r["method"], scenario=r["scenario"],
+                                seed=r["training_seed"], key=r["evaluation_key"], flag=flag,
+                                commit=commit))
+    return "\n".join(out) + "\n"
+
+
+def test_pilot_roundtrip_writer_to_parser():
+    lines = [L.pilot_line(r["role"], method=r["method"], flag="ok", commit=HEX)
+             for r in L.pilot_plan()]
+    assert L.pilot_problems("\n".join(lines) + "\n") == []
+    assert L.pilot_problems(_pilot_text()) == []
+    assert [d["role"] for d in L.parse_pilot("\n".join(lines))] == [r["role"]
+                                                                    for r in L.pilot_plan()]
 
 
 def test_freeze_gate(tmp_path, vendor):

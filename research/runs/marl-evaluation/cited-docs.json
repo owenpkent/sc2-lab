@@ -1,0 +1,23 @@
+{
+ "arxiv:2108.13264": {
+  "sha256": "87d639209b2be6eb548e7ca1a343c221224dc5967cca9214a42d59096c796294",
+  "text_kind": "fulltext",
+  "tier": "primary",
+  "fetched_at": "2026-12-01T19:45:57+00:00",
+  "url": "https://arxiv.org/abs/2108.13264"
+ },
+ "arxiv:2209.10485": {
+  "sha256": "24b197297386bf88bc2a09317cd992616c145104bffcbd44b65999330eec3950",
+  "text_kind": "fulltext",
+  "tier": "preprint",
+  "fetched_at": "2026-12-01T19:46:00+00:00",
+  "url": "https://arxiv.org/abs/2209.10485"
+ },
+ "arxiv:2312.08463": {
+  "sha256": "c66c08348f4f6053f0abfd4f6db962e14a5caeb2f6bed16b411b6318ff7df014",
+  "text_kind": "fulltext",
+  "tier": "preprint",
+  "fetched_at": "2026-12-01T19:46:01+00:00",
+  "url": "https://arxiv.org/abs/2312.08463"
+ }
+}

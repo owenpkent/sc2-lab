@@ -2,6 +2,12 @@
 
 Frozen on: YYYY-MM-DD   Commit at freeze: <hash>   (edit only before the first evaluation game)
 
+Registration sha256: <64 hex>
+
+Freeze sequence: fill the frozen values, run the harness `--registration-hash` flag, paste the printed
+hash on the line above, commit. The hash covers everything from the first `## ` heading down to
+`## Post-freeze record`; the harness `--full` refuses if that text changes afterwards.
+
 ## Question
 
 <One sentence, falsifiable.>
@@ -69,3 +75,8 @@ win. State what would justify a larger follow-up and what would not.>
 
 `--quick` runs offline checks with no game (helpers, interval code, harness on synthetic results).
 `--full` plays the registered batch once and writes the per-game results file.
+
+## Post-freeze record
+
+Dated amendments, status and results go below this heading. Everything above it, from the first
+section heading, is covered by the registration hash and is not edited after the freeze.

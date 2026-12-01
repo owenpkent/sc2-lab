@@ -234,7 +234,7 @@ def arxiv_query(q):
     return " AND ".join(f"all:{w}" for w in q.split())
 
 
-def _arxiv_doc(entry, text=None, kind="abstract"):
+def _arxiv_doc(entry, text=None, kind="abstract", version=""):
     aid = norm_arxiv_id(entry.findtext(f"{ATOM}id") or "")
     if not aid:
         return None
@@ -253,7 +253,7 @@ def _arxiv_doc(entry, text=None, kind="abstract"):
         "preprint",
         kind,
         body,
-        url=f"https://arxiv.org/abs/{aid}",
+        url=f"https://arxiv.org/abs/{aid}{version}",
         doi=entry.findtext(f"{ARXIV_NS}doi"),
         arxiv=aid,
         title=title,
@@ -643,19 +643,25 @@ def _thin(body):
 
 def arxiv_fulltext_doc(aid, pdf=None):
     """Doc for an arXiv id with the PDF full text; falls back to the abstract if the PDF fails.
-    `pdf` is text already read from a local file."""
+    `pdf` is text already read from a local file. A PDF fetched here is the version the API
+    names as current, and the stored URL carries that version (`.../abs/<id>v3`), so the text
+    that was read can be found again after a later revision. A local PDF's version is unknown."""
     entries = _arxiv_entries({"id_list": aid})
     if not entries:
         raise SystemExit(f"arXiv has no record of {aid}")
     entry = entries[0]
+    m = re.search(r"v\d+$", (entry.findtext(f"{ATOM}id") or "").strip())
+    version = m.group(0) if m and pdf is None else ""
     try:
-        body = pdf if pdf is not None else pdf_text(get(f"https://arxiv.org/pdf/{aid}").content)
+        if pdf is None:
+            pdf = pdf_text(get(f"https://arxiv.org/pdf/{aid}{version}").content)
+        body = pdf
     except Exception as exc:
         print(f"  PDF failed for {aid}, storing the abstract: {exc}", flush=True)
         body = ""
     if _thin(body):
         return _arxiv_doc(entry)
-    return _arxiv_doc(entry, text=body, kind="fulltext")
+    return _arxiv_doc(entry, text=body, kind="fulltext", version=version)
 
 
 def doi_doc(doi):

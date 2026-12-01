@@ -1,19 +1,44 @@
 slug: sc2-full-game-builtin
 open_questions:
-- "Sun et al. (2018) state that the reinforcement learning agent wins more than 90 per cent of games against built-in levels 1 to 9 and more than 70 per cent at level 10, but the quote names neither TStarBot1 nor the architecture, so the summary result is carried only through the Table 2 and learning-curve claims."
-- "How TStarBot2's modules share state (the paper's DataContext) is not carried: the passage describing it does not name TStarBot2."
-- "TStarBot2's headline result (consistently defeating built-in AIs at all levels) is not carried: the quoted sentence depends on the previous one to identify the agent, and the paper is inconsistent on the game count (Table 2 caption 200 games, prose 100)."
-- "The SCC matchup table label (Table 2) sits outside the quotable text, so that claim was removed."
-- "Several Table 2 numbers and prose disagree inside Sun et al. (2018): the text says TStarBot1 wins more than 90 per cent of games against levels 1 to 9, but the PPO row of Table 2 shows 90.0 at level 7; the Table 2 caption says 200 games per entry while the TStarBot2 prose says 100 games. Only the quoted statements are carried, and the TStarBot2 per-level table numbers are not stated as claims."
-- "The number of evaluation games, race, matchup and map behind the Liu et al. (2022) headline 96, 97 and 94 per cent win rates against levels 8 to 10 are not in the quoted abstract span, so they are not stated. The Table 1 rows of Liu et al. (2022) are partly garbled in the PDF text layer and are not carried."
-- "Liu et al. (2022) say the Fig. 4 and Fig. 6 comparisons (hierarchy versus single policy) were each run only two times; the effect size and seed count are not carried as claims."
-- "The mini-AlphaStar (mAS) results of Liu et al. (2022) against levels 1, 2, 3 and 7 (Tables 5 and 6) are in cached full text but not carried, because the table text is ambiguous and mAS is AlphaStar scope."
-- "The SC2LE action-space size (\"approximately 10 to the 8 possibilities\") has a lost superscript in the PDF text layer, so it is not carried as a number."
-- "Numbers of games per cell for the TStarBot-X Elite-bot (level 7) win rates of 68, 85 and 90 per cent are not in the quoted spans, and the SC2 version and map for that evaluation are not stated."
-- "No cached peer-reviewed source states the python-sc2 (burnysc2) interface. Its README (grey, pinned commit) reports that it covers only the raw scripted interface; its observation and action spaces in detail, and how they map to the raw API, are not carried."
-- "Abstract-only papers are carried by one or two claims each: JEV-Star (arxiv:2609.27331), LLM-PySC2 (arxiv:2411.05348) and the multi-agent hierarchical decision paper (Semantic Scholar record). Full text would give the maps, races, game counts and compute behind their win rates. The latter reports a level 7 win rate of over 93 per cent and may share lineage with Pang et al. (2018) and Liu et al. (2022); not established."
-- "Enhancing AI Performance in Real-Time Strategy via StarCraft II Learning (Semantic Scholar record) covers minigames only and was skipped; the Wang 2020 SCC full-game training compute (number of GPUs, TPUs or CPU cores) is not in a quotable passage found, and its appendix training platform numbers were not read."
-- "Claim on Han et al. (2020) crediting a 90 per cent win rate to the 309,571-replay supervised dataset was deleted: the paper attributes the 90 per cent to further fine-tuning on higher-MMR data (see the carried claims on 68 to 85 and on 43 hours of imitation learning). The TStarBot2 game count (100 in prose, 200 in the Table 2 caption) is inconsistent in Sun et al. (2018) and is not carried."
+- Sun et al. (2018) state that the reinforcement learning agent wins more than 90 per cent of games against
+  built-in levels 1 to 9 and more than 70 per cent at level 10, but the quote names neither TStarBot1
+  nor the architecture, so the summary result is carried only through the Table 2 and learning-curve claims.
+- 'How TStarBot2''s modules share state (the paper''s DataContext) is not carried: the passage describing
+  it does not name TStarBot2.'
+- 'TStarBot2''s headline result (consistently defeating built-in AIs at all levels) is not carried: the
+  quoted sentence depends on the previous one to identify the agent, and the paper is inconsistent on
+  the game count (Table 2 caption 200 games, prose 100).'
+- The SCC matchup table label (Table 2) sits outside the quotable text, so that claim was removed.
+- 'Several Table 2 numbers and prose disagree inside Sun et al. (2018): the text says TStarBot1 wins more
+  than 90 per cent of games against levels 1 to 9, but the PPO row of Table 2 shows 90.0 at level 7; the
+  Table 2 caption says 200 games per entry while the TStarBot2 prose says 100 games. Only the quoted statements
+  are carried, and the TStarBot2 per-level table numbers are not stated as claims.'
+- The number of evaluation games, race, matchup and map behind the Liu et al. (2022) headline 96, 97 and
+  94 per cent win rates against levels 8 to 10 are not in the quoted abstract span, so they are not stated.
+  The Table 1 rows of Liu et al. (2022) are partly garbled in the PDF text layer and are not carried.
+- Liu et al. (2022) say the Fig. 4 and Fig. 6 comparisons (hierarchy versus single policy) were each run
+  only two times; the effect size and seed count are not carried as claims.
+- The mini-AlphaStar (mAS) results of Liu et al. (2022) against levels 1, 2, 3 and 7 (Tables 5 and 6)
+  are in cached full text but not carried, because the table text is ambiguous and mAS is AlphaStar scope.
+- The SC2LE action-space size ("approximately 10 to the 8 possibilities") has a lost superscript in the
+  PDF text layer, so it is not carried as a number.
+- Numbers of games per cell for the TStarBot-X Elite-bot (level 7) win rates of 68, 85 and 90 per cent
+  are not in the quoted spans, and the SC2 version and map for that evaluation are not stated.
+- No cached peer-reviewed source states the python-sc2 (burnysc2) interface. Its README (grey, pinned
+  commit) reports that it covers only the raw scripted interface; its observation and action spaces in
+  detail, and how they map to the raw API, are not carried.
+- 'Abstract-only papers are carried by one or two claims each: JEV-Star (arxiv:2609.27331), LLM-PySC2
+  (arxiv:2411.05348) and the multi-agent hierarchical decision paper (Semantic Scholar record). Full text
+  would give the maps, races, game counts and compute behind their win rates. The latter reports a level
+  7 win rate of over 93 per cent and may share lineage with Pang et al. (2018) and Liu et al. (2022);
+  not established.'
+- Enhancing AI Performance in Real-Time Strategy via StarCraft II Learning (Semantic Scholar record) covers
+  minigames only and was skipped; the Wang 2020 SCC full-game training compute (number of GPUs, TPUs or
+  CPU cores) is not in a quotable passage found, and its appendix training platform numbers were not read.
+- 'Claim on Han et al. (2020) crediting a 90 per cent win rate to the 309,571-replay supervised dataset
+  was deleted: the paper attributes the 90 per cent to further fine-tuning on higher-MMR data (see the
+  carried claims on 68 to 85 and on 43 hours of imitation learning). The TStarBot2 game count (100 in
+  prose, 200 in the Table 2 caption) is inconsistent in Sun et al. (2018) and is not carried.'
 claims:
 - id: c1
   section: Interfaces
@@ -29,6 +54,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: dda747e124d51182
 - id: c2
   section: Interfaces
   claim: In SC2LE (Vinyals et al. 2017) there are two sets of feature layers, a minimap covering the entire
@@ -44,6 +70,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: c1d91c938e4f30af
 - id: c3
   section: Interfaces
   claim: Vinyals et al. (2017) render the SC2LE feature layers at a configurable N by M pixel resolution,
@@ -58,6 +85,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 0188b8c82147c09a
 - id: c4
   section: Interfaces
   claim: Besides the spatial layers, PySC2 (SC2LE, Vinyals et al. 2017) exposes non-spatial observations
@@ -76,6 +104,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 6c2aeed389f96e46
 - id: c5
   section: Interfaces
   claim: Vinyals et al. (2017) represent the SC2LE full action space with approximately 300 action-function
@@ -90,6 +119,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 4493219d8545e8bf
 - id: c6
   section: Interfaces
   claim: Vinyals et al. (2017) describe the SC2LE raw API as giving a list of all visible units with their
@@ -105,6 +135,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 35ffda4577e626da
 - id: c7
   section: Interfaces
   claim: With the SC2LE raw API, actions control units or groups of units individually by unit identifier,
@@ -119,6 +150,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: c948801dae919be8
 - id: c8
   section: Agents against the built-in AI
   claim: Vinyals et al. (2017) describe the StarCraft II built-in AI as based on handcrafted rules with
@@ -134,6 +166,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 9c97902637833ae3
 - id: c9
   section: Agents against the built-in AI
   claim: In the SC2LE paper (Vinyals et al. 2017) the full-game baseline experiments used the Abyssal
@@ -151,6 +184,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 65adc433de61e6b4
 - id: c10
   section: Agents against the built-in AI
   claim: Vinyals et al. (2017) report that their baseline agents could not learn to win against the easiest
@@ -169,6 +203,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 248a5f677a9df6aa
 - id: c11
   section: Agents against the built-in AI
   claim: Sun et al. (2018) report that both TStarBot1 and TStarBot2 can defeat the built-in AI from level
@@ -185,6 +220,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: af64bd6afae3d585
 - id: c13
   section: Agents against the built-in AI
   claim: In Table 2 of Sun et al. (2018), against the Cheat Insane built-in AI (level 10) TStarBot1 won
@@ -204,6 +240,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 16e50398c4e940df
 - id: c14
   section: Compute and training
   claim: Sun et al. (2018) report that TStarBot1 trained with PPO starts to defeat (at least 75 per cent
@@ -222,6 +259,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 4016d1ebb8306243
 - id: c15
   section: Compute and training
   claim: Sun et al. (2018) say that their distributed rollout currently uses 1920 parallel actors (3840
@@ -238,6 +276,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 8ef9ccb3e5cc3e01
 - id: c16
   section: Scripted and hierarchical designs
   claim: Sun et al. (2018) designed TStarBot1 as deep RL over a flat action structure and TStarBot2 as
@@ -252,6 +291,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: befdb6f8b3f6d98b
 - id: c17
   section: Scripted and hierarchical designs
   claim: Sun et al. (2018) designed 165 macro actions for Zerg-vs-Zerg full-game play, intended to encode
@@ -269,6 +309,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 6cdf4c4ab3dce93e
 - id: c18
   section: Scripted and hierarchical designs
   claim: In TStarBot2 (Sun et al. 2018) the controllers are expert rules, with first-tier modules issuing
@@ -287,6 +328,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: a97eb65012c50658
 - id: c21
   section: Agents against the built-in AI
   claim: Pang et al. (2018) report training on a single machine with 4 GPUs and 48 CPU threads, on a 64x64
@@ -303,6 +345,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 8fc86b4c6cf2167b
 - id: c22
   section: Agents against the built-in AI
   claim: Pang et al. (2018) report over 93 per cent winning rate against the most difficult non-cheating
@@ -317,6 +360,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: a71ca51e535b9f91
 - id: c23
   section: Agents against the built-in AI
   claim: In Pang et al. (2018) the agent plays Protoss against a Terran built-in AI on the 64x64 map simple64,
@@ -332,6 +376,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 252850d3a851e045
 - id: c24
   section: Scripted and hierarchical designs
   claim: 'In the Pang et al. (2018) architecture a controller selects a sub-policy every 8 seconds and
@@ -349,6 +394,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: d3f7c9cdb2866dff
 - id: c25
   section: Scripted and hierarchical designs
   claim: Pang et al. (2018) generate their macro-action space through data mining from trajectories of
@@ -363,6 +409,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 1b8f887dab941c44
 - id: c26
   section: Scripted and hierarchical designs
   claim: Pang et al. (2018) report that on low difficulty levels the single-policy architecture can be
@@ -381,6 +428,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 1314c63e3af6e51f
 - id: c27
   section: Agents against the built-in AI
   claim: Liu et al. (2022) report training on a single machine with 4 GPUs and 48 CPU threads and, on
@@ -396,6 +444,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 878aa1d14f72c545
 - id: c28
   section: Agents against the built-in AI
   claim: Liu et al. (2022) report a 93 per cent win rate against the most difficult non-cheating built-in
@@ -410,6 +459,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 27fb2cb8f1d811de
 - id: c29
   section: Agents against the built-in AI
   claim: Liu et al. (2022) report that with a final 3-layer hierarchical architecture and training tricks
@@ -425,6 +475,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 0f677a70817b848a
 - id: c30
   section: Agents against the built-in AI
   claim: Liu et al. (2022) report, in their Table 7, that their earlier 2-layer agent reached win rates
@@ -442,6 +493,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 65dbe4abcc6d3391
 - id: c31
   section: Agents against the built-in AI
   claim: Liu et al. (2022) state that the level-8 built-in AI sees what their agent can see, level-9 gets
@@ -457,6 +509,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 87df354d8de689b9
 - id: c32
   section: Agents against the built-in AI
   claim: For the additional-map experiments of Liu et al. (2022), on Flat64 and Simple96 the agent race
@@ -473,6 +526,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 7d4b6140c4b1c8f4
 - id: c33
   section: Compute and training
   claim: 'Liu et al. (2022) compare with TStarBots: Sun''s TStarBots (Z vs. Z, AbyssalReef) reached 0.99
@@ -488,6 +542,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: d1701bcaff3fa2cd
 - id: c34
   section: Scripted and hierarchical designs
   claim: Liu et al. (2022) say their work uses less human knowledge than TStarBots because TStarBots use
@@ -503,6 +558,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 61b75cbd14c64deb
 - id: c35
   section: Scripted and hierarchical designs
   claim: Liu et al. (2022) report that on difficulty level-2 a single-policy architecture can be almost
@@ -520,6 +576,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: b073bb2a6ea6851c
 - id: c36
   section: Scripted and hierarchical designs
   claim: Liu et al. (2022) report that when training against the cheating difficulty levels (level-8 to
@@ -536,6 +593,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 7313af1c576a254a
 - id: c38
   section: Agents against the built-in AI
   claim: Han et al. (2020) report that in imitation learning a simple importance sampling configuration
@@ -552,6 +610,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 50fe18beff1cfbc7
 - id: c39
   section: Compute and training
   claim: Han et al. (2020) report that the TStarBot-X formal league training experiment used 144 NVIDIA
@@ -567,6 +626,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: ed15b61cdf4ae326
 - id: c40
   section: Compute and training
   claim: Han et al. (2020) chose the TStarBot-X imitation model after 43 hours of imitation learning,
@@ -584,6 +644,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 1096190ca361806c
 - id: c41
   section: Interfaces
   claim: Han et al. (2020) built TStarBot-X on an early version of PySC2, extended to expose more information
@@ -598,6 +659,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: d6949b0c2fc5dd2e
 - id: c42
   section: Agents against the built-in AI
   claim: Wang et al. (2020, SCC) report that their final supervised model beats the built-in elite bot
@@ -613,6 +675,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 44a9d6a874c40261
 - id: c43
   section: Agents against the built-in AI
   claim: In Table 1 of Wang et al. (2020, SCC), win rates of the final supervised model out of 100 matches
@@ -633,6 +696,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 5b8e2ce7d431f48d
 - id: c45
   section: Compute and training
   claim: Wang et al. (2020, SCC) report that their first main agent, initialized from the supervised model,
@@ -647,6 +711,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: c57e5d2efa803bf0
 - id: c46
   section: Agents against the built-in AI
   claim: Wang et al. (2020, SCC) say in their related work that RL has been used for the full game combined
@@ -664,6 +729,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: f808ecce2ef42fc7
 - id: c47
   section: Agents against the built-in AI
   claim: The abstract of JEV-Star (arxiv:2609.27331) reports that the controller, combining fast JEV action
@@ -680,6 +746,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 5ea7ad8775e7f57a
 - id: c48
   section: Compute and training
   claim: The JEV-Star abstract (arxiv:2609.27331) reports a mean estimated model cost of about USD 3.71
@@ -694,6 +761,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: c6869dd44f7eb85f
 - id: c49
   section: Interfaces
   claim: The abstract of LLM-PySC2 (arxiv:2411.05348) says LLMs cannot interface with the hundreds of
@@ -708,6 +776,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 6121817fd2d7cd11
 - id: c50
   section: Agents against the built-in AI
   claim: The abstract of "Multi-Agent Hierarchical Decision Optimization Method Based on Curriculum Learning"
@@ -723,6 +792,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 466663a3884ac3d8
 - id: c51
   section: Interfaces
   claim: 'Reported by the python-sc2 (burnysc2) README, at commit e9dc167 of its develop branch: the library
@@ -736,6 +806,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 7965610830dadfb0
 - id: c52
   section: Interfaces
   claim: 'Reported by the python-sc2 (burnysc2) README, at commit e9dc167 of its develop branch: its author
@@ -749,6 +820,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: ef6e6471776f6278
 - id: c53
   section: Interfaces
   claim: 'Reported by the python-sc2 (burnysc2) README, at commit e9dc167 of its develop branch: a bot
@@ -764,3 +836,4 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 3b8cd9b1dfb10c4f

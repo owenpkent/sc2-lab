@@ -8,6 +8,7 @@ Spec: experiments/b/b0_smax_ippo_vs_mappo.md (the pre-registration). Modes:
   --full       C1 (14 random evaluations) first, then the 280 registered runs. Refuses unless
                frozen, vendored trainers verified, pilot evidence ok, git state clean, and the
                GPU is confirmed free. Prints run index and ok/crash flag only.
+  --registration-hash  print the sha256 of the registered text (for the freeze step) and exit.
   --hook-validate  CPU known-positive check of the evaluation hook (scripted policy).
   --cpu-smoke  tiny CPU-only end to end check of the edited trainers (not a result). Refuses
                unless JAX_PLATFORMS=cpu.
@@ -585,6 +586,9 @@ def main(argv=None) -> int:
     g.add_argument("--full", action="store_true")
     g.add_argument("--cpu-smoke", action="store_true")
     g.add_argument("--hook-validate", action="store_true")
+    g.add_argument("--registration-hash", action="store_true",
+                   help="print the sha256 of the registered text and exit (paste it on the "
+                        "'Registration sha256:' header line at the freeze)")
     ap.add_argument("--gpu-free-confirmed", action="store_true")
     ap.add_argument("--mem-fraction", type=float, default=None)
     ap.add_argument("--smoke-episodes", type=int, default=8)
@@ -592,6 +596,9 @@ def main(argv=None) -> int:
     ap.add_argument("--validate-scenario", default="3m")
     ap.add_argument("--validate-episodes", type=int, default=256)
     args = ap.parse_args(argv)
+    if args.registration_hash:
+        print(L.registration_hash(PREREG.read_text(encoding="utf-8")))
+        return 0
     if args.quick:
         return quick()
     if args.pilot:

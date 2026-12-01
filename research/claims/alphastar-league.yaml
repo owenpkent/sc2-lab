@@ -48,6 +48,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 7ddb03082d7e7926
 - id: c2
   section: League structure
   claim: In AlphaStar, main agents use prioritized fictitious self-play (PFSP), which adapts the opponent
@@ -64,6 +65,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 73eeb3e4c012fb7f
 - id: c3
   section: League structure
   claim: In AlphaStar, main exploiter agents play only against the current iteration of main agents, in
@@ -79,6 +81,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 8040ae1b4b89440d
 - id: c4
   section: League structure
   claim: In AlphaStar, league exploiters use a PFSP mechanism similar to the main agents but are not targeted
@@ -93,6 +96,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 356aa34c13156c06
 - id: c5
   section: League structure
   claim: Vinyals et al. (2019) trained the league with three main agents, three main exploiters and six
@@ -108,6 +112,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: a40aa511542ecf81
 - id: c6
   section: League structure
   claim: Almost 900 distinct players were created during AlphaStar league training, as reported by Vinyals
@@ -123,6 +128,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 4c30004d4658ea6e
 - id: c7
   section: League structure
   claim: Vinyals et al. (2019) train AlphaStar main agents with 35% self-play, 50% PFSP against all past
@@ -140,6 +146,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 30e46ff45a48b734
 - id: c8
   section: League structure
   claim: In AlphaStar league training, league exploiters are frozen into the league when they beat all
@@ -156,6 +163,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 89d4074907014965
 - id: c9
   section: League structure
   claim: In AlphaStar league training, main exploiters are added to the league when all three main agents
@@ -174,6 +182,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 96569e7433bfd5cd
 - id: c10
   section: League structure
   claim: In the Protoss versus Protoss payoff matrix of the AlphaStar league, main agents behave transitively
@@ -196,6 +205,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 78f61b2a9f65e0ef
 - id: c11
   section: Opponent selection (PFSP)
   claim: Vinyals et al. (2019) describe fictitious self-play as a best response against a uniform mixture
@@ -212,6 +222,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 7b5996f84e598e9f
 - id: c12
   section: Opponent selection (PFSP)
   claim: Vinyals et al. (2019) argue that focusing PFSP on the hardest players makes the agent beat everyone
@@ -229,6 +240,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: f45f2276344002c9
 - id: c13
   section: Opponent selection (PFSP)
   claim: Vinyals et al. (2019) report that PFSP also uses an alternative curriculum under which the agent
@@ -245,6 +257,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 12ea219a57de5ef0
 - id: c14
   section: Opponent selection (PFSP)
   claim: In the simplified Fig. 3 ablation setup of Vinyals et al. (2019) (one map, Kairos Junction, Protoss
@@ -265,6 +278,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: f3dc86554a2a011a
 - id: c15
   section: Opponent selection (PFSP)
   claim: Vinyals et al. (2019) report in Extended Data Fig. 5 that PFSP based training outperformed FSP
@@ -281,6 +295,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 1630a129a0b86a73
 - id: c16
   section: Opponent selection (PFSP)
   claim: Lanctot et al. (2017) present policy-space response oracles (PSRO) as a natural generalization
@@ -297,6 +312,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: a27ce471928bfbbc
 - id: c17
   section: Opponent selection (PFSP)
   claim: Lanctot et al. (2017) report that policies learned by independent reinforcement learning can
@@ -313,6 +329,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: d773296a403ea9d0
 - id: c18
   section: Strategy statistic z
   claim: Vinyals et al. (2019) condition AlphaStar agents during reinforcement learning either on a statistic
@@ -329,6 +346,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 1525248b7031e3c4
 - id: c19
   section: Strategy statistic z
   claim: Vinyals et al. (2019) train AlphaStar main agents with pseudo-rewards to follow a statistic z
@@ -345,6 +363,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 228d3b6877b86639
 - id: c20
   section: Strategy statistic z
   claim: Vinyals et al. (2019) train AlphaStar main agents with pseudo-rewards to follow a strategy statistic
@@ -365,6 +384,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: d1a3522baa2cd6f9
 - id: c21
   section: Strategy statistic z
   claim: Vinyals et al. (2019) state that their choice of z to encode openings and units in StarCraft
@@ -381,6 +401,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 23bb9149780c2e4b
 - id: c22
   section: Strategy statistic z
   claim: Vinyals et al. (2019) validated AlphaStar league robustness against 17 validation strategies
@@ -399,6 +420,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 75dc4d017f636764
 - id: c23
   section: Strategy statistic z
   claim: Wang et al. (2020, SCC) report that their main agent follows a specified z only partially, likely
@@ -416,6 +438,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: d8f3b965af322359
 - id: c24
   section: Strategy statistic z
   claim: Wang et al. (2020, SCC) propose agent branching, where a new agent is initialised from the current
@@ -443,6 +466,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 10255d2adb921c4b
 - id: c25
   section: Interface limits
   claim: Vinyals et al. (2019) limit AlphaStar agents to at most 22 non-duplicate actions per five second
@@ -460,6 +484,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: a428394ad800cd73
 - id: c26
   section: Interface limits
   claim: Vinyals et al. (2019) report that in real-time evaluation (not training) AlphaStar has a delay
@@ -476,6 +501,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: ec4cda7512a9a489
 - id: c26b
   section: Interface limits
   claim: Vinyals et al. (2019) report that AlphaStar agents decide ahead of time when to observe next,
@@ -490,6 +516,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: c57c31b6f5363182
 - id: c27
   section: Interface limits
   claim: Vinyals et al. (2019) report that AlphaStar interacts through a camera-like interface that imposes
@@ -505,6 +532,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 801b479a75315f8e
 - id: c28
   section: Interface limits
   claim: Vinyals et al. (2019) state that in their Fig. 3 ablation, reducing APM significantly reduces
@@ -521,6 +549,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: a8cf929516043616
 - id: c29
   section: Interface limits
   claim: Vinyals et al. (2019) report that the match conditions, interface, camera view, action rate limits
@@ -537,6 +566,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 4f75c510e25b9c25
 - id: c30
   section: Interface limits
   claim: Vinyals et al. (2019) report that the earlier preliminary AlphaStar version used against two
@@ -557,6 +587,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: efc3d8519c150a68
 - id: c31
   section: Training pipeline
   claim: Vinyals et al. (2019) report that each AlphaStar agent is initially trained through supervised
@@ -577,6 +608,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 5d7198c6b0df92ff
 - id: c32
   section: Training pipeline
   claim: Vinyals et al. (2019) report that in the supervised training stage, fine-tuning the policy on
@@ -594,6 +626,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 101de5d2c364b778
 - id: c33
   section: Training pipeline
   claim: Vinyals et al. (2019) use human data to aid exploration and preserve strategic diversity, initialising
@@ -610,6 +643,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 68b9b5e541b2817e
 - id: c34
   section: Training pipeline
   claim: Vinyals et al. (2019) ran 12 actor-learner copies, one main agent, one main exploiter and two
@@ -626,6 +660,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 09a3adab066ec3a7
 - id: c35
   section: Results and ablations
   claim: Vinyals et al. (2019) report AlphaStar Final reached 6,275 MMR (Protoss), 6,048 (Terran) and
@@ -643,6 +678,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 3282375007744c7b
 - id: c36
   section: Results and ablations
   claim: Vinyals et al. (2019) evaluated three snapshots on Battle.net - supervised only, after 27 days
@@ -658,6 +694,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 4aa9e8ee4fe9dbbc
 - id: c37
   section: Results and ablations
   claim: Vinyals et al. (2019) report that AlphaStar Supervised reached an average rating of 3,699, above
@@ -674,6 +711,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 7bf439cf57468ef9
 - id: c38
   section: Results and ablations
   claim: Vinyals et al. (2019) report that over league training the performance of main exploiters reduced
@@ -690,6 +728,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 294f7fa1caad2d5c
 - id: c39
   section: Results and ablations
   claim: Vinyals et al. (2019) report that the league Nash equilibrium over all players at each point
@@ -705,6 +744,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: d701ba2281e51226
 - id: c40
   section: Reproductions and follow-up work
   claim: Han et al. (2020, TStarBot-X) state that, at orders of magnitude less computation, a faithful
@@ -721,6 +761,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 70dc37f2cb04d730
 - id: c41
   section: Reproductions and follow-up work
   claim: Han et al. (2020, TStarBot-X) report that they followed AlphaStar's configuration with a league
@@ -740,6 +781,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 45b8110ff63a16de
 - id: c42
   section: Reproductions and follow-up work
   claim: Han et al. (2020, TStarBot-X) report that their AlphaStar Surrogate league, though it consistently
@@ -756,6 +798,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: ce3b491115465f0f
 - id: c43
   section: Reproductions and follow-up work
   claim: Han et al. (2020, TStarBot-X) report, using AlphaStar Surrogate as the reference league and RPP
@@ -776,6 +819,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 6d97ea1ab3ad7bb7
 - id: c44
   section: Reproductions and follow-up work
   claim: Han et al. (2020, TStarBot-X) report that after 57 days of training their agents were evaluated
@@ -792,6 +836,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: ca2513d5545648a8
 - id: c45
   section: Reproductions and follow-up work
   claim: Han et al. (2020, TStarBot-X) report that they removed the camera constraint to facilitate learning,
@@ -809,6 +854,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 000354bee135363d
 - id: c46
   section: Reproductions and follow-up work
   claim: Wang et al. (2020, SCC) describe a league of main agent, main exploiter and league exploiter,
@@ -825,6 +871,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 1bd58d11b552ce71
 - id: c47
   section: Reproductions and follow-up work
   claim: Wang et al. (2020, SCC) report that as the league grew, it took longer to train an exploiter
@@ -839,6 +886,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: aa7b7d4d7577e319
 - id: c48
   section: Reproductions and follow-up work
   claim: Wang et al. (2020, SCC) report that during their reinforcement training the average APM of SCC
@@ -855,6 +903,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 774c60bbb5d0af83
 - id: c49
   section: Reproductions and follow-up work
   claim: Liu et al. (2021, mini-AlphaStar) describe a reduced-scale reimplementation of AlphaStar built
@@ -870,6 +919,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 7d202185b57afac5
 - id: c50
   section: Reproductions and follow-up work
   claim: Liu et al. (2021, mini-AlphaStar) describe their league matching as main players training against
@@ -885,6 +935,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 2f4eabc3abd64994
 - id: c51
   section: Reproductions and follow-up work
   claim: Mathieu et al. (2023, AlphaStar Unplugged) report agents using only offline data that achieve
@@ -901,6 +952,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 3d688ce43d0bd64b
 - id: c52
   section: Reproductions and follow-up work
   claim: Huang et al. (2023) state that their goal-conditioned exploiters for StarCraft II are much better
@@ -915,6 +967,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: d05391d22a751a62
 - id: c53
   section: Reproductions and follow-up work
   claim: Huang et al. (2023) add opponent modeling to the agents in their StarCraft II league, which they
@@ -929,6 +982,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 92113f3104106e58
 - id: c54
   section: Reproductions and follow-up work
   claim: Huang et al. (2023) state that, based on their improvements, they trained a better and superhuman
@@ -943,6 +997,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: b5a1d423622315ae
 - id: c55
   section: Reproductions and follow-up work
   claim: 'Huang et al. (2023) train two kinds of z-conditioned exploiters for StarCraft II: Exploitative
@@ -961,6 +1016,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 291060b6bacd22cb
 - id: c56
   section: Reproductions and follow-up work
   claim: In Huang et al. (2023), EIE are always reset to the latest MA parameters whenever a reset occurs,
@@ -977,6 +1033,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 8bc4c4fd24887000
 - id: c57
   section: Reproductions and follow-up work
   claim: In the league of Huang et al. (2023), each exploiter reset is drawn as 20% original unconditional
@@ -994,6 +1051,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 4957cc2debff2aea
 - id: c58
   section: Reproductions and follow-up work
   claim: Huang et al. (2023) add an opponent-modeling auxiliary task in which, during supervised learning
@@ -1011,6 +1069,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: dc4caf6549ebad71
 - id: c59
   section: Reproductions and follow-up work
   claim: Huang et al. (2023) kept the parameters of the opponent prediction model fixed during league
@@ -1026,6 +1085,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 43f821d93c7d96dd
 - id: c60
   section: Reproductions and follow-up work
   claim: Huang et al. (2023) state that their cost figures are for a single training agent in the league;
@@ -1044,6 +1104,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 2c1df73c685230a1
 - id: c61
   section: Reproductions and follow-up work
   claim: Huang et al. (2023) trained ROA-Star with a supervised stage and a 50-day multi-agent reinforcement
@@ -1061,6 +1122,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 88107ea6751ca214
 - id: c62
   section: Reproductions and follow-up work
   claim: In Huang et al. (2023), each ablation experiment was trained for 5 days, and these ablation experiments
@@ -1076,6 +1138,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 7ca19b7a24c48957
 - id: c63
   section: Reproductions and follow-up work
   claim: Huang et al. (2023) invited three top professional players (Jieshi, Cyan and Macsed) to play
@@ -1090,6 +1153,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: fb9db4a1a936766a
 - id: c64
   section: Reproductions and follow-up work
   claim: In the human evaluation of Huang et al. (2023), ROA-Star's win rate against the professional
@@ -1107,6 +1171,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 70f80c1d76737e8d
 - id: c65
   section: Reproductions and follow-up work
   claim: Huang et al. (2023) compare two 10-day main-agent (MA) models, labelled ROA-Star and AlphaStar,
@@ -1123,6 +1188,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 1dcd13fb67e0151a
 - id: c67
   section: Opponent selection (PFSP)
   claim: 'In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), the pfsp function
@@ -1139,6 +1205,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: bb99c0bcaedf232b
 - id: c68
   section: Opponent selection (PFSP)
   claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), the MainPlayer
@@ -1157,6 +1224,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 46676b9d5dd7b849
 - id: c69
   section: Opponent selection (PFSP)
   claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), a get_match method
@@ -1176,6 +1244,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: a4742fd68691021a
 - id: c71
   section: Opponent selection (PFSP)
   claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), the _selfplay_branch
@@ -1195,6 +1264,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 15bc6620bb70ba1f
 - id: c72
   section: Opponent selection (PFSP)
   claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), the _verification_branch
@@ -1213,6 +1283,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: b76441eb9556c4db
 - id: c73
   section: Opponent selection (PFSP)
   claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), the _verification_branch
@@ -1236,6 +1307,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 978fdcbaba2835df
 - id: c74
   section: Opponent selection (PFSP)
   claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), the MainExploiter
@@ -1257,6 +1329,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: ef6a4e7bc5b0675b
 - id: c75
   section: Opponent selection (PFSP)
   claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), the LeagueExploiter
@@ -1275,6 +1348,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 011ca5490fb7bbf0
 - id: c76
   section: League structure
   claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), the MainExploiter
@@ -1297,6 +1371,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 5d6bf840b3c50df8
 - id: c77
   section: League structure
   claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), the LeagueExploiter
@@ -1317,6 +1392,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 0924173cd835b59d
 - id: c78
   section: League structure
   claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), a ready_to_checkpoint
@@ -1335,6 +1411,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 93a03c2e91346479
 - id: c79
   section: League structure
   claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), a ready_to_checkpoint
@@ -1353,6 +1430,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 63719f17d985c815
 - id: c80
   section: League structure
   claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), the League class
@@ -1366,6 +1444,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 7395077a2c9d328b
 - id: c81
   section: League structure
   claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary alphastar.py), the main function
@@ -1383,6 +1462,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: f49b3460d87a9f1b
 - id: c82
   section: Strategy statistic z
   claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary rl.py), the loss_function comment
@@ -1401,6 +1481,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 8a1fb6b351efdad3
 - id: c83
   section: Training pipeline
   claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary rl.py), loss_function returns
@@ -1426,6 +1507,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: db2ff3aecff067d8
 - id: c84
   section: Training pipeline
   claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary rl.py), loss_function loops over
@@ -1448,3 +1530,4 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 36926fa5fe395108

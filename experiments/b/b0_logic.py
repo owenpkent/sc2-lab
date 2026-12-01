@@ -28,6 +28,7 @@ EVAL_EPISODES = 1024
 BOOT_REPS = 10000
 BOOT_SEED = 7
 ALPHA = 0.05
+K2_SCENARIO = "2s3z"  # K2 is judged on this scenario only (registration, kill criteria)
 CONTROL_METHOD = "random"  # C1 rows share the results file; they are not a trained method
 
 TITLE_RE = re.compile(r"^# B0: .* \(FROZEN \d{4}-\d{2}-\d{2}\)$")
@@ -105,7 +106,7 @@ def pilot_plan() -> list[dict]:
             plan.append({"method": method, "scenario": PILOT_SCENARIO, "training_seed": seed,
                          "evaluation_key": PILOT_KEY_BASE + len(plan), "role": "P0"})
     first = dict(plan[0])
-    first["role"] = "C3_repeat"
+    first["role"] = "C3"
     plan.append(first)
     return plan
 
@@ -307,7 +308,10 @@ def summarise(rows: Sequence[Mapping]) -> dict:
         "ippo": [s for s, v in zip(SCENARIOS, mi) if s in c1 and v <= c1[s]],
         "mappo": [s for s, v in zip(SCENARIOS, mm) if s in c1 and v <= c1[s]],
     }
-    half = len(SCENARIOS) / 2
+    if K2_SCENARIO not in c1:
+        raise ValueError(f"missing C1 random control row for {K2_SCENARIO}: K2 cannot be judged")
+    k2_floor = c1[K2_SCENARIO]
+    k2_idx = SCENARIOS.index(K2_SCENARIO)
     return {
         "poi_mappo_over_ippo": poi,
         "h1_supported": not (poi[1] <= 0.5 <= poi[2]),
@@ -318,7 +322,8 @@ def summarise(rows: Sequence[Mapping]) -> dict:
         "flagged_not_above_random": not_above,
         "crash_nan_share": bad / len(planned) if planned else 0.0,
         "K1_triggered": bool(planned) and bad / len(planned) > 0.05,
-        "K2_triggered": all(len(v) > half for v in not_above.values()) and bool(c1),
+        # Registered K2: neither method beats the random policy on 2s3z (mean over training seeds).
+        "K2_triggered": bool(mi[k2_idx] <= k2_floor and mm[k2_idx] <= k2_floor),
     }
 
 
@@ -374,9 +379,48 @@ def frozen_value(text: str, field: int) -> str | None:
     return m.group(1).rstrip(".,;") if m else None
 
 
+POST_FREEZE_HEADING = "## Post-freeze record"
+HASH_LINE = re.compile(r"^Registration sha256:[ \t]*(\S*)[ \t]*$", re.MULTILINE)
+
+
+def registered_span(text: str) -> str:
+    """The registered text: from the first line starting with `## ` up to (not including) the
+    line that is exactly `## Post-freeze record`, or to the end. Line endings are normalised to
+    LF and trailing whitespace is stripped per line and from the end of the span."""
+    lines = [ln.rstrip() for ln in text.replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+    start = next((i for i, ln in enumerate(lines) if ln.startswith("## ")), None)
+    if start is None:
+        return ""
+    end = next((i for i in range(start, len(lines)) if lines[i] == POST_FREEZE_HEADING),
+               len(lines))
+    return "\n".join(lines[start:end]).rstrip()
+
+
+def registration_hash(text: str) -> str:
+    return hashlib.sha256(registered_span(text).encode("utf-8")).hexdigest()
+
+
+def registration_hash_problem(text: str) -> str | None:
+    """None when the recorded `Registration sha256:` header line matches the registered span."""
+    head = text.replace("\r\n", "\n").split("\n## ", 1)[0]
+    found = HASH_LINE.findall(head)
+    if len(found) != 1 or not found[0]:
+        return "Registration sha256 line is missing from the header (run --registration-hash)"
+    if HEX64.match(found[0]) is None:
+        return f"Registration sha256 is not 64 lowercase hex: {found[0]!r}"
+    if found[0] != registration_hash(text):
+        return ("the registered text differs from its recorded Registration sha256 "
+                "(edited after the freeze)")
+    return None
+
+
 def frozen_values_problems(text: str) -> list[str]:
-    """Every registered frozen value must be present and match its pattern (no junk)."""
+    """Every registered frozen value must be present and match its pattern (no junk), and the
+    registered span must match the recorded registration hash."""
     bad = []
+    why = registration_hash_problem(text)
+    if why:
+        bad.append(why)
     for i, (_, pat, what) in enumerate(FROZEN_FIELDS):
         v = frozen_value(text, i)
         if v is None:

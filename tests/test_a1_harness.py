@@ -107,6 +107,9 @@ def test_dirty_paths_and_determinism_compare():
     a = {"result": h.WIN, "game_length_s": 1.0, "enemy_start_pos": [(1.0, 2.0)]}
     assert h.compare_determinism(a, dict(a))["reproducible"]
     assert not h.compare_determinism(a, {**a, "game_length_s": 2.0})["reproducible"]
+    assert h.compare_determinism(a, {**a, "game_length_s": 2.0})["completed"]
+    crashed = h.compare_determinism({**a, "result": h.CRASH}, {**a, "result": h.CRASH})
+    assert not crashed["completed"] and not crashed["reproducible"]
 
 
 def test_full_and_determinism_refuse_today(tmp_path, monkeypatch):
@@ -118,6 +121,81 @@ def test_full_and_determinism_refuse_today(tmp_path, monkeypatch):
     assert h.full() == 2
     assert h.determinism() == 2
     assert not (tmp_path / "r.csv").exists() and not (tmp_path / "ev").exists()
+
+
+CM, OTHER = "c" * 40, "d" * 40
+
+
+def _det(rep="True", commit=CM, done="True"):
+    return (f"A1 check\nrun 0: {{}}\nresult: True\nreproducible: {rep}\ncompleted: {done}\n"
+            f"commit: {commit}\n")
+
+
+def test_determinism_gate():
+    same, differ = (lambda a, b: True), (lambda a, b: False)
+    assert h.determinism_problem(_det(), CM, differ) is None  # recorded at the freeze commit
+    assert h.determinism_problem(_det(commit=OTHER), CM, same) is None  # code identical
+    assert "missing" in h.determinism_problem(None, CM, same)
+    # The registration reports a D0 that differs (seeds become labels); it is not a refusal.
+    assert h.determinism_problem(_det(rep="False"), CM, same) is None
+    # A D0 where a run crashed compared nothing, so it does not count as recorded.
+    assert "crashed" in h.determinism_problem(_det(rep="False", done="False"), CM, same)
+    assert h.determinism_problem(_det().replace("completed: True\n", ""), CM, same)
+    assert h.determinism_problem(_det().replace("reproducible: True\n", ""), CM, same)
+    assert h.determinism_problem(_det(commit=OTHER), CM, differ)  # code changed since D0
+    assert h.determinism_problem(_det(commit="abc"), CM, same)  # malformed commit
+    assert h.determinism_problem(_det().replace(f"commit: {CM}\n", ""), CM, same)  # no commit
+    assert h.determinism_problem(_det() + f"commit: {OTHER}\n", CM, same)  # two commits
+    assert h.determinism_problem(_det(rep="True") + "reproducible: False\n", CM, same)
+
+
+SPAN = "## Question\nWhat?\n\n## Kill criteria\n- K1\n"
+
+
+def _reg(header="# A1: x\n\nStatus: draft\n", span=SPAN, tail="", nl="\n"):
+    return (header + span + "\n## Post-freeze record\n" + tail).replace("\n", nl)
+
+
+def test_registration_hash_normalisation_and_scope():
+    base = h.registration_hash(_reg())
+    assert len(base) == 64
+    assert h.registration_hash(_reg(nl="\r\n")) == base
+    assert h.registration_hash(_reg(span="## Question  \nWhat?\t\n\n## Kill criteria\n- K1\n\n\n")
+                               ) == base
+    assert h.registration_hash(_reg(header="# other\n\nFrozen on: today\n")) == base
+    assert h.registration_hash(_reg(tail="2026-12-05 amendment: x\n")) == base
+    assert h.registration_hash(_reg(header="# A1\n\nRegistration sha256: " + "a" * 64 + "\n")
+                               ) == base
+    for i, ch in enumerate(SPAN):
+        if ch != "\n":
+            changed = SPAN[:i] + ("Z" if ch != "Z" else "Y") + SPAN[i + 1:]
+            assert h.registration_hash(_reg(span=changed)) != base, i
+    assert h.registration_hash(_reg(span=SPAN + "- K2\n")) != base
+    assert h.registered_span("no headings") == ""
+
+
+def test_registration_hash_problem():
+    def signed(value=None, **kw):
+        value = value or h.registration_hash(_reg(**kw))
+        return _reg(header=f"# A1: x\n\nRegistration sha256: {value}\n", **kw)
+
+    assert h.registration_hash_problem(signed()) is None
+    assert h.registration_hash_problem(signed(tail="2026-12-05 results\n")) is None
+    assert h.registration_hash_problem(_reg()) is not None  # missing
+    for bad in ("abc", "A" * 64, "a" * 63, "a" * 64):
+        assert h.registration_hash_problem(signed(bad)) is not None, bad
+    assert "edited after the freeze" in h.registration_hash_problem(
+        signed().replace("- K1", "- K1 (relaxed)"))
+
+
+def test_draft_registration_has_one_post_freeze_heading():
+    text = h.PREREG.read_text(encoding="utf-8")
+    assert text.splitlines().count(h.POST_FREEZE_HEADING) == 1
+    assert h.registered_span(text).startswith("## ")
+    assert h.registration_hash(text) == h.registration_hash(text + "\n2026-12-09 note\n")
+    tmpl = (Path(__file__).resolve().parents[1] / "experiments"
+            / "TEMPLATE_preregistration.md").read_text(encoding="utf-8")
+    assert tmpl.splitlines().count(h.POST_FREEZE_HEADING) == 1
 
 
 def test_l_star_needs_every_level_below():

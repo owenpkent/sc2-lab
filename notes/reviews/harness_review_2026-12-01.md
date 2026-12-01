@@ -209,3 +209,47 @@ and the suggested fixes as proposals.
 Gate after writing this note (`uv run python tools/run_all_checks.py`, 2026-12-01): ruff, pytest
 and style all passing, 3/3. The note, the audit script and the TODO and PHASE_STATE entries are
 the only changes.
+
+## Fixes (2026-12-01, branch `harness-review-fixes`)
+
+H1 to H9 were fixed the same day. The findings above are left as written; this section records
+what changed, and one correction to the review itself.
+
+**Correction to H3.** The finding said `--full` "accepts a failed determinism check". That
+overstated it. The A1 registration (control D0) says a D0 that differs is reported, with seeds
+then treated as labels; it is not a refusal. The real defect was narrower: the file was never
+read, so a D0 where a game crashed, or one recorded from different code, satisfied the gate. The
+fix follows the registration, not the finding.
+
+| Id | Fix | Tests |
+|---|---|---|
+| H1 | One role name, `C3`, in the plan, the writer and the parser. | A round trip from `pilot_plan` through `pilot_line` to `pilot_problems`; the fixture is built the same way. |
+| H2 | K2 fires when both methods' means on 2s3z are at or below the random control on 2s3z; a missing 2s3z control row raises. | True, false, exactly-at-random and missing-row cases. |
+| H3 | `--full` reads the D0 file: both games must have finished (`completed: True`), with one `reproducible:` outcome, at a commit whose `bots/` and harness equal the freeze commit's. `reproducible: False` is accepted. | `test_determinism_gate`, and the `--quick` self-check. |
+| H4 | The text from the first `## ` heading to `## Post-freeze record` is hashed; the header records it; `--registration-hash` prints it; `--full` refuses on a mismatch. The freeze checklists moved below the heading, so ticking them off does not break the hash. | Stability under line endings and trailing spaces, change on any edit in the span, no change from the header or the post-freeze part, refusals. |
+| H5 | `verify` stamps each verdict with `entailed_for` and resets a verdict whose claim or quote changed. `render` recomputes the local checks and refuses on any stale claim. | Reset on edit, no reset on re-wrapping, four `render` refusals. |
+| H6 | `verify` writes a tracked `research/runs/<slug>/cited-docs.json`; `render` refuses when the cache differs from it. New arXiv full texts are fetched at a named version and the stored URL carries it. | Manifest contents, change note, version pin. |
+| H7 | `verify` fails a claim whose doc tier is not in `tiers_allowed`, and stops if the question file or the list is missing. `sc2-full-game-builtin` gained `grey` as a dated amendment. | Enforcement and both fail-closed cases. |
+| H8 | The surveyor has Bash, and its brief says a claim about a paper comes from the cache. | None (agent definition). |
+| H9 | New [check_records.py](../../tools/check_records.py) in the gate and CI: a LEARNINGS entry needs a linked, passing, non-pre-run adversary report and gap-free numbering; a rendered page must match its sha256 footer and show exactly the verified and entailed claims. | [test_records.py](../../tests/test_records.py). |
+
+All four claims files were re-verified (238 claims, 0 failed, no verdict reset) and all four pages
+re-rendered. The only page changes are the sha256 footer and, for `sc2-full-game-builtin`, the
+tiers and amendment lines in the header.
+
+**What is still not verified.**
+
+- No fix has run against a game, a GPU or WSL. B0 `--quick` (WSL, with `rliable`) was not re-run
+  after the changes to `b0_logic.py`; A1 `--quick` passes.
+- The arXiv version pin is tested with a stubbed API response, not against arXiv. The 30 cited
+  arXiv and DOI documents cached before this change keep an unversioned URL; only their sha256
+  and fetch time are pinned.
+- The registration hash catches an edit that leaves the recorded hash alone. An edit that also
+  replaces the hash is visible only in git history, which adversary check A3 reads.
+- A verdict is tied to its claim from the first `verify` after it is set. An edit made between
+  the verdict and that run is not caught, so the README tells checkers to run `verify` at once.
+- H1 to H4 were written by a subagent to a design fixed in the main loop. Its harness diffs for A1
+  and B0 were read there line by line; its test changes were run, not read in full.
+- H10 to H14 are open.
+
+Gate after the fixes (2026-12-01): ruff, pytest (119 tests), style and records all passing, 4/4.

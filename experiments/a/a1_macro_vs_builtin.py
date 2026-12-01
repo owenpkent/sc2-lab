@@ -2,8 +2,10 @@
 
 Spec: experiments/a/a1_macro_vs_builtin.md (the pre-registration). Modes:
   --quick  offline checks of the pure logic (control C2); needs no game.
-  --full   plays the registered batch one game at a time; fails closed unless frozen and
-           the determinism evidence (D0) exists.
+  --full   plays the registered batch one game at a time; fails closed unless frozen, the
+           registration hash matches, and the determinism evidence (D0) records a completed
+           comparison at code identical to the freeze commit.
+  --registration-hash  prints the sha256 of the registered text and exits.
   --determinism  plays development seed 999 twice and compares; same preflight minus the title.
 """
 from __future__ import annotations
@@ -18,7 +20,7 @@ import re
 import subprocess
 import sys
 import traceback
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -142,6 +144,9 @@ def compare_determinism(a: Mapping, b: Mapping) -> dict[str, bool]:
         "enemy_start_pos": a["enemy_start_pos"] == b["enemy_start_pos"],
     }
     same["reproducible"] = all(same.values()) and a["result"] != CRASH
+    # A crashed run compares nothing: D0 is then not recorded, which is different from two
+    # completed games that differ (registered outcome: seeds are reported as labels).
+    same["completed"] = CRASH not in (a["result"], b["result"])
     return same
 
 
@@ -223,6 +228,67 @@ def frozen_commit(text: str) -> str:
     """Read 'Commit at freeze: <40 hex>' from the Frozen values section; '' if absent."""
     m = re.search(r"Commit at freeze:[ \t]*([0-9a-f]{40})\b", frozen_section(text))
     return m.group(1) if m else ""
+
+
+POST_FREEZE_HEADING = "## Post-freeze record"
+HASH_LINE = re.compile(r"^Registration sha256:[ \t]*(\S*)[ \t]*$", re.MULTILINE)
+HEX64 = re.compile(r"^[0-9a-f]{64}$")
+HEX40 = re.compile(r"^[0-9a-f]{40}$")
+
+
+def registered_span(text: str) -> str:
+    """The registered text: from the first line starting with `## ` up to (not including) the
+    line that is exactly `## Post-freeze record`, or to the end. Line endings are normalised to
+    LF and trailing whitespace is stripped per line and from the end of the span."""
+    lines = [ln.rstrip() for ln in text.replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+    start = next((i for i, ln in enumerate(lines) if ln.startswith("## ")), None)
+    if start is None:
+        return ""
+    end = next((i for i in range(start, len(lines)) if lines[i] == POST_FREEZE_HEADING),
+               len(lines))
+    return "\n".join(lines[start:end]).rstrip()
+
+
+def registration_hash(text: str) -> str:
+    return hashlib.sha256(registered_span(text).encode("utf-8")).hexdigest()
+
+
+def registration_hash_problem(text: str) -> str | None:
+    """None when the recorded `Registration sha256:` header line matches the registered span."""
+    head = text.replace("\r\n", "\n").split("\n## ", 1)[0]
+    found = HASH_LINE.findall(head)
+    if len(found) != 1 or not found[0]:
+        return "Registration sha256 line is missing from the header (run --registration-hash)"
+    if HEX64.match(found[0]) is None:
+        return f"Registration sha256 is not 64 lowercase hex: {found[0]!r}"
+    if found[0] != registration_hash(text):
+        return ("the registered text differs from its recorded Registration sha256 "
+                "(edited after the freeze)")
+    return None
+
+
+def determinism_problem(
+    text: str | None, freeze_commit: str, same_code: Callable[[str, str], bool]
+) -> str | None:
+    """Refusal message unless the D0 file records a completed comparison (both games finished)
+    with one `reproducible:` outcome, at a commit whose bots/ and harness file are identical to
+    the freeze commit's (`same_code(a, b)` answers that; the caller supplies git, tests supply a
+    stub). `reproducible: False` is accepted: the registration reports it (seeds are then labels,
+    not a replay guarantee). A crashed, stale or unreadable D0 is not."""
+    if text is None:
+        return f"{DETERMINISM_FILE.name} missing; record D0 (--determinism) first."
+    rep = re.findall(r"^reproducible: (True|False)[ \t]*$", text, re.MULTILINE)
+    if len(rep) != 1:
+        return f"{DETERMINISM_FILE.name} does not record one 'reproducible:' outcome (rerun D0)."
+    if re.findall(r"^completed: (True|False)[ \t]*$", text, re.MULTILINE) != ["True"]:
+        return f"{DETERMINISM_FILE.name}: a D0 game crashed or did not finish; rerun D0."
+    com = re.findall(r"^commit: (\S+)[ \t]*$", text, re.MULTILINE)
+    if len(com) != 1 or HEX40.match(com[0]) is None:
+        return f"{DETERMINISM_FILE.name} has no single 40-hex 'commit:' line (rerun D0)."
+    if com[0] != freeze_commit and not same_code(com[0], freeze_commit):
+        return (f"D0 was recorded at {com[0][:7]}, whose bots/ or harness differ from the freeze "
+                f"commit {freeze_commit[:7]}; rerun D0.")
+    return None
 
 
 def dirty_paths(porcelain: str) -> list[str]:
@@ -362,6 +428,27 @@ def quick() -> int:
         and not compare_determinism(a, {**a, "game_length_s": 101.0})["reproducible"],
     )
     check("determinism seed is a development seed", 0 <= DEV_DETERMINISM_SEED < EVAL_SEED_START)
+    det_ok = f"reproducible: True\ncompleted: True\ncommit: {cm}\n"
+    check(
+        "determinism gate",
+        determinism_problem(det_ok, cm, lambda a, b: False) is None
+        and determinism_problem(None, cm, lambda a, b: True) is not None
+        and determinism_problem(det_ok.replace("e: True", "e: False"), cm, lambda a, b: True)
+        is None
+        and determinism_problem(det_ok.replace("d: True", "d: False"), cm, lambda a, b: True)
+        is not None
+        and determinism_problem(det_ok, "d" * 40, lambda a, b: False) is not None
+        and determinism_problem(det_ok, "d" * 40, lambda a, b: True) is None,
+    )
+    reg = "# A1\n\nRegistration sha256: {}\n\n## Q\nx\n\n## Post-freeze record\nnote\n"
+    reg_ok = reg.format(registration_hash(reg.format("")))
+    check(
+        "registration hash gate",
+        registration_hash_problem(reg_ok) is None
+        and registration_hash_problem(reg_ok.replace("\nx\n", "\ny\n")) is not None
+        and registration_hash_problem(reg_ok.replace("note", "later note")) is None
+        and registration_hash_problem(reg.format("abc")) is not None,
+    )
     print(f"quick: {'FAIL' if fails else 'ok'} ({len(fails)} failed)")
     return 1 if fails else 0
 
@@ -407,6 +494,14 @@ def bot_commit() -> str:
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
+def same_code(a: str, b: str) -> bool:
+    """True when bots/ and this harness are identical in commits a and b (False on any doubt)."""
+    try:
+        return _git("diff", "--quiet", a, b, "--", "bots", HARNESS_REL).returncode == 0
+    except OSError:
+        return False
+
+
 def tree_refusal(freeze_commit: str) -> str | None:
     """Refuse unless bots/ and this harness are unchanged since the freeze commit and nothing
     untracked or modified sits under bots/ or experiments/a/ (results CSV, _evidence/ excepted)."""
@@ -429,6 +524,10 @@ def preflight(require_frozen_title: bool = True) -> str | None:
     text = PREREG.read_text(encoding="utf-8")
     if require_frozen_title and not title_is_frozen(text):
         return "pre-registration title does not contain FROZEN; freeze it first. Nothing played."
+    if require_frozen_title:
+        why = registration_hash_problem(text)
+        if why:
+            return f"{why}. Nothing played."
     root = sc2_root()
     if root is None:
         return "StarCraft II not found (set SC2PATH). Nothing played."
@@ -591,6 +690,7 @@ def determinism() -> int:
     lines = [f"A1 determinism check, seed {DEV_DETERMINISM_SEED}, Simple64 vs VeryEasy"]
     lines += [f"run {i}: {r}" for i, r in enumerate(rows)]
     lines += [f"{k}: {v}" for k, v in cmp.items()]
+    lines.append(f"commit: {meta['bot_commit']}")
     DETERMINISM_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"determinism: reproducible={cmp['reproducible']}; wrote {DETERMINISM_FILE.name}")
     return 0 if cmp["reproducible"] else 4
@@ -601,8 +701,11 @@ def full() -> int:
     if refusal:
         print(f"REFUSED: {refusal}")
         return 2
-    if not DETERMINISM_FILE.exists():
-        print(f"REFUSED: {DETERMINISM_FILE.name} missing; record D0 (--determinism) first.")
+    det_text = DETERMINISM_FILE.read_text(encoding="utf-8") if DETERMINISM_FILE.exists() else None
+    why = determinism_problem(det_text, frozen_commit(PREREG.read_text(encoding="utf-8")),
+                              same_code)
+    if why:
+        print(f"REFUSED: {why}")
         return 2
     if RESULTS_CSV.exists():
         print(f"REFUSED: {RESULTS_CSV.name} already exists; move it aside first.")
@@ -649,7 +752,13 @@ def main() -> int:
     g.add_argument("--quick", action="store_true")
     g.add_argument("--full", action="store_true")
     g.add_argument("--determinism", action="store_true")
+    g.add_argument("--registration-hash", action="store_true",
+                   help="print the sha256 of the registered text and exit (paste it on the "
+                        "'Registration sha256:' header line at the freeze)")
     args = ap.parse_args()
+    if args.registration_hash:
+        print(registration_hash(PREREG.read_text(encoding="utf-8")))
+        return 0
     if args.quick:
         return quick()
     return determinism() if args.determinism else full()

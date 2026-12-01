@@ -4,8 +4,10 @@ Status: PLANNED. Drafted 2026-12-01; revised 2026-12-01 after the pre-run advers
 ([_b0_smax_ippo_vs_mappo_preRun_adversary.md](_b0_smax_ippo_vs_mappo_preRun_adversary.md)). A calibration experiment for track B: it checks that our SMAX
 pipeline trains, evaluates and reports learned policies to the registered standard before any new
 method is tried. Not frozen: fill every placeholder under "Frozen values", set the title to
-`(FROZEN YYYY-MM-DD)` and commit before the first evaluation-seed training run. Afterwards, dated
-amendments only.
+`(FROZEN YYYY-MM-DD)`, paste the registration hash on the line below and commit before the first
+evaluation-seed training run. Afterwards, dated amendments under "Post-freeze record" only.
+
+Registration sha256: TBD-AT-FREEZE
 
 ## Frozen values
 
@@ -193,14 +195,21 @@ shared config), not to rescue H1.
 - `--quick`: offline checks (C2), no GPU.
 - `--pilot`: hook validation, P0 and C3.
 - `--full`: C1 (rows with method `random`) and the 280 registered runs. Refuses unless the title is
-  FROZEN, no placeholder remains and each frozen value has its registered form, the vendored upstream
+  FROZEN, no placeholder remains and each frozen value has its registered form, the registration
+  hash matches the registered text, the vendored upstream
   and edited trainer files match their pinned sha256, the pilot evidence is complete and passed, the
   freeze-commit check passes, and the backend is the GPU. Writes `b0_smax_ippo_vs_mappo_results.csv`,
   one row per run: method, scenario, training seed, evaluation key, final win rate, wins, losses,
   draws, timeouts, mean episode length, crash or NaN flag, restarts, wall-clock, backend, device,
   driver, memory fraction, package versions, trainer and config hashes, commit.
 
-## Freeze sequence
+## Post-freeze record
+
+Everything above this heading, from the first section heading, is covered by the registration
+hash and is not edited after the freeze. Below it: the freeze checklist, then dated amendments,
+status and results.
+
+### Freeze sequence
 
 Done (2026-12-01): trainers vendored and harness written; pre-run adversary pass (PASS_WITH_FIXES),
 fixes applied in this revision and the harness.
@@ -208,5 +217,9 @@ fixes applied in this revision and the harness.
 To do, in this order:
 1. A short adversary re-check of the fixes.
 2. When Owen says the GPU is free: `--pilot` (hook validation, P0, C3); commit the evidence.
-3. Fill "Frozen values" ("Commit at freeze" is HEAD at that point), set the FROZEN title, commit.
-   Only then run `--full`.
+3. Fill "Frozen values" ("Commit at freeze" is HEAD at that point), run
+   `uv run python experiments/b/b0_smax_ippo_vs_mappo.py --registration-hash`, paste the printed hash
+   on the `Registration sha256:` header line, set the FROZEN title, commit. Only then run `--full`,
+   which refuses if the registered text (from the first section heading down to "Post-freeze
+   record") no longer matches that hash. Tick these steps off here; this checklist is outside the
+   hash.

@@ -48,6 +48,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 9c5a7e8daaa41bab
 - id: c2
   section: Runs and seeds
   claim: Agarwal 2021 report, from 95% confidence intervals on sample medians for a varying number of
@@ -66,6 +67,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 581f48a151cadbc0
 - id: c3
   section: Runs and seeds
   claim: Agarwal 2021 report that percentile bootstrap confidence intervals gave good interval estimates
@@ -83,6 +85,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 3a3d29462eff531b
 - id: c4
   section: Runs and seeds
   claim: The Gorsane 2022 appendix reports that authors used 10 to 20 runs in the StarCraft unit micromanagement
@@ -98,6 +101,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: bd07d776ee86dcbf
 - id: c5
   section: Runs and seeds
   claim: Gorsane 2022 list 10 independent training runs as the default in their proposed standardised
@@ -116,6 +120,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: a798addd13bbc1a1
 - id: c6
   section: Runs and seeds
   claim: Gorsane 2022 list as further defaults in their proposed protocol 32 independent evaluation episodes
@@ -132,6 +137,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: a200909262452d61
 - id: c7
   section: Runs and seeds
   claim: Gorsane 2022 state that the computational requirements of MARL research often make it prohibitively
@@ -147,6 +153,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: fc2939d9df2d949a
 - id: c8
   section: Runs and seeds
   claim: Singh 2023 state that SMAC-v2 can still be computationally expensive when conforming to the number
@@ -164,6 +171,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: c57f34d8ada466f1
 - id: c9
   section: Aggregate metrics
   claim: Agarwal 2021 argue that among prevalent aggregate measures the mean can be easily dominated by
@@ -180,6 +188,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 3162cd520dfcc711
 - id: c10
   section: Aggregate metrics
   claim: Agarwal 2021 recommend the interquartile mean (IQM), also called the 25% trimmed mean, which
@@ -194,6 +203,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 2b65295341e21ffc
 - id: c11
   section: Aggregate metrics
   claim: Agarwal 2021 argue that median is more robust to outliers than IQM but at the expense of statistical
@@ -210,6 +220,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 51155bb9997561bc
 - id: c12
   section: Aggregate metrics
   claim: Agarwal 2021 recommend the optimality gap, the amount by which the algorithm fails to meet a
@@ -224,6 +235,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 9f2818befe7cd530
 - id: c13
   section: Aggregate metrics
   claim: Agarwal 2021 describe the average probability of improvement as showing how likely it is for
@@ -239,6 +251,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 74ebb97177ee004d
 - id: c14
   section: Aggregate metrics
   claim: Agarwal 2021 note that the average probability of improvement, built from the probability that
@@ -254,6 +267,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: a7d4a23e16ca595c
 - id: c15
   section: Aggregate metrics
   claim: Gorsane 2022 recommend, for aggregating across tasks within an environment, the tools proposed
@@ -272,6 +286,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 07f0cf6f58949d7f
 - id: c16
   section: Aggregate metrics
   claim: Gorsane 2022 specify in their proposed protocol that IQM and optimality gap with 95% stratified
@@ -288,6 +303,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 07b4fc4a02d25eec
 - id: c17
   section: Intervals and uncertainty
   claim: Agarwal 2021 argue for reporting aggregate performance measures as interval estimates via stratified
@@ -302,6 +318,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: a3ebe3c4af7d6ec8
 - id: c18
   section: Intervals and uncertainty
   claim: Agarwal 2021 conclude that in the few-run regime point estimates are unlikely to give definitive
@@ -318,6 +335,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: a4084b26f68cc50b
 - id: c19
   section: Intervals and uncertainty
   claim: Agarwal 2021 recommend confidence intervals and effect sizes for measuring uncertainty, and say
@@ -334,6 +352,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 13acb9d364a22697
 - id: c20
   section: Intervals and uncertainty
   claim: Agarwal 2021 recommend performance profiles when scores vary widely between tasks and may be
@@ -352,6 +371,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: b72d9170e91b7958
 - id: c21
   section: Intervals and uncertainty
   claim: Agarwal 2021 state that performance profiles, which show the whole set of normalized scores,
@@ -366,6 +386,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 03a11721e39800b4
 - id: c22
   section: Intervals and uncertainty
   claim: Gorsane 2022 describe the stratified bootstrap confidence interval that Agarwal et al. (2022)
@@ -383,6 +404,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: b0bb43a3fab53b21
 - id: c23
   section: Audits of published practice
   claim: Agarwal 2021 state that most published results on deep RL benchmarks compare point estimates
@@ -399,6 +421,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 6ce44ef7b516ad07
 - id: c24
   section: Audits of published practice
   claim: Agarwal 2021 state that, beginning with the Arcade Learning Environment, the shift toward computationally
@@ -415,6 +438,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 64ed430215b067d1
 - id: c25
   section: Audits of published practice
   claim: Gorsane 2022 report a meta-analysis of 75 papers accepted for publication from 2016 to 2022 on
@@ -431,6 +455,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 0bd36b1f74b7216a
 - id: c26
   section: Audits of published practice
   claim: In their MARL meta-analysis Gorsane 2022 find considerable variability in the aggregation and
@@ -448,6 +473,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 3e258add1442b53b
 - id: c27
   section: Audits of published practice
   claim: Gorsane 2022 report that 26 out of 75 studies in their MARL meta-analysis did not mention the
@@ -466,6 +492,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 84a1de25ff727bee
 - id: c28
   section: Audits of published practice
   claim: Gorsane 2022 report that many MARL papers omit the exact evaluation interval and the exact number
@@ -483,6 +510,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: efae6bbee7e7e4a9
 - id: c29
   section: Audits of published practice
   claim: Singh 2023 treat the dataset compiled by Gorsane 2022 as the historical trends of MARL evaluation
@@ -500,6 +528,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: c6b0a867b8dce72c
 - id: c30
   section: Audits of published practice
   claim: Singh 2023 report that their analysis shows many of the worrying trends in MARL performance reporting
@@ -515,6 +544,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: cd229ebd8e88787d
 - id: c31
   section: Audits of published practice
   claim: Singh 2023 state, comparing their figures 4c and 4d, that the tendency to display a measurement
@@ -529,6 +559,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: bf1a0227a9251a29
 - id: c32
   section: SMAC specifics
   claim: Gorsane 2022 re-analysed SMAC results from five independent runs of IQL, COMA, VDN and QMIX on
@@ -545,6 +576,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 37dd3d2f2f1ce629
 - id: c34
   section: SMAC specifics
   claim: Gorsane 2022 report that although environments like SMAC and MPE offer many testing scenarios,
@@ -559,6 +591,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: ecbe1cef83c1ea46
 - id: c36
   section: SMAC specifics
   claim: Singh 2023 state, citing Gorsane 2022, that because SMAC has many scenarios authors often use
@@ -573,6 +606,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 740a4f0c324087dd
 - id: c37
   section: SMAC specifics
   claim: Singh 2023 report that they observe a trend towards more difficult scenarios in SMAC-v1.
@@ -586,3 +620,4 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 5236eb1b0de05915

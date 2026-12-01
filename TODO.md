@@ -33,18 +33,20 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
 ## Open: harness review (2026-12-01)
 
 From [notes/reviews/harness_review_2026-12-01.md](notes/reviews/harness_review_2026-12-01.md);
-ids H1 to H14 are defined there. Both registrations are drafts, so none of this needs an amendment.
+ids H1 to H14 are defined there, and its last section records what was fixed and how. Both
+registrations are drafts, so none of this needed an amendment.
 
-- [ ] **H1 (blocks the B0 freeze):** pilot writes `C3_repeat`, the freeze gate parses only `C3`.
-- [ ] **H2:** B0 K2 in code (more than half of 14 scenarios) differs from the registration (2s3z).
-- [ ] **H3:** A1 `--full` accepts a determinism file that records a failed check.
-- [ ] **H4:** neither freeze gate detects an edit to the registration text after the freeze.
-- [ ] **H5:** entailment verdict not tied to the claim text; `render` trusts a stored `verified`.
-- [ ] **H6:** cache not pinned to a tracked manifest (13 of 31 cited docs differ from the run
+- [x] **H1 (blocks the B0 freeze):** pilot writes `C3_repeat`, the freeze gate parses only `C3`.
+- [x] **H2:** B0 K2 in code (more than half of 14 scenarios) differs from the registration (2s3z).
+- [x] **H3:** A1 `--full` did not read the determinism file. Now it must record two finished games
+  at the freeze code; a D0 that differs is still accepted, as the registration says.
+- [x] **H4:** neither freeze gate detects an edit to the registration text after the freeze.
+- [x] **H5:** entailment verdict not tied to the claim text; `render` trusts a stored `verified`.
+- [x] **H6:** cache not pinned to a tracked manifest (13 of 31 cited docs differ from the run
   record, 2 are absent from it); arXiv PDFs fetched without a version.
-- [ ] **H7:** `tiers_allowed` not enforced; `sc2-full-game-builtin` renders 3 grey claims.
-- [ ] **H8:** surveyor agent has no Bash, so it cannot run the research pipeline.
-- [ ] **H9:** no mechanical check for gate 11 (LEARNINGS needs an adversary PASS) or for
+- [x] **H7:** `tiers_allowed` not enforced; `sc2-full-game-builtin` renders 3 grey claims.
+- [x] **H8:** surveyor agent has no Bash, so it cannot run the research pipeline.
+- [x] **H9:** no mechanical check for gate 11 (LEARNINGS needs an adversary PASS) or for
   hand-edited rendered pages.
 - [ ] **H10 (Owen):** frameless-window guard vs the work done: register a setup frame or reword it.
 - [ ] **H11 to H14:** A1 restart path, B0 provenance checked for format only, B0 `restarts`

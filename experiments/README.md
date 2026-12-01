@@ -3,7 +3,10 @@
 Layout for each registered experiment, in `experiments/<track>/`:
 
 - `<id>_<slug>.md`: the dossier, starting from the frozen
-  [pre-registration](TEMPLATE_preregistration.md); status PLANNED, RUNNING or COMPLETE.
+  [pre-registration](TEMPLATE_preregistration.md); status PLANNED, RUNNING or COMPLETE. The text from
+  the first `## ` heading down to `## Post-freeze record` is hashed at the freeze (the harness
+  `--registration-hash` flag prints it, the header line records it) and `--full` refuses if it
+  changes. The freeze checklist, dated amendments, status and results go below that heading.
 - `<id>_<slug>.py`: the harness (`--quick` offline checks, `--full` plays the batch).
 - `<id>_<slug>_results.csv`: one row per game (seed, map, opponent, result, duration, crash flag).
 - `_<id>_<slug>_adversary.md` and `_<id>_<slug>_preRun_adversary.md`: [adversary](TEMPLATE_adversary.md) reports.
