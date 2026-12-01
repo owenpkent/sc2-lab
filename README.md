@@ -17,7 +17,9 @@ repo ([research/README.md](research/README.md)): sources from arXiv, OpenAlex, C
 Scholar are cached, every claim carries a verbatim quote that is checked mechanically, a second agent
 judges whether the quote supports the claim, and the page in `docs/research/` is generated. Pages so
 far: [AlphaStar league training](docs/research/alphastar-league.md) (66 claims) and
-[SMAC, SMACv2 and SMAX](docs/research/smac-testbeds.md) (65 claims). Semantic Scholar needs a free
+[SMAC, SMACv2 and SMAX](docs/research/smac-testbeds.md) (92 claims),
+[full-game agents against the built-in AI](docs/research/sc2-full-game-builtin.md) (45 claims) and
+[evaluation protocols for RL and MARL](docs/research/marl-evaluation.md) (35 claims). Semantic Scholar needs a free
 key in a gitignored `.env` (see [SETUP.md](SETUP.md)). Verified AlphaStar notes are in
 [docs/prior-art.md](docs/prior-art.md), and a catalog of existing code, data and courses is in
 [notes/sweeps/existing_work_2026-11-30.md](notes/sweeps/existing_work_2026-11-30.md).

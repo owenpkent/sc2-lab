@@ -1,0 +1,750 @@
+slug: sc2-full-game-builtin
+open_questions:
+- Sun et al. (2018) state that the reinforcement learning agent wins more than 90 per cent of games against
+  built-in levels 1 to 9 and more than 70 per cent at level 10, but the quote names neither TStarBot1
+  nor the architecture, so the summary result is carried only through the Table 2 and learning-curve claims.
+- 'How TStarBot2''s modules share state (the paper''s DataContext) is not carried: the passage describing
+  it does not name TStarBot2.'
+- 'TStarBot2''s headline result (consistently defeating built-in AIs at all levels) is not carried: the
+  quoted sentence depends on the previous one to identify the agent, and the paper is inconsistent on
+  the game count (Table 2 caption 200 games, prose 100).'
+- The SCC matchup table label (Table 2) sits outside the quotable text, so that claim was removed.
+- 'Several Table 2 numbers and prose disagree inside Sun et al. (2018): the text says TStarBot1 wins more
+  than 90 per cent of games against levels 1 to 9, but the PPO row of Table 2 shows 90.0 at level 7; the
+  Table 2 caption says 200 games per entry while the TStarBot2 prose says 100 games. Only the quoted statements
+  are carried, and the TStarBot2 per-level table numbers are not stated as claims.'
+- The number of evaluation games, race, matchup and map behind the Liu et al. (2022) headline 96, 97 and
+  94 per cent win rates against levels 8 to 10 are not in the quoted abstract span, so they are not stated.
+  The Table 1 rows of Liu et al. (2022) are partly garbled in the PDF text layer and are not carried.
+- Liu et al. (2022) say the Fig. 4 and Fig. 6 comparisons (hierarchy versus single policy) were each run
+  only two times; the effect size and seed count are not carried as claims.
+- The mini-AlphaStar (mAS) results of Liu et al. (2022) against levels 1, 2, 3 and 7 (Tables 5 and 6)
+  are in cached full text but not carried, because the table text is ambiguous and mAS is AlphaStar scope.
+- The SC2LE action-space size ("approximately 10 to the 8 possibilities") has a lost superscript in the
+  PDF text layer, so it is not carried as a number.
+- Numbers of games per cell for the TStarBot-X Elite-bot (level 7) win rates of 68, 85 and 90 per cent
+  are not in the quoted spans, and the SC2 version and map for that evaluation are not stated.
+- No cached full-text source states the python-sc2 (burnysc2) interface or its observation and action
+  spaces; all cached interface claims concern PySC2, the raw API and custom wrappers built on them. A
+  python-sc2 paper or documentation page would need adding.
+- 'Abstract-only papers are carried by one or two claims each: JEV-Star (arxiv:2609.27331), LLM-PySC2
+  (arxiv:2411.05348) and the multi-agent hierarchical decision paper (Semantic Scholar record). Full text
+  would give the maps, races, game counts and compute behind their win rates. The latter reports a level
+  7 win rate of over 93 per cent and may share lineage with Pang et al. (2018) and Liu et al. (2022);
+  not established.'
+- Enhancing AI Performance in Real-Time Strategy via StarCraft II Learning (Semantic Scholar record) covers
+  minigames only and was skipped; the Wang 2020 SCC full-game training compute (number of GPUs, TPUs or
+  CPU cores) is not in a quotable passage found, and its appendix training platform numbers were not read.
+- 'Claim on Han et al. (2020) crediting a 90 per cent win rate to the 309,571-replay supervised dataset
+  was deleted: the paper attributes the 90 per cent to further fine-tuning on higher-MMR data (see the
+  carried claims on 68 to 85 and on 43 hours of imitation learning). The TStarBot2 game count (100 in
+  prose, 200 in the Table 2 caption) is inconsistent in Sun et al. (2018) and is not carried.'
+claims:
+- id: c1
+  section: Interfaces
+  claim: Vinyals et al. (2017) state that the StarCraft II API in SC2LE does not render RGB pixels but
+    generates a set of feature layers.
+  doc_id: arxiv:1708.04782
+  quote: the StarCraft II API does not currently render RGB pixels. Rather, it generates a set of “feature
+    layers”, which abstract away from the RGB images seen
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c2
+  section: Interfaces
+  claim: In SC2LE (Vinyals et al. 2017) there are two sets of feature layers, a minimap covering the entire
+    world and a screen showing a detailed subsection in which most actions are executed.
+  doc_id: arxiv:1708.04782
+  quote: 'There are two sets of feature layers: the minimap is a coarse representation of the state of
+    the entire world, and the screen is a detailed view of a subsection of the world corresponding to
+    the player’s on-screen view, and in which most actions are executed.'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c3
+  section: Interfaces
+  claim: Vinyals et al. (2017) render the SC2LE feature layers at a configurable N by M pixel resolution,
+    and in their experiments always used N = M.
+  doc_id: arxiv:1708.04782
+  quote: the main observations come as sets of feature layers which are rendered at N ×M pixels (where
+    N and M are configurable, though in our experiments we always used N = M).
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c4
+  section: Interfaces
+  claim: Besides the spatial layers, PySC2 (SC2LE, Vinyals et al. 2017) exposes non-spatial observations
+    such as resources collected, the currently available actions, selected-unit information, build queues
+    and units in a transport.
+  doc_id: arxiv:1708.04782
+  quote: In addition to the screen and minimap, the human interface for the game provides various non-spatial
+    observations. These include the amount of gas and minerals collected, the set of actions currently
+    available (which depends on game context, e.g., which units are selected), detailed information about
+    selected units, build queues, and units in a transport vehicle. These observations are also exposed
+    by PySC2
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c5
+  section: Interfaces
+  claim: Vinyals et al. (2017) represent the SC2LE full action space with approximately 300 action-function
+    identifiers and 13 possible types of arguments.
+  doc_id: arxiv:1708.04782
+  quote: To represent the full action space we define approximately 300 action-function identifiers with
+    13 possible types of arguments (ranging from binary to specifying a point on the discretised 2D screen).
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c6
+  section: Interfaces
+  claim: Vinyals et al. (2017) describe the SC2LE raw API as giving a list of all visible units with their
+    properties and no visual component, in the style of the Brood War API.
+  doc_id: arxiv:1708.04782
+  quote: StarCraft II also has a raw API, which is similar to the Broodwar API (BWAPI [1]). In this case,
+    the observations are a list of all visible units on the map along with the properties (unit type,
+    owner, coordinates, health, etc.), but without any visual component.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c7
+  section: Interfaces
+  claim: With the SC2LE raw API, actions control units or groups of units individually by unit identifier,
+    with no need to select them first (Vinyals et al. 2017).
+  doc_id: arxiv:1708.04782
+  quote: Using the raw API, actions control units or groups of units individually by a unit identifier.
+    There is no need to select individuals or groups of units before issuing actions.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c8
+  section: Agents against the built-in AI
+  claim: Vinyals et al. (2017) describe the StarCraft II built-in AI as based on handcrafted rules with
+    10 difficulty levels, the three strongest of which cheat through extra resources or privileged vision.
+  doc_id: arxiv:1708.04782
+  quote: StarCraft II includes a built-in AI which is based on a set of handcrafted rules and comes with
+    10 levels of difficulty (the three strongest of which cheat by getting extra resources or privileged
+    vision).
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c9
+  section: Agents against the built-in AI
+  claim: In the SC2LE paper (Vinyals et al. 2017) the full-game baseline experiments used the Abyssal
+    Reef LE map, the easiest built-in AI, a Terran versus Terran matchup, and a 30 minute game limit after
+    which a tie was declared.
+  doc_id: arxiv:1708.04782
+  quote: For experiments on the full game, we selected the Abyssal Reef LE ladder map used in ranked online
+    games as well as in professional matches. The agent played against the easiest built-in AI in a Terran
+    versus Terran match-up. Maximum game length was set to 30 minutes, after which a tie was declared,
+    and the episode terminated.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c10
+  section: Agents against the built-in AI
+  claim: Vinyals et al. (2017) report that their baseline agents could not learn to win against the easiest
+    built-in AI on the full game, with either a game-outcome reward or the native game score as a shaping
+    reward.
+  doc_id: arxiv:1708.04782
+  quote: While performance on some mini-games is close to expert human play, we find, as expected, that
+    current state-of-the-art baseline agents cannot learn to win against the easiest built-in AI on the
+    full game. This is true not only when the game outcome (i.e., -1, 0, 1) is used as the reward signal,
+    but also when a shaping reward is provided at each timestep (i.e., the native game score provided
+    by Blizzard).
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c11
+  section: Agents against the built-in AI
+  claim: Sun et al. (2018) report that both TStarBot1 and TStarBot2 can defeat the built-in AI from level
+    1 to level 10 in a 1v1 Zerg-vs-Zerg full game on AbyssalReef.
+  doc_id: arxiv:1809.07193
+  quote: Both TStarBot1 and TStarBot2 are able to defeat the built-in AI agents from level 1 to level
+    10 in a full game (1v1 Zerg-vs-Zerg game on the AbyssalReef map), noting that level 8, level 9, and
+    level 10 are cheating agents with unfair advantages such as full vision on the whole map and resource
+    harvest boosting
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c13
+  section: Agents against the built-in AI
+  claim: In Table 2 of Sun et al. (2018), against the Cheat Insane built-in AI (level 10) TStarBot1 won
+    71.8 per cent with DDQN and 81.0 per cent with PPO, as the mean of 200 games with fog of war enabled.
+  doc_id: arxiv:1809.07193
+  quote: 'Table 2: Win-rate (in %) of TStarBot1 and TStarBot2 agents, against built-in AIs of various
+    difficulty levels. For TStarBot1, results of DDQN, PPO, and a random policy are reported. Each win-rate
+    is obtained by taking the mean of 200 games with different random seeds, with Fog-of-war enabled.
+    Difficulty Level IDs L-1 L-2 L-3 L-4 L-5 L-6 L-7 L-8 L-9 L-10 Difficulty Level Descriptions Very Easy
+    Easy Medium Hard Harder Very Hard Elite Cheat Vision Cheat Resources Cheat Insane TStarBot1 RAND 13.3
+    0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 DDQN 100.0 100.0 100.0 98.3 95.0 98.3 97.0 99.0 95.8 71.8 PPO
+    100.0 100.0 100.0 100.0 99.0 99.0 90.0 99.0 97.0 81.0'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c14
+  section: Compute and training
+  claim: Sun et al. (2018) report that TStarBot1 trained with PPO starts to defeat (at least 75 per cent
+    win-rate) the Easy (Level-2) built-in AI at about 30M frames, Hard (Level-4) at about 250M, VeryHard
+    (Level-6) at about 800M, CheatResources (Level-9) at about 2000M and CheatInsane (Level-10) at about
+    3500M frames.
+  doc_id: arxiv:1809.07193
+  quote: 'Figure 5: Learning curves of TStarBot1 with PPO algorithm. Note that TStarBot1 - PPO starts
+    to defeat (at least 75% win-rate) Easy (Level-2) built-in AI at about 30M frames, Hard (Level-4) at
+    about 250M frames, VeryHard (Level-6) at about 800M frames, CheatResources (Level-9) at about 2000M,
+    and CheatInsane (Level-10) at about 3500M frames.'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c15
+  section: Compute and training
+  claim: Sun et al. (2018) say that their distributed rollout currently uses 1920 parallel actors (3840
+    CPUs across 80 machines) generating about 16,000 frames per second, which they say reduces training
+    time from weeks to days.
+  doc_id: arxiv:1809.07193
+  quote: We currently take 1920 parallel actors (with 3840 CPUs across 80 machines) to generate the replay
+    transitions, at the speed of about 16,000 frames per second. This significantly reduces the training
+    time (from weeks to days)
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c16
+  section: Scripted and hierarchical designs
+  claim: Sun et al. (2018) designed TStarBot1 as deep RL over a flat action structure and TStarBot2 as
+    hard-coded rules over a hierarchical action structure.
+  doc_id: arxiv:1809.07193
+  quote: the AI agent TStarBot1 is based on deep reinforcement learning over a flat action structure,
+    and the AI agent TStarBot2 is based on hard-coded rules over a hierarchical action structure.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c17
+  section: Scripted and hierarchical designs
+  claim: Sun et al. (2018) designed 165 macro actions for Zerg-vs-Zerg full-game play, intended to encode
+    game rules that are hard to learn by trial and error and to hide trivial decisions from the learning
+    algorithm through hard-coded decision making.
+  doc_id: arxiv:1809.07193
+  quote: 'We designed 165 macro actions for the Zerg-vs-Zerg SC2 full-game, as summarized in Table 1 (please
+    refer to Appendix-I for the full list). As explained above, the purpose of the macro actions are two-fold:
+    1. To encode the game’s intrinsic rules that are difficult to learn using only the trial-anderror
+    approach. 2. To hide trivial decisions from the learning algorithm by hard-coded decision making.'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c18
+  section: Scripted and hierarchical designs
+  claim: In TStarBot2 (Sun et al. 2018) the controllers are expert rules, with first-tier modules issuing
+    high-level macro-action commands and second-tier modules (Combat, Scout, Resource, Building) issuing
+    low-level micro actions.
+  doc_id: arxiv:1809.07193
+  quote: in this work we simply employed expert rules, with the intention of validating the proposed hierarchical
+    action set approach. As in Figure 4, each controller represents a module, organized in a way similar
+    to UAlbertaBot. The first tier modules (CombatStrategy, ProductionStrategy) only issue highlevel commands
+    (macro actions), while the second tier modules (Combat, Scout, Resource and Building) issue low-level
+    commands (micro actions).
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c21
+  section: Agents against the built-in AI
+  claim: Pang et al. (2018) report training on a single machine with 4 GPUs and 48 CPU threads, on a 64x64
+    map with restrictive units, and achieving a winning rate of more than 99 per cent against the difficulty
+    level-1 built-in AI.
+  doc_id: arxiv:1809.09095
+  quote: On a 64×64 map and using restrictive units, we train the agent on a single machine with 4 GPUs
+    and 48 CPU threads. We achieve a winning rate of more than 99% against the difficulty level-1 built-in
+    AI.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c22
+  section: Agents against the built-in AI
+  claim: Pang et al. (2018) report over 93 per cent winning rate against the most difficult non-cheating
+    built-in AI (level-7) within days, using curriculum transfer learning and a mixture of combat models.
+  doc_id: arxiv:1809.09095
+  quote: Through the curriculum transfer learning algorithm and a mixture of combat model, we can achieve
+    over 93% winning rate against the most difficult non-cheating built-in AI (level-7) within days.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c23
+  section: Agents against the built-in AI
+  claim: In Pang et al. (2018) the agent plays Protoss against a Terran built-in AI on the 64x64 map simple64,
+    with a maximum game length of 15 minutes.
+  doc_id: arxiv:1809.09095
+  quote: For simplicity, we set our agent’s race to Protoss and build-in AI’s race to Terran. But our
+    algorithms could generalize to any race against any other race. The map we used is the 64x64 map simple64
+    on SC2LE. We set the maximum length of each game to 15 minutes.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c24
+  section: Scripted and hierarchical designs
+  claim: 'In the Pang et al. (2018) architecture a controller selects a sub-policy every 8 seconds and
+    the sub-policy performs macro-actions every 1 second, with two sub-policies in the pool: a base network
+    for construction and unit production, and a battle policy.'
+  doc_id: arxiv:1809.09095
+  quote: controller selects one sub-policy every 8 seconds, and the sub-policy performs macro-actions
+    every 1 second. In the setup, we have two subpolicies in the sub-policy pool. One sub-policy controls
+    the construction of buildings and the production of units in the base, called base network. The other
+    sub-policy is responsible for battle, called battle policy.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c25
+  section: Scripted and hierarchical designs
+  claim: Pang et al. (2018) generate their macro-action space through data mining from trajectories of
+    experts, replacing the original action space.
+  doc_id: arxiv:1809.09095
+  quote: So we instead generate a macro-action space Aη which is obtained through data mining from trajectories
+    of experts. The original action space A is then replaced by the macro-action space Aη.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c26
+  section: Scripted and hierarchical designs
+  claim: Pang et al. (2018) report that on low difficulty levels the single-policy architecture can be
+    almost as good as the hierarchical one, but at high difficulty (level-7) the hierarchical architecture
+    is significantly better.
+  doc_id: arxiv:1809.09095
+  quote: We were surprised to find that on low difficulty levels, the single-policy architecture can be
+    almost as good as hierarchical architecture learning which means that macro-actions are effective
+    for training a good agent. However, when moving to high level of difficulty, the final performance
+    of the hierarchical architecture are significantly better than the single-policy architecture, as
+    shown in Fig. 4 (a), which is trained on difficulty level-7.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c27
+  section: Agents against the built-in AI
+  claim: Liu et al. (2022) report training on a single machine with 4 GPUs and 48 CPU threads and, on
+    a 64x64 map with restrictive units, a 99 per cent win rate against the difficulty level-1 built-in
+    AI.
+  doc_id: arxiv:2209.11553
+  quote: We train the agent on a single machine with 4 GPUs and 48 CPU threads. On a 64x64 map and using
+    restrictive units, we achieve a win rate of 99% against the difficulty level-1 built-in AI.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c28
+  section: Agents against the built-in AI
+  claim: Liu et al. (2022) report a 93 per cent win rate against the most difficult non-cheating built-in
+    AI (level-7) through curriculum transfer learning and a mixture of combat models.
+  doc_id: arxiv:2209.11553
+  quote: Through the curriculum transfer learning algorithm and a mixture of combat models, we achieve
+    a 93% win rate against the most difficult non-cheating level built-in AI (level-7).
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c29
+  section: Agents against the built-in AI
+  claim: Liu et al. (2022) report that with a final 3-layer hierarchical architecture and training tricks
+    they raised the win rate against the level-8, level-9 and level-10 built-in AIs to 96, 97 and 94 per
+    cent respectively.
+  doc_id: arxiv:2209.11553
+  quote: By a final 3-layer hierarchical architecture and applying significant tricks to train SC2 agents,
+    we increase the win rate against the level-8, level-9, and level-10 to 96%, 97%, and 94%, respectively.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c30
+  section: Agents against the built-in AI
+  claim: Liu et al. (2022) report, in their Table 7, that their earlier 2-layer agent reached win rates
+    of 0.74, 0.71 and 0.43 against level-8, level-9 and level-10 built-in AIs, versus 0.79, 0.87 and 0.86
+    for the 3-layer hierarchy trained against those levels.
+  doc_id: arxiv:2209.11553
+  quote: 'a win rate of 0.87 in 213 iterations on difficulty level-9, and a win rate of 0.86 in 636 iterations
+    on difficulty level-10. The comparison results are shown in Table 7. Difficult Level-8 Level-9 Level-10
+    Previous 2-layer 0.74 0.71 0.43 3-layer 0.79 0.87 0.86 Table 7: Training results using 3-layer hierarchy
+    against cheating-level AIs.'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c31
+  section: Agents against the built-in AI
+  claim: Liu et al. (2022) state that the level-8 built-in AI sees what their agent can see, level-9 gets
+    more resources than their agent, and level-10 (also called level-A) gets both advantages.
+  doc_id: arxiv:2209.11553
+  quote: the built-in AI of difficulty level-8 will see what our agent can see. The difficulty level-9
+    AI can get more resources than our agent. The built-in AI of difficulty level-10 (also called level-A)
+    can get both the advantage of level-8 and level-9.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c32
+  section: Agents against the built-in AI
+  claim: For the additional-map experiments of Liu et al. (2022), on Flat64 and Simple96 the agent race
+    was Protoss, the built-in AI race was Terran and the opponent difficulty was level-7.
+  doc_id: arxiv:2209.11553
+  quote: The maps we tested are Flat64 and Simple96. Flat64 is similar to Simple64, but the shape of the
+    map is square. Simple96 expands the map of Simple64 by 50 percent. The settings for training here
+    are the same as the settings in training for cheating difficulty levels. The agent race is Protoss,
+    and the built-in AI race is Terran. The difficulty of the opponent is level-7.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c33
+  section: Compute and training
+  claim: 'Liu et al. (2022) compare with TStarBots: Sun''s TStarBots (Z vs. Z, AbyssalReef) reached 0.99
+    at level-7 with 3840 CPU cores, while their agent (P vs. T, Simple64) reached 0.93 at level-7 with
+    48 CPU cores.'
+  doc_id: arxiv:2209.11553
+  quote: 'Setting Map Level-7 CPU cores Sun’s Z vs. Z AbyssalReef 0.99 3840 Ours P vs. T Simple64 0.93
+    48 Table 2: Comparison with TStarBots.'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c34
+  section: Scripted and hierarchical designs
+  claim: Liu et al. (2022) say their work uses less human knowledge than TStarBots because TStarBots use
+    humans to build macro-actions, whereas they mine macro-actions from experts' replays.
+  doc_id: arxiv:2209.11553
+  quote: In this section, we discuss the differences between our work and Sun’s work (TStarBots). Our
+    work uses less human knowledge compared to theirs in two ways. First, they use humans to build macro-actions,
+    which is costly. On the contrary, we mine macro-actions from experts’ replays.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c35
+  section: Scripted and hierarchical designs
+  claim: Liu et al. (2022) report that on difficulty level-2 a single-policy architecture can be almost
+    as good as their hierarchical architecture, but at level-7 the hierarchical architecture is significantly
+    better.
+  doc_id: arxiv:2209.11553
+  quote: find that on difficulty level-2, the single-policy architecture can be almost as good as the
+    hierarchical architecture, which means that macro actions are effective for training a good policy.
+    However, when moving to the high level of difficulty (level-7), the final performance of the hierarchical
+    architecture is significantly better than the single-policy architecture
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c36
+  section: Scripted and hierarchical designs
+  claim: Liu et al. (2022) report that when training against the cheating difficulty levels (level-8 to
+    level-10), both the 3-layer hierarchy and the win/loss reward were important, and using only one of
+    the two reduced performance.
+  doc_id: arxiv:2209.11553
+  quote: We find that when training on cheating difficulties levels, both the 3-layer hierarchy and win/loss
+    reward are important for training an effective agent. Using only one technique will cause less performance
+    than before
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c38
+  section: Agents against the built-in AI
+  claim: Han et al. (2020) report that in imitation learning a simple importance sampling configuration
+    raised the agent's win-rate against the Elite-bot from 68 to 85 per cent, and that the 90 per cent
+    figure came from further fine-tuning on data with higher MMR.
+  doc_id: arxiv:2011.13729
+  quote: Using a simple importance sampling configuration will increase the win-rate of the agent against
+    the Elite-bot from 68% to 85% (90% win-rate mentioned in introduction is achieved by further fine-tuning
+    the model on data with higher MMR).
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c39
+  section: Compute and training
+  claim: Han et al. (2020) report that the TStarBot-X formal league training experiment used 144 NVIDIA
+    V100 GPUs and 13,440 CPU cores on Tencent Cloud and lasted 57 days.
+  doc_id: arxiv:2011.13729
+  quote: In our experiments, the full scale of computational resources contains 144 NVDIA v100 GPUs and
+    13,440 CPU cores on Tencent Cloud. This section includes comprehensive experimental results, including
+    studies of one formal league training experiment with full computation scale that lasts for 57 days
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c40
+  section: Compute and training
+  claim: Han et al. (2020) chose the TStarBot-X imitation model after 43 hours of imitation learning,
+    fine-tuned it on 1500 human replays with a player MMR above 6200, and report the resulting model wins
+    90 per cent against the Elite-bot.
+  doc_id: arxiv:2011.13729
+  quote: We choose a model after 43 hours of imitation learning, which shows the best testing performance
+    against the Elite-bot, and then we fine-tune this model on 1500 human replays with at least one human
+    player’s MMR above 6200. The obtained model, with a win-rate of 90% against the Elite-bot, servers
+    as a standard baseline supervised agent
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c41
+  section: Interfaces
+  claim: Han et al. (2020) built TStarBot-X on an early version of PySC2, extended to expose more information
+    such as unit attributes, game status, technology tree and version control.
+  doc_id: arxiv:2011.13729
+  quote: Our work is based on an early version of PySC2, with extensions to expose more interfaces to
+    fetch information like unit attributes, game status, technology tree, and version control, etc.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c42
+  section: Agents against the built-in AI
+  claim: Wang et al. (2020, SCC) report that their final supervised model beats the built-in elite bot
+    with a 97 per cent win rate consistently.
+  doc_id: arxiv:2012.13169
+  quote: The best result can be obtained with large dataset training with large batch size and fine tuning
+    with small dataset of high quality replays. In the end, the supervised learning model can beat the
+    built-in elite bot with 97% win rate consistently.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c43
+  section: Agents against the built-in AI
+  claim: In Table 1 of Wang et al. (2020, SCC), win rates of the final supervised model out of 100 matches
+    on the map Triton were 0.97 against the elite bot and 0.29 against the CheatInsane bot in TvT, 0.91
+    and 0.10 in TvP, and 0.95 and 0.11 in TvZ.
+  doc_id: arxiv:2012.13169
+  quote: 'Table 1. Win rates (out of 100 matches) of the final supervised model versus the built-in elite
+    bot and the CheatInsane bot, on three different maps: Triton, KairosJunction and Catalyst. Catalyst
+    is an old map before 2018 season 2 not included in the dataset and thus not seen during training.
+    The elite bot is the strongest built-in non-cheating AI, and the CheatInsane bot is the strongest
+    built-in AI that cheats in vision and resources, i.e., having full vision on the whole map and resource
+    harvest boosting. TvT TvP TvZ Map Elite CheatInsane Elite CheatInsane Elite CheatInsane Triton 0.97
+    0.29 0.91 0.10 0.95 0.11'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c45
+  section: Compute and training
+  claim: Wang et al. (2020, SCC) report that their first main agent, initialized from the supervised model,
+    was trained longest, for about 58 days.
+  doc_id: arxiv:2012.13169
+  quote: Main agent 1 was the first main agent, initialized with the supervised model, and was trained
+    longest for about 58 days.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c46
+  section: Agents against the built-in AI
+  claim: Wang et al. (2020, SCC) say in their related work that RL has been used for the full game combined
+    with hand-crafted rules, and that although some such bots beat the built-in AI none of the early work
+    reached competitive human level.
+  doc_id: arxiv:2012.13169
+  quote: Most recently, reinforcement learning was used to play the full game, combined with hand-crafted
+    rules (Sun et al., 2018; Lee et al., 2018; Pang et al., 2019). Even though some of the bots successfully
+    beat the game built-in AI (Sun et al., 2018; Pang et al., 2019), none of the early work reached competitive
+    human level.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c47
+  section: Agents against the built-in AI
+  claim: The abstract of JEV-Star (arxiv:2609.27331) reports that the controller, combining fast JEV action
+    selection with persistent GPT-6 planning, wins four full games at Lv5 to Lv7, including two Lv7 victories
+    with different seeds, against built-in AI the authors call the strongest non-cheating.
+  doc_id: arxiv:2609.27331
+  quote: We present JEV-Star, a StarCraft II controller that defeats the strongest non-cheating built-in
+    AI, Lv7, by combining fast JEV action selection with persistent GPT-6 planning. The combined system
+    wins four full games at Lv5--Lv7, including two Lv7 victories with different seeds
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c48
+  section: Compute and training
+  claim: The JEV-Star abstract (arxiv:2609.27331) reports a mean estimated model cost of about USD 3.71
+    per game across those full games, of which USD 0.15 for JEV and USD 3.56 for GPT-6.
+  doc_id: arxiv:2609.27331
+  quote: 'Mean estimated model cost across these games is USD~3.71 per game: USD~0.15 for JEV and USD~3.56
+    for GPT-6.'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c49
+  section: Interfaces
+  claim: The abstract of LLM-PySC2 (arxiv:2411.05348) says LLMs cannot interface with the hundreds of
+    actions of the pysc2 backend and lack native multi-agent support, which motivated its LLM-PySC2 environment.
+  doc_id: arxiv:2411.05348
+  quote: To address issues that LLMs cannot interface with the hundreds of actions of the pysc2 backend
+    and the lack of native support for multi-agent (MA) collaboration, we propose the LLM-PySC2 environment.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c50
+  section: Agents against the built-in AI
+  claim: The abstract of "Multi-Agent Hierarchical Decision Optimization Method Based on Curriculum Learning"
+    reports a win rate of over 93 per cent against the level 7 built-in AI in the full-length game of
+    StarCraft II.
+  doc_id: s2:297b209f9eac50f30cdeff43bdd278c4f2eddbe1
+  quote: The algorithm is validated in the full-length game of StarCraft II. When playing against the
+    built-in AI of level 7 difficulty, it achieved a win rate of over 93%.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true

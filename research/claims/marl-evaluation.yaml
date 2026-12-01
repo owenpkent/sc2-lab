@@ -1,0 +1,588 @@
+slug: marl-evaluation
+open_questions:
+- Gorsane 2022 report that re-running the Samvelyan 2019 comparison on a 6-map subset (two easy, medium
+  and hard) of the original 14 maps changes the conclusion to no difference between VDN and QMIX; not
+  carried as a claim because the quote does not itself name SMAC.
+- 'Whether most of the 14 popular SMAC maps had converged to a win rate near 100 per cent by 2021 (Gorsane
+  2022): the quoted passage says only maps used in prior work, without naming SMAC.'
+- Singh 2023 give 33.8% to 31% for the tendency to display a measure of spread (figures 4c and 4d), but
+  the quoted sentence does not say which share these are; the figure legends suggest the share of papers
+  with no measure of spread (33.8% of 2016-2021 papers, 31.0% of 2022 papers). No percentage is stated
+  in a claim.
+- Counts of papers per reporting item in Gorsane 2022 (appendix checklist of items such as reporting the
+  independent runs or the measure of spread) are in a table whose text layer is garbled, so no per-item
+  counts are stated.
+- Exact share of the 75 papers in Gorsane 2022 that report confidence intervals, standard deviations or
+  IQR is in Figure 3 and is not readable in the text layer; only the one-third with no uncertainty quantification
+  is claimed.
+- 'Full texts wanted: Colas et al. 2018 (How Many Random Seeds, statistical power) and Henderson et al.
+  2018 (Deep RL that Matters), cited by both MARL papers for run-count and significance-test guidance;
+  Papoudakis et al. 2021 (benchmarking MARL, EPyMARL); Ellis et al. 2022 (SMACv2). None is in the cache.'
+- Whether a stratified bootstrap over tasks and runs is valid for SMAC win rates (a bounded binary-outcome
+  metric) and for a single map (M = 1) is not discussed in the cached text read; Agarwal 2021 treat normalised
+  scores across many tasks.
+- No cached paper gives a recommended number of games per run or per opponent for win-rate estimates against
+  built-in AIs; the 32 evaluation episodes per interval in Gorsane 2022 is a default for their protocol
+  only.
+- Singh 2023 per-year percentages for aggregation functions (figure 4a and 4b) are in figure labels and
+  are not claimed.
+- 'Whether Agarwal 2021 recommend a number of bootstrap resamples: the text layer shows 2000, 50,000 and
+  200,000 resamples in different figure captions and appendices, so none is claimed as a recommendation.'
+- The off-topic cached documents (computer-use agents, V2X, blood glucose, drone coordination, dormant
+  neurons, primacy bias, sparse training and similar) were skipped as out of scope; arxiv:2605.08261 (Computer
+  Use at the Edge of the Statistical Precipice) is an abstract-only 2026 paper on a different domain.
+claims:
+- id: c1
+  section: Runs and seeds
+  claim: Agarwal 2021 present three statistical tools for improving experimental reporting that they describe
+    as easily applicable with 3-10 runs per task.
+  value: 3-10
+  unit: runs per task
+  doc_id: arxiv:2108.13264
+  quote: As a practical solution that is easily applicable with 3-10 runs per task, we identify three
+    statistical tools (Table 1) for improving the quality of experimental reporting.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c2
+  section: Runs and seeds
+  claim: Agarwal 2021 report, from 95% confidence intervals on sample medians for a varying number of
+    runs in their Atari 100k case study, that the number of runs needed is closer to 50-100 than to the
+    20 or 30 that folk wisdom suggests, which they call far too many to be computationally feasible for
+    most research projects.
+  doc_id: arxiv:2108.13264
+  quote: While claiming improvements with 3 or fewer runs may naturally raise eyebrows, folk wisdom in
+    experimental RL suggests that 20 or 30 runs are enough. By calculating 95% conﬁdence interval6 on
+    sample medians for a varying number of runs (Figure 2, right), we ﬁnd that this number is closer to
+    50–100 runs in Atari 100k – far too many to be computationally feasible for most research projects.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c3
+  section: Runs and seeds
+  claim: Agarwal 2021 report that percentile bootstrap confidence intervals gave good interval estimates
+    for as few as N = 10 runs for both median and IQM scores, judged on Atari 100k by comparing nominal
+    95% coverage to true coverage.
+  doc_id: arxiv:2108.13264
+  quote: in Atari 100k for variable N, by comparing the nominal coverage of 95% to the “true” coverage
+    from the estimated CIs (Figure 6) for different bootstrap methods (see [30] and Appendix A.5). We
+    ﬁnd that percentile CIs provide good interval estimates for as few as N = 10 runs for both median
+    and IQM scores (Section 4.3).
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c4
+  section: Runs and seeds
+  claim: The Gorsane 2022 appendix reports that authors used 10 to 20 runs in the StarCraft unit micromanagement
+    environment but, since StarCraft II (SMAC) emerged, tend to use only around 5 independent runs.
+  doc_id: arxiv:2209.10485
+  quote: The authors used to employ 10 to 20 runs in the Unit Micromanagement version of the StarCraft
+    environment, but since StarCraft II (SMAC) emerged, authors tend to use only around 5 independent
+    runs.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c5
+  section: Runs and seeds
+  claim: Gorsane 2022 list 10 independent training runs as the default in their proposed standardised
+    evaluation protocol for cooperative MARL, citing Agarwal et al. (2022) as the source of that number.
+  value: 10
+  unit: independent training runs
+  doc_id: arxiv:2209.10485
+  quote: 'A Standardised Performance Evaluation Protocol for Cooperative MARL Input: Environments with
+    tasks t from a set T . Algorithms a ∈A, including baselines and novel work. 1. Evaluation parameters
+    – defaults • Number of training timesteps, T = 2 million (off-policy), T = 20 million (on-policy).
+    • Number of independent training runs, R = 10 (from Agarwal et al. (2022))'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c6
+  section: Runs and seeds
+  claim: Gorsane 2022 list as further defaults in their proposed protocol 32 independent evaluation episodes
+    per evaluation interval, with evaluation intervals at every 10000 timesteps.
+  doc_id: arxiv:2209.10485
+  quote: 1. Evaluation parameters – defaults • Number of training timesteps, T = 2 million (off-policy),
+    T = 20 million (on-policy). • Number of independent training runs, R = 10 (from Agarwal et al. (2022))
+    • Number of independent evaluation episodes per interval, E = 32. • Evaluation intervals, i ∈I, at
+    every 10000 timesteps.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c7
+  section: Runs and seeds
+  claim: Gorsane 2022 state that the computational requirements of MARL research often make it prohibitively
+    difficult to run many independent experiments to properly quantify uncertainty.
+  doc_id: arxiv:2209.10485
+  quote: 'Recommendations – Standardised statistical tooling and uncertainty estimation including detailed
+    reporting: As mentioned before, the computational requirements in MARL research often make it prohibitively
+    difﬁcult to run many independent experiments to properly quantify uncertainty.'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c8
+  section: Runs and seeds
+  claim: Singh 2023 state that SMAC-v2 can still be computationally expensive when conforming to the number
+    of runs outlined in Agarwal 2021 and Gorsane 2022, because it relies on a full-fledged video game
+    as a back end.
+  doc_id: arxiv:2312.08463
+  quote: although SMAC-v2 does resolve the limitations of SMAC-v1 w.r.t. generalisation and overfitting,
+    it can still be computationally expensive to conform to the required number of runs outlined in works
+    like (Agarwal et al. 2022; Gorsane et al. 2022) as it relies on a full-fledged video game as a back
+    end.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c9
+  section: Aggregate metrics
+  claim: Agarwal 2021 argue that among prevalent aggregate measures the mean can be easily dominated by
+    performance on a few outlier tasks, while the median has high variability and is unchanged by zero
+    performance on nearly half of the tasks.
+  doc_id: arxiv:2108.13264
+  quote: Among prevalent aggregate measures, mean can be easily dominated by performance on a few outlier
+    tasks, while median has high variability and zero performance on nearly half of the tasks does not
+    change it.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c10
+  section: Aggregate metrics
+  claim: Agarwal 2021 recommend the interquartile mean (IQM), also called the 25% trimmed mean, which
+    discards the bottom and top 25% of the runs and averages the remaining 50%.
+  doc_id: arxiv:2108.13264
+  quote: we recommend using the interquartile mean (IQM). Also called 25% trimmed mean, IQM discards the
+    bottom and top 25% of the runs and calculates the mean score of the remaining 50% runs
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c11
+  section: Aggregate metrics
+  claim: Agarwal 2021 argue that median is more robust to outliers than IQM but at the expense of statistical
+    efficiency, which they call crucial in the few-run regime, and that IQM gives much smaller confidence
+    intervals and can detect a given improvement with far fewer runs.
+  doc_id: arxiv:2108.13264
+  quote: 'While median is more robust to outliers than IQM, this robustness comes at the expense of statistical
+    efﬁciency, which is crucial in the few-run regime: IQM results in much smaller CIs (Figure 2 (right)
+    and 6) and is able to detect a given improvement with far fewer runs (Figures 4 and A.15).'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c12
+  section: Aggregate metrics
+  claim: Agarwal 2021 recommend the optimality gap, the amount by which the algorithm fails to meet a
+    minimum score of 1.0, as a robust alternative to the mean.
+  doc_id: arxiv:2108.13264
+  quote: 'As a robust alternative to mean, we recommend using the optimality gap: the amount by which
+    the algorithm fails to meet a minimum score of γ = 1.0 (orange region in Figure 8).'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c13
+  section: Aggregate metrics
+  claim: Agarwal 2021 describe the average probability of improvement as showing how likely it is for
+    algorithm X to outperform algorithm Y on a randomly selected task.
+  doc_id: arxiv:2108.13264
+  quote: If one is interested in knowing how robust an improvement from an algorithm X over an algorithm
+    Y is, another possible metric to consider is the average probability of improvement – this metric
+    shows how likely it is for X to outperform Y on a randomly selected task.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c14
+  section: Aggregate metrics
+  claim: Agarwal 2021 note that the average probability of improvement, built from the probability that
+    X is better than Y on each task m, unlike IQM and optimality gap does not account for the size of
+    improvement.
+  doc_id: arxiv:2108.13264
+  quote: where P (Xm > Ym) (Equation A.2) is the probability that X is better than Y on task m. Note that,
+    unlike IQM and optimality gap, this metric does not account for the size of improvement.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c15
+  section: Aggregate metrics
+  claim: Gorsane 2022 recommend, for aggregating across tasks within an environment, the tools proposed
+    by Agarwal et al. (2022), in particular the inter-quartile mean (IQM) with 95% stratified bootstrap
+    confidence intervals, and recommend the mean with 95% confidence intervals at each evaluation interval
+    for quantifying uncertainty.
+  doc_id: arxiv:2209.10485
+  quote: To quantify uncertainty, we recommend using the mean with 95% conﬁdence intervals (CIs) at each
+    evaluation interval (computed over independent evaluation runs), and when aggregating across tasks
+    within an environment, we recommend using the tools proposed by Agarwal et al. (2022), in particular,
+    the inter-quartile mean (IQM) with 95% stratiﬁed Bootstrap CIs.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c16
+  section: Aggregate metrics
+  claim: Gorsane 2022 specify in their proposed protocol that IQM and optimality gap with 95% stratified
+    bootstrap CIs, probability of improvement scores and performance profiles be used to compare algorithms,
+    using the tools proposed by Agarwal et al. (2022).
+  doc_id: arxiv:2209.10485
+  quote: Compute the IQM and optimality gap with 95% stratiﬁed Bootstrap CIs, probability of improvement
+    scores and performance proﬁles, to compare the algorithms, using the tools proposed by Agarwal et
+    al. (2022).
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c17
+  section: Intervals and uncertainty
+  claim: Agarwal 2021 argue for reporting aggregate performance measures as interval estimates via stratified
+    bootstrap confidence intervals rather than point estimates.
+  doc_id: arxiv:2108.13264
+  quote: Speciﬁcally, we argue for reporting aggregate performance measures using interval estimates via
+    stratiﬁed bootstrap conﬁdence intervals, as opposed to point estimates.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c18
+  section: Intervals and uncertainty
+  claim: Agarwal 2021 conclude that in the few-run regime point estimates are unlikely to give definitive
+    answers to whether the same conclusions would be drawn if the algorithm were re-evaluated with a different
+    set of runs.
+  doc_id: arxiv:2108.13264
+  quote: 'We conclude that in the few-run regime, point estimates are unlikely to provide deﬁnitive answers
+    to the question: “Would we draw the same conclusions were we to re-evaluate our algorithm with a different
+    set of runs?”'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c19
+  section: Intervals and uncertainty
+  claim: Agarwal 2021 recommend confidence intervals and effect sizes for measuring uncertainty, and say
+    they avoid statistical significance tests because of their dichotomous nature and common misinterpretations.
+  doc_id: arxiv:2108.13264
+  quote: we recommend using conﬁdence intervals for measuring the uncertainty in results and showing effect
+    sizes (e.g., performance improvements over baseline) that are compatible with the given data. Furthermore,
+    we emphasize using statistical thinking but avoid statistical signiﬁcance tests (e.g., p-value < 0.05)
+    because of their dichotomous nature (signiﬁcant vs. not signiﬁcant) and common misinterpretations
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c20
+  section: Intervals and uncertainty
+  claim: Agarwal 2021 recommend performance profiles when scores vary widely between tasks and may be
+    heavy-tailed, multimodal or have outliers, because point estimates and interval estimates of mean
+    and median then paint an incomplete picture.
+  doc_id: arxiv:2108.13264
+  quote: Most deep RL benchmarks yield scores that vary widely between tasks and may be heavy-tailed,
+    multimodal, or possess outliers (e.g., Figure A.14). In this regime, both point estimates, such as
+    mean and median scores, and interval estimates of these quantities paint an incomplete picture of
+    an algorithm’s performance [24, Section 3]. Instead, we recommend the use of performance proﬁles [26],
+    commonly used in benchmarking optimization software.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c21
+  section: Intervals and uncertainty
+  claim: Agarwal 2021 state that performance profiles, which show the whole set of normalized scores,
+    reveal performance variability across tasks much better than interval estimates of aggregate metrics.
+  doc_id: arxiv:2108.13264
+  quote: By representing the entire set of normalized scores x1:M,1:N visually, performance proﬁles reveal
+    performance variability across tasks much better than interval estimates of aggregate metrics.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c22
+  section: Intervals and uncertainty
+  claim: Gorsane 2022 describe the stratified bootstrap confidence interval that Agarwal et al. (2022)
+    recommend for RL as resampling with replacement from M tasks each having N runs, repeated as many
+    times as needed to approximate the sampling distribution of the statistic.
+  doc_id: arxiv:2209.10485
+  quote: In particular, for RL, Agarwal et al. (2022) recommend computing stratiﬁed bootstrap conﬁdence
+    intervals, where instead of only using the original set of data to calculate conﬁdence intervals,
+    the data is resampled with replacement from M tasks, each having N runs. This process is repeated
+    as many times as needed to approximate the sampling distribution of the statistic being calculated.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c23
+  section: Audits of published practice
+  claim: Agarwal 2021 state that most published results on deep RL benchmarks compare point estimates
+    of aggregate performance such as mean and median scores across tasks, ignoring the statistical uncertainty
+    implied by a finite number of training runs.
+  doc_id: arxiv:2108.13264
+  quote: Most published results on deep RL benchmarks compare point estimates of aggregate performance
+    such as mean and median scores across tasks, ignoring the statistical uncertainty implied by the use
+    of a ﬁnite number of training runs.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c24
+  section: Audits of published practice
+  claim: Agarwal 2021 state that, beginning with the Arcade Learning Environment, the shift toward computationally
+    demanding benchmarks has led to evaluating only a small number of runs per task, which exacerbates
+    the statistical uncertainty in point estimates.
+  doc_id: arxiv:2108.13264
+  quote: Beginning with the Arcade Learning Environment (ALE), the shift towards computationally-demanding
+    benchmarks has led to the practice of evaluating only a small number of runs per task, exacerbating
+    the statistical uncertainty in point estimates.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c25
+  section: Audits of published practice
+  claim: Gorsane 2022 report a meta-analysis of 75 papers accepted for publication from 2016 to 2022 on
+    evaluation in cooperative MARL, and say it brought to light worrying trends.
+  value: 75
+  unit: papers
+  doc_id: arxiv:2209.10485
+  quote: By conducting a detailed meta-analysis of prior work, spanning 75 papers accepted for publication
+    from 2016 to 2022, we bring to light worrying trends that put into question the true rate of progress.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c26
+  section: Audits of published practice
+  claim: In their MARL meta-analysis Gorsane 2022 find considerable variability in the aggregation and
+    uncertainty methods used, with little indication of standardisation, and a complete absence of proper
+    uncertainty quantification from one third of published papers.
+  doc_id: arxiv:2209.10485
+  quote: In Figure 3 (a)-(c), we investigate the use of statistical aggregation and uncertainty quantiﬁcation
+    methods in MARL. We ﬁnd considerable variability in the methods used, with little indication of standardisation.
+    Perhaps more concerning is a complete absence of proper uncertainty quantiﬁcation from one third of
+    published papers.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c27
+  section: Audits of published practice
+  claim: Gorsane 2022 report that 26 out of 75 studies in their MARL meta-analysis did not mention the
+    measure of spread at all, in some cases because performance was measured over only one run and in
+    other cases because of a lack of reported details.
+  value: 26
+  unit: studies out of 75
+  doc_id: arxiv:2209.10485
+  quote: In our study, we discovered that 26 out of 75 studies did not mention the measure of spread at
+    all. In some cases this resulted from when performance is only measured over one run, in other cases
+    this is due to a lack of reported details within a paper.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c28
+  section: Audits of published practice
+  claim: Gorsane 2022 report that many MARL papers omit the exact evaluation interval and the exact number
+    of independent evaluation runs, and that the number of independent training runs used in published
+    work shows no clear standard.
+  doc_id: arxiv:2209.10485
+  quote: Speciﬁcally, in (d), we ﬁnd many papers omit details on the exact evaluation interval used, and
+    in (e), a similar trend in omission regarding the exact number of independent evaluation runs used.
+    Finally, in Figure 3 (f), we plot the number of independent runs used during training, showing no
+    clear standard.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c29
+  section: Audits of published practice
+  claim: Singh 2023 treat the dataset compiled by Gorsane 2022 as the historical trends of MARL evaluation
+    and compare it with a new dataset of 29 papers from April 2022 to December 2022.
+  value: 29
+  unit: papers
+  doc_id: arxiv:2312.08463
+  quote: we treat the original dataset compiled by (Gorsane et al. 2022) as the historical trends of MARL
+    evaluation and compare this to recent developments since the original publication. We compile a new
+    dataset from the period of April 2022 to December 2022 which covers 29 papers.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c30
+  section: Audits of published practice
+  claim: Singh 2023 report that their analysis shows many of the worrying trends in MARL performance reporting
+    remain, including omission of uncertainty quantification and of relevant evaluation details.
+  doc_id: arxiv:2312.08463
+  quote: Our analysis shows that many of the worrying trends in performance reporting remain. This includes
+    the omission of uncertainty quantification, not reporting all relevant evaluation details and a narrowing
+    of algorithmic development classes.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c31
+  section: Audits of published practice
+  claim: Singh 2023 state, comparing their figures 4c and 4d, that the tendency to display a measurement
+    of spread has not meaningfully changed.
+  doc_id: arxiv:2312.08463
+  quote: From figures 4c and 4d, it is clear that the tendency to display a measurement of spread has
+    not meaningfully changed going from 33.8% to 31% respectively.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c32
+  section: SMAC specifics
+  claim: Gorsane 2022 re-analysed SMAC results from five independent runs of IQL, COMA, VDN and QMIX on
+    14 maps, using the public data from the original SMAC analysis by Samvelyan 2019.
+  doc_id: arxiv:2209.10485
+  quote: we redo the original analysis performed by Samvelyan et al. (2019a), using the authors’ exact
+    experimental data that was made publicly available4, containing ﬁve independent runs for IQL (Tampuu
+    et al., 2015a), COMA (Foerster et al., 2018a), VDN (Sunehag et al., 2017) and QMIX (Rashid et al.,
+    2018a) on 14 SMAC maps.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c34
+  section: SMAC specifics
+  claim: Gorsane 2022 report that although environments like SMAC and MPE offer many testing scenarios,
+    it is typical for papers to use only a small number of them in reported experiments.
+  doc_id: arxiv:2209.10485
+  quote: As shown in Figure 4 (c), although environments like SMAC and MPE offer many different testing
+    scenarios, it is typical for papers to only use a small number of these in their reported experiments.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c36
+  section: SMAC specifics
+  claim: Singh 2023 state, citing Gorsane 2022, that because SMAC has many scenarios authors often use
+    a subset to reduce compute time, which produces misleading aggregate performance.
+  doc_id: arxiv:2312.08463
+  quote: Due to the large number of scenarios in SMAC, authors will often use a subset of the scenarios
+    to reduce compute time which produces misleading aggregate performance (Gorsane et al. 2022).
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c37
+  section: SMAC specifics
+  claim: Singh 2023 report that they observe a trend towards more difficult scenarios in SMAC-v1.
+  doc_id: arxiv:2312.08463
+  quote: Promisingly, we do observe a trend towards more difﬁcult scenarios in SMAC-v1, which if continued
+    into SMAC-v2 (Ellis et al. 2022) will encourage novel algorithmic development.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true

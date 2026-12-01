@@ -1,0 +1,145 @@
+{
+ "slug": "sc2-full-game-builtin",
+ "date": "2026-12-01",
+ "seeds": [
+  {
+   "source": "arxiv",
+   "query": "ti:\"StarCraft II\" AND ti:\"New Challenge\"",
+   "max_docs": 4,
+   "found": 1,
+   "stored": 1,
+   "new": 1
+  },
+  {
+   "source": "arxiv",
+   "query": "ti:TStarBots",
+   "max_docs": 4,
+   "found": 2,
+   "stored": 2,
+   "new": 1
+  },
+  {
+   "source": "arxiv",
+   "query": "ti:\"full-length game\" AND ti:StarCraft",
+   "max_docs": 6,
+   "found": 2,
+   "stored": 2,
+   "new": 1
+  },
+  {
+   "source": "arxiv",
+   "query": "abs:\"StarCraft II\" AND abs:\"built-in AI\" AND abs:\"full game\"",
+   "max_docs": 10,
+   "found": 2,
+   "stored": 2,
+   "new": 1
+  },
+  {
+   "source": "arxiv",
+   "query": "abs:\"StarCraft II\" AND abs:\"macro-action\"",
+   "max_docs": 6,
+   "found": 2,
+   "stored": 2,
+   "new": 0
+  },
+  {
+   "source": "openalex",
+   "query": "StarCraft II full game reinforcement learning built-in AI difficulty",
+   "max_docs": 8,
+   "found": 8,
+   "stored": 8,
+   "new": 3
+  },
+  {
+   "source": "semanticscholar",
+   "query": "StarCraft II full game agent defeats built-in AI hierarchical reinforcement learning",
+   "max_docs": 10,
+   "found": 7,
+   "stored": 5,
+   "new": 1
+  },
+  {
+   "source": "semanticscholar",
+   "query": "StarCraft II learning environment PySC2 interface",
+   "max_docs": 6,
+   "found": 6,
+   "stored": 3,
+   "new": 2
+  }
+ ],
+ "found": 30,
+ "new": 10,
+ "duplicates": 15,
+ "excluded_no_text": 5,
+ "complete": true,
+ "docs_total": 13,
+ "fulltext": 2,
+ "abstract_only": 11,
+ "docs": {
+  "arxiv:2609.27331": {
+   "tier": "preprint",
+   "kind": "abstract",
+   "sha256": "cb47954df4e28070de88f25811449ba3238ea7ca4e26b8cee3a19626c13c91d3"
+  },
+  "arxiv:2411.05348": {
+   "tier": "preprint",
+   "kind": "abstract",
+   "sha256": "34a2fe73d9eb9bc958d5f70808862ab08530667fcf961963f52082ca11e20ee2"
+  },
+  "arxiv:2011.13729": {
+   "tier": "preprint",
+   "kind": "fulltext",
+   "sha256": "36bd275cb38b9400eaab2b426e0637ba07f791db7f4ca2178d3865b296bad793"
+  },
+  "arxiv:1809.07193": {
+   "tier": "preprint",
+   "kind": "abstract",
+   "sha256": "8a21922d0551baf34ffcd3784d34a5040ca28d8d30fe25a64d2c6f90c09f7023"
+  },
+  "arxiv:1708.04782": {
+   "tier": "preprint",
+   "kind": "abstract",
+   "sha256": "89ba97b995f2d45bf93a11e7eed260e8c892db4213ebc7e36709497f167c8730"
+  },
+  "s2:70e81e1c1734c6ad11513f1dfa17454da7c672ce": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "ab15c59bee1aa5f7ab6f89ba5e847381d9c0a2f4a7d9082eadbac8d910f78ceb"
+  },
+  "s2:297b209f9eac50f30cdeff43bdd278c4f2eddbe1": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "64aa433a12c5e13fe50975fa2df27d9120be86e800989f3459c722e25afad910"
+  },
+  "arxiv:2209.11553": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "6c29832152fc9f7546af38a52e89d216760df0f19622da443eb4a25b2c108407"
+  },
+  "arxiv:2012.13169": {
+   "tier": "primary",
+   "kind": "fulltext",
+   "sha256": "142f011cb1ad415918716e72fe0ad4c6df578285392d4298dfa6a88313e37b0b"
+  },
+  "arxiv:1906.02671": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "fa867892d91b95a48ae50573d291ef5d01d5b1f87ab1a94c9709454c395a3d0b"
+  },
+  "arxiv:1804.00810": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "2da4eccf87ab2ce93f9c15aad07833c931d2b03d09de112881f152ec0d0db0c9"
+  },
+  "arxiv:1809.09095": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "983076998a58eec5d39f116595daab88057328eabaa45f30214fc83cb9c6dd93"
+  },
+  "openalex:W2031748952": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "c1e4e8a576ad1c98f0c2a4aa4111ea6c14b5b8c868d3855f491661a5c43e8569"
+  }
+ }
+}

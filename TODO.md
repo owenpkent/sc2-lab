@@ -33,7 +33,15 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
   (Algorithms, SMAC meta-analysis) cached from their open-access PDFs (Owen's OK, 2026-12-01) and
   run through a claims round. Their tables are mostly too garbled in the text layer to quote; the
   gaps are in each page's open questions.
-- [x] Ran `smac-testbeds`: [65 checked claims](docs/research/smac-testbeds.md) on SMAC, SMACv2 and SMAX.
+- [x] Ran `smac-testbeds`: [92 checked claims](docs/research/smac-testbeds.md) on SMAC, SMACv2, SMAX,
+  SMAClite, MAPPO on SMAC, SMAC+, HLSMAC and StarCraft+.
+- [x] Ran `sc2-full-game-builtin`: [45 checked claims](docs/research/sc2-full-game-builtin.md) on
+  SC2LE, TStarBots, Pang 2018, Liu 2022, TStarBot-X and SCC against the built-in AI.
+- [x] Ran `marl-evaluation`: [35 checked claims](docs/research/marl-evaluation.md) from Agarwal 2021,
+  Gorsane 2022 and Singh 2023.
+- [ ] AlphaStar Nature supplementary (PFSP exponent, pseudocode): not on arXiv; needs Owen's OK to
+  download.
+- [ ] No cached source covers python-sc2 (burnysc2) as an interface; its docs are grey sources only.
 - [x] First sweep note: [existing code and materials](notes/sweeps/existing_work_2026-11-30.md).
 - [ ] Decide on ares-sc2 (MIT, but requires GPL-3.0 cython-extensions-sc2) before any bot upload.
 

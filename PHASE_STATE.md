@@ -10,9 +10,12 @@ KEEP TO ROUGHLY ONE SCREEN. Amend "Current state" in place; rotate superseded pa
 (`bots/protoss_macro.py`), local runner, AI Arena ladder entry, tests. AlphaStar claims in
 [docs/prior-art.md](docs/prior-art.md) are verified against the author manuscript. A research pipeline
 adapted from Owen's synapse repo ([research/README.md](research/README.md)) makes claim-checked pages;
-two questions have run through all rounds: [alphastar-league](docs/research/alphastar-league.md)
-(66 claims) and [smac-testbeds](docs/research/smac-testbeds.md) (65 claims). Together they point to
-SMAX on the GPU as the first MARL testbed. An existing-work sweep is in
+four questions have run through all rounds: [alphastar-league](docs/research/alphastar-league.md)
+(66 claims), [smac-testbeds](docs/research/smac-testbeds.md) (92 claims),
+[sc2-full-game-builtin](docs/research/sc2-full-game-builtin.md) (45 claims) and
+[marl-evaluation](docs/research/marl-evaluation.md) (35 claims). They point to SMAX on the GPU as the
+first MARL testbed, show full-game agents beating the built-in AI up to level 10 with scripted macro
+plus learned parts, and give the reporting standard (IQM, stratified bootstrap intervals) for B1. An existing-work sweep is in
 [notes/sweeps/](notes/sweeps/existing_work_2026-11-30.md). Lecture audio and transcripts are held
 locally, untracked.
 
@@ -22,7 +25,7 @@ is empty. Owen is not ready to install WSL yet (2026-11-30).
 **Frameless-window guard in force.** Next decisions (Owen): WSL 2 for SMAX on the GPU, or install
 StarCraft II ([SETUP.md](SETUP.md)) and register the first frame (baseline pre-registration for the
 macro bot vs built-in difficulties). The Semantic Scholar key is in
-place (`.env`, 2026-12-01) and both questions were re-fetched with it.
+place (`.env`, 2026-12-01).
 
 ## Last verified state
 

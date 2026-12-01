@@ -1,0 +1,136 @@
+{
+ "slug": "marl-evaluation",
+ "date": "2026-12-01",
+ "seeds": [
+  {
+   "source": "arxiv",
+   "query": "ti:\"Statistical Precipice\"",
+   "max_docs": 3,
+   "found": 2,
+   "stored": 2,
+   "new": 2
+  },
+  {
+   "source": "arxiv",
+   "query": "ti:\"Standardised Performance Evaluation Protocol\"",
+   "max_docs": 3,
+   "found": 1,
+   "stored": 1,
+   "new": 1
+  },
+  {
+   "source": "arxiv",
+   "query": "abs:\"multi-agent reinforcement learning\" AND abs:evaluation AND abs:\"confidence intervals\"",
+   "max_docs": 6,
+   "found": 2,
+   "stored": 2,
+   "new": 2
+  },
+  {
+   "source": "semanticscholar",
+   "query": "evaluation protocol cooperative multi-agent reinforcement learning reporting standards",
+   "max_docs": 6,
+   "found": 6,
+   "stored": 6,
+   "new": 6
+  },
+  {
+   "source": "openalex",
+   "query": "deep reinforcement learning statistical evaluation few runs interquartile mean",
+   "max_docs": 6,
+   "found": 6,
+   "stored": 6,
+   "new": 5
+  }
+ ],
+ "found": 17,
+ "new": 16,
+ "duplicates": 1,
+ "excluded_no_text": 0,
+ "complete": true,
+ "docs_total": 16,
+ "fulltext": 0,
+ "abstract_only": 16,
+ "docs": {
+  "arxiv:2605.08261": {
+   "tier": "preprint",
+   "kind": "abstract",
+   "sha256": "a5139e3e86e063c1b7ec64edc617b7b44d6d2d128ff05394fa8118356bbf2625"
+  },
+  "arxiv:2605.08391": {
+   "tier": "preprint",
+   "kind": "abstract",
+   "sha256": "4c96270902b20053b6927a41ea4ebb9070be75117c8138f87e6a5f739aa11505"
+  },
+  "arxiv:2605.25431": {
+   "tier": "preprint",
+   "kind": "abstract",
+   "sha256": "3e9b17b0e2f8e2370b434f0b4f4ab0cd2e9ba17e1a465ec7c5f644a488582ad2"
+  },
+  "arxiv:2312.08463": {
+   "tier": "preprint",
+   "kind": "abstract",
+   "sha256": "e09b5b8b95e520d42f5fe5212fa1b4c29ec7175c650fd1fb2ea737fa6e0250f4"
+  },
+  "arxiv:2209.10485": {
+   "tier": "preprint",
+   "kind": "abstract",
+   "sha256": "f59eec8160dca4126a7c1aa0d443afb9cd22a186d9fce06b651d1990b1bb80a3"
+  },
+  "arxiv:2009.09051": {
+   "tier": "preprint",
+   "kind": "abstract",
+   "sha256": "955ca0cffb66fc03a79323b73aff2ff60f5a7abc3c79a0fa01c17281851fb471"
+  },
+  "s2:166a2c8c87853c42dd1c96405f11b3d768156f1f": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "e39732f0214144c21939a06e0d40bb741f5eccb45c613285d3b44300b4c41b0e"
+  },
+  "s2:78227f360627a4ff84538c142b8efd4094bd1228": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "84267d3163ffc88f9b4a8740db4cd2c726d2558035c60f9ff6f54f92bc9cd4eb"
+  },
+  "s2:b073610705b7de08052885a521bb757a880d5af0": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "6ece30be5ce3d31a12ba88b1eaf2bdbf7a2584670ab112cc5694a5d75bf5115f"
+  },
+  "arxiv:2506.12497": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "f00db167bac37e90785a1559b764bc074f21c17c87eefee1644c7586b2dc15d3"
+  },
+  "s2:b0f9d1f96dbc38a5d50a96358f39cb6f70b6d71d": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "b351b581c7b5ef850c6876f8f211acd0b06057a01c54c8904b4b7df5e8e80db2"
+  },
+  "arxiv:2302.12902": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "1e5881c70d56f5a2f6eeeb75bffdafee9b97446060f218585ff6fedf4551ae88"
+  },
+  "arxiv:2205.07802": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "b1b88ea75512c96ab66e768ede7025b87222bcb0063b2534fc3c0747ec4e0df0"
+  },
+  "arxiv:2206.10369": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "a8e85c8c1fe68cb482259da2829049fac63351a6e78d1f666b4dfadfe83ff76d"
+  },
+  "arxiv:2009.14825": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "8dd888f46b8b323217b74d51f989a270cbe3570f6fc1a706bd9adeac25138a5a"
+  },
+  "arxiv:2108.13264": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "f779bff8bd0a255f44b81f09576efa658cff2a77911274be79fac6a17bd596a8"
+  }
+ }
+}

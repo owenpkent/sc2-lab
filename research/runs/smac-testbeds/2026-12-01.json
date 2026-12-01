@@ -88,25 +88,39 @@
    "max_docs": 8,
    "found": 8,
    "stored": 7,
-   "new": 2
+   "new": 0
   },
   {
    "source": "semanticscholar",
    "query": "SMAX JaxMARL multi-agent environments JAX",
    "max_docs": 6,
-   "found": 6,
-   "stored": 5,
-   "new": 3
+   "error": "429 Client Error:  for url: https://api.semanticscholar.org/graph/v1/paper/search?query=SMAX+JaxMARL+multi-agent+environments+JAX&limit=6&fields=title%2Cabstract%2Cyear%2CexternalIds%2Cvenue%2CpublicationTypes%2Cauthors"
+  },
+  {
+   "source": "arxiv",
+   "query": "ti:SMAClite",
+   "max_docs": 3,
+   "found": 1,
+   "stored": 1,
+   "new": 1
+  },
+  {
+   "source": "arxiv",
+   "query": "ti:\"Surprising Effectiveness of PPO\"",
+   "max_docs": 3,
+   "found": 1,
+   "stored": 1,
+   "new": 1
   }
  ],
- "found": 50,
- "new": 5,
+ "found": 46,
+ "new": 2,
  "duplicates": 42,
- "excluded_no_text": 3,
+ "excluded_no_text": 2,
  "complete": true,
- "docs_total": 28,
- "fulltext": 5,
- "abstract_only": 21,
+ "docs_total": 30,
+ "fulltext": 6,
+ "abstract_only": 22,
  "docs": {
   "arxiv:2509.12927": {
    "tier": "book",
@@ -148,6 +162,11 @@
    "kind": "abstract",
    "sha256": "5e85357267df9ee789e7b801a990a4be1ed6badce6db9a249b39757535e576a0"
   },
+  "arxiv:2305.05566": {
+   "tier": "preprint",
+   "kind": "abstract",
+   "sha256": "f9de435755f82a3f6f936dffdcd452462c3071c376ab6c523a133730b8d0ee04"
+  },
   "arxiv:2312.01058": {
    "tier": "preprint",
    "kind": "abstract",
@@ -157,6 +176,11 @@
    "tier": "preprint",
    "kind": "abstract",
    "sha256": "54fec7891dc8e6422cda05a5b709e9f42adf758debac27c8947d82ecb651e1e2"
+  },
+  "arxiv:2103.01955": {
+   "tier": "preprint",
+   "kind": "abstract",
+   "sha256": "65e50f619f92c6749c02e0914174f37656ea9203d558e280e4744648c6153334"
   },
   "arxiv:2107.01460": {
    "tier": "preprint",
@@ -208,15 +232,15 @@
    "kind": "metadata",
    "sha256": "61018cf2c6cd35692d0ff672adf21bd75f9d45a1127ab0c3a678d04ecbf94a37"
   },
+  "doi:10.3390/a18100653": {
+   "tier": "primary",
+   "kind": "fulltext",
+   "sha256": "3a03f75c379710ed3295225e8ba6023325b9fc35b833007de2495d6a0863237c"
+  },
   "openalex:W4416232578": {
    "tier": "primary",
    "kind": "abstract",
    "sha256": "c759d83cc320ebd0bc3b14b0863e5dd69e376dafea80dc80c0a1212b1e6cf927"
-  },
-  "s2:3390bebbac11146bcb9a0c06ced7cb40483a0e93": {
-   "tier": "primary",
-   "kind": "abstract",
-   "sha256": "044dbef0b583dbacf6f404a7be3fa07b4ed8106234eedbe2f95e5898f1c12e84"
   },
   "arxiv:2306.09884": {
    "tier": "primary",

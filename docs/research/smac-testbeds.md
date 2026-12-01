@@ -23,13 +23,15 @@ Sources and queries:
 - openalex: `JaxMARL multi-agent reinforcement learning environments JAX`
 - crossref: `The StarCraft Multi-Agent Challenge`
 - semanticscholar: `StarCraft Multi-Agent Challenge SMAC SMACv2 benchmark`
-- semanticscholar: `SMAX JaxMARL multi-agent environments JAX`
+- semanticscholar: `SMAX JaxMARL multi-agent environments JAX`, FAILED: 429 Client Error
+- arxiv: `ti:SMAClite`
+- arxiv: `ti:"Surprising Effectiveness of PPO"`
 
-- Documents cached for this question: 28 (6 full text, 20 abstract only, 2 other)
+- Documents cached for this question: 30 (11 full text, 17 abstract only, 2 other)
 - In scope: design of SMAC, SMACv2 and SMAX (scenarios, unit types, observation and action spaces, reward); criticisms of SMAC, such as open-loop policies succeeding or saturated benchmark scores; how SMACv2 addresses those criticisms (procedural generation, stochastic starts, unit types); SMAX as a JAX reimplementation, its fidelity to SMAC and its reported speed-ups; hardware and software needs (StarCraft II binary and version, GPU, JAX); baseline algorithms and results reported by the benchmark authors (QMIX, MAPPO, IPPO and similar); other StarCraft-derived MARL benchmarks only where compared directly with SMAC
 - Out of scope: full-game StarCraft II agents (AlphaStar and similar), covered by alphastar-league; new MARL algorithms evaluated on SMAC, except where they report a property of the benchmark; non-StarCraft benchmarks, except as a direct comparison
-- Exclusion rules: grey sources (blogs, docs pages, READMEs) support text claims only, and the claim must say "reported by"; documents without retrievable text are not cited; amended 2026-12-01: Semantic Scholar seeds added once the API key arrived
-- Claims: 65 extracted, 65 shown, 0 excluded (failed verification or entailment, or not yet checked)
+- Exclusion rules: grey sources (blogs, docs pages, READMEs) support text claims only, and the claim must say "reported by"; documents without retrievable text are not cited; amended 2026-12-01: Semantic Scholar seeds added once the API key arrived; amended 2026-12-01 (second): seeds added for SMAClite and MAPPO on SMAC, to fill open questions on running without the binary and on baselines
+- Claims: 92 extracted, 92 shown, 0 excluded (failed verification or entailment, or not yet checked)
 
 ## SMAC design
 
@@ -262,6 +264,102 @@ Sources and queries:
 
 > Second, we recommend map-set preregistration and retention of the 2M-step evaluation anchor. Predefining a balanced set of scenarios across the difficulty spectrum guards against map selection bias, whereby authors emphasize only those tasks that advantage their method. (c66)
 
+## SMAClite: environment and cost
+
+- Michalski et al. (2023) introduce SMAClite as a challenge based on SMAC that is decoupled from StarCraft II and open-source. (Michalski et al. 2023. [arXiv:2305.05566](https://arxiv.org/abs/2305.05566) **[PREPRINT, not peer reviewed]** (`arxiv:2305.05566`))
+- Michalski et al. (2023) state that SMAC requires a download of about 3.7 GB and a complicated setup for any training or inference, and that SC2 must run alongside SMAC at all times, consuming extra CPU and memory. (Michalski et al. 2023. [arXiv:2305.05566](https://arxiv.org/abs/2305.05566) **[PREPRINT, not peer reviewed]** (`arxiv:2305.05566`))
+- Michalski et al. (2023) measured RAM use of about 600 MB for SMAC and about 100 MB for SMAClite and SMAClite_plus, and conclude that SMAClite needs six times less memory. (Michalski et al. 2023. [arXiv:2305.05566](https://arxiv.org/abs/2305.05566) **[PREPRINT, not peer reviewed]** (`arxiv:2305.05566`))
+- In the environment-step benchmark of Michalski et al. (2023), run 20 times per scenario with random-action agents on an AMD Ryzen 3700X CPU, the pure Python SMAClite was slower than the original SMAC environment, and the environment became much faster when using the C++ RVO2 addon. (Michalski et al. 2023. [arXiv:2305.05566](https://arxiv.org/abs/2305.05566) **[PREPRINT, not peer reviewed]** (`arxiv:2305.05566`))
+- Michalski et al. (2023) report average seconds per timestep (random agents, 20 runs per scenario) of 0.014 for SMAC, 0.092 for SMAClite and 0.010 for SMAClite_plus on corridor, and 0.049, 0.086 and 0.024 on bane_vs_bane. (Michalski et al. 2023. [arXiv:2305.05566](https://arxiv.org/abs/2305.05566) **[PREPRINT, not peer reviewed]** (`arxiv:2305.05566`))
+
+> We introduce SMAClite – a challenge based on SMAC that is both decoupled from Starcraft II and open-source, along with a framework which makes it possible to create new content for SMAClite without any special knowledge. (c67, preprint)
+
+> requiring a large-sized (ca. 3.7 GB) download and a complicated setup process for any training or inference, not to mention running SC2 alongside SMAC at all times, consuming extra CPU and memory resources. (c68, preprint)
+
+> This did not vary a lot by scenario and oscillated around 600 MB for the SMAC environment, and around 100 MB for the SMAClite and SMAClite_plus environments. Therefore, our lightweight version of the environment requires six times less memory than the original SMAC environment to run. (c69, preprint)
+
+> To obtain the data in this benchmark, we ran each scenario 20 times with agents picking randomly among the available actions. All of the below experiments were run on a computer with an AMD Ryzen 3700X CPU. In Table 2 one can find the time each environment took per timestep (excluding logic not belonging to the environment, like action selection). We notice that the pure Python code is indeed slower than the original SMAC environment, but the environment becomes much faster when using the C++ RVO2 addon. (c70, preprint)
+
+> Table 2: Average seconds per timestep on the SMAC scenarios we used for training. Data was obtained by running the scenario 20 times against random agents. Scenario SMAC SMAClite Change SMAClite_plus Change 2s_vs_1sc 0.004 0.007 +75% 0.003 -25% 3s5z 0.013 0.018 +38% 0.007 -46% MMM2 0.017 0.028 +64% 0.010 -41% corridor 0.014 0.092 +557% 0.010 -28% 3s_vs_5z 0.006 0.013 +116% 0.005 -17% bane_vs_bane 0.049 0.086 +76% 0.024 -51% (c71, preprint)
+
+## SMAClite: fidelity to SMAC
+
+- Michalski et al. (2023) conclude that SMAClite presents a challenge equivalent to SMAC, based on learning curves, MARL algorithm rankings and a zero-shot experiment in which training on SMAClite improved agents' SMAC performance. (Michalski et al. 2023. [arXiv:2305.05566](https://arxiv.org/abs/2305.05566) **[PREPRINT, not peer reviewed]** (`arxiv:2305.05566`))
+- Michalski et al. (2023) report that on 2s_vs_1sc many algorithms easily reach the maximum reward of 20 in SMAC but the best SMAClite performer (QMIX) reached an average return of about 15, which they theorize is because SMAClite does not simulate attack animations. (Michalski et al. 2023. [arXiv:2305.05566](https://arxiv.org/abs/2305.05566) **[PREPRINT, not peer reviewed]** (`arxiv:2305.05566`))
+- Michalski et al. (2023) state that SMAClite intentionally differs from SC2 in not simulating attack animations or projectiles, so every attack happens instantly, which they say causes small discrepancies they believe are acceptable. (Michalski et al. 2023. [arXiv:2305.05566](https://arxiv.org/abs/2305.05566) **[PREPRINT, not peer reviewed]** (`arxiv:2305.05566`))
+- Michalski et al. (2023) state that SMAClite units move in a straight line to their destination, unlike the A*-based pathfinding of the StarCraft II engine, which they omitted because they judged it matters in only one SMAC scenario (2c_vs_64zg). (Michalski et al. 2023. [arXiv:2305.05566](https://arxiv.org/abs/2305.05566) **[PREPRINT, not peer reviewed]** (`arxiv:2305.05566`))
+
+> We conducted experiments to show that SMAClite presents a challenge equivalent to SMAC, both by comparing learning curves and MARL algorithm rankings, as well as through a zero-shot learning experiment where training on SMAClite improved the agents' SMAC performance. (c72, preprint)
+
+> First of all, many algorithms easily solve the 2s_vs_1sc scenario in SMAC, quickly reaching the maximum reward of 20, while in SMAClite the best performer (QMIX) only reaches an average return of about 15. We theorize that this is due to the fact that SMAClite does not simulate attack animations, and originally in Starcraft II the spine crawler has a very long attack animation (0.238 seconds versus 0.1193 seconds for the stalkers), so in SC2 it is much easier to dodge the spine crawler's attack in the last possible moment. (c73, preprint)
+
+> In addition, there is an intentional change from SC2 in here as well, because for simplicity we do not simulate attack animations or attack projectiles – every attack happens instantly in the timestep when the unit declares it is attacking. This causes some small discrepancies from SC2, but we believe the margin of error is acceptable. (c74, preprint)
+
+> Put simply, the unit always wishes to move in a straight line towards its destination – this is different to Starcraft II's engine which has a built-in pathfinding algorithm based on the A* algorithm [13] – but we decided to omit it, since it only matters in one of the many scenarios offered by SMAC (2c_vs_64zg). (c75, preprint)
+
+## SMAC opponent behaviour
+
+- Michalski et al. (2023) tested MMM2, 2c_vs_64zg and corridor in SMAC and found that changing the built-in AI difficulty, or removing the AI opponent, left enemy behaviour and random agents' rewards unchanged, leading them to say they are reasonably certain the built-in AI never issues orders to the enemy units in SMAC, whose only order is an attack-move set in each map script. (Michalski et al. 2023. [arXiv:2305.05566](https://arxiv.org/abs/2305.05566) **[PREPRINT, not peer reviewed]** (`arxiv:2305.05566`))
+
+> we performed the following test on the MMM2, 2c_vs_64zg, and corridor SMAC scenarios. First, we toggled the AI level inside SMAC across the various difficulty levels available, while keeping the random number generator seed constant. We then put the opponent AI against agents who pick randomly from the available actions. The opponent units' behaviour was always exactly the same, and we saw no difference at all in the rewards obtained by the random agents between difficulty levels – they were exactly equal to at least the tenth decimal place. Then, going one step further, we removed the AI opponent from the game, making the enemy units not controlled by any player. This did not change the units' behaviour or the resulting rewards either. Based on these results, we are reasonably certain Starcraft's builtin AI never issues any orders to the enemy units in SMAC. The only order given to the units is hand-placed inside a script in each SMAC map file – it tells them to attack-move towards a specific point, usually where allied units initially appear. (c76, preprint)
+
+## PPO on SMAC (Yu 2021)
+
+- Yu et al. (2021) report that on SMAC, with median win rates over six seeds and training until convergence or 10M environment steps, IPPO and MAPPO (with AS and FP value inputs) achieved strong performance in the vast majority of maps and at least matched QMix in most maps with the same number of samples. (Yu et al. 2021. [arXiv:2103.01955](https://arxiv.org/abs/2103.01955) **[PREPRINT, not peer reviewed]** (`arxiv:2103.01955`))
+- Yu et al. (2021) report that MAPPO matched or beat RODE in 10 of 14 SMAC maps with the same number of training samples, and with more samples MAPPO and IPPO ultimately matched or exceeded RODE in nearly every map. (Yu et al. 2021. [arXiv:2103.01955](https://arxiv.org/abs/2103.01955) **[PREPRINT, not peer reviewed]** (`arxiv:2103.01955`))
+- Yu et al. (2021) conclude that MAPPO's effectiveness in nearly every SMAC map suggests that simple PPO-based algorithms can be strong baselines in challenging MARL problems. (Yu et al. 2021. [arXiv:2103.01955](https://arxiv.org/abs/2103.01955) **[PREPRINT, not peer reviewed]** (`arxiv:2103.01955`))
+- Yu et al. (2021) evaluate SMAC by computing the win rate over 32 evaluation games after each training iteration and taking the median of the final ten evaluation win rates as each seed's performance, following the metric proposed in RODE. (Yu et al. 2021. [arXiv:2103.01955](https://arxiv.org/abs/2103.01955) **[PREPRINT, not peer reviewed]** (`arxiv:2103.01955`))
+- Yu et al. (2021) report that MAPPO did not converge within 10M environment steps on the SMAC map 3s5z vs. 3s6z, so they ran it until convergence for that map. (Yu et al. 2021. [arXiv:2103.01955](https://arxiv.org/abs/2103.01955) **[PREPRINT, not peer reviewed]** (`arxiv:2103.01955`))
+- Yu et al. (2021) report that on SMAC, training MAPPO with 15 epochs consistently learned a suboptimal policy, particularly poor on MMM2 and Corridor, while 5 or 10 epochs performed well. (Yu et al. 2021. [arXiv:2103.01955](https://arxiv.org/abs/2103.01955) **[PREPRINT, not peer reviewed]** (`arxiv:2103.01955`))
+- Yu et al. (2021) report that value normalization has positive impacts on several SMAC maps, either by improving final performance or by reducing training variance. (Yu et al. 2021. [arXiv:2103.01955](https://arxiv.org/abs/2103.01955) **[PREPRINT, not peer reviewed]** (`arxiv:2103.01955`))
+- Yu et al. (2021) report that in SMAC, the EP global state achieved stronger performance than the CL state but subpar performance in more difficult maps, likely due to the lack of important local information. (Yu et al. 2021. [arXiv:2103.01955](https://arxiv.org/abs/2103.01955) **[PREPRINT, not peer reviewed]** (`arxiv:2103.01955`))
+- Yu et al. (2021) state that SMAC is the only benchmark considered in their study that provides different options for centralized value function inputs. (Yu et al. 2021. [arXiv:2103.01955](https://arxiv.org/abs/2103.01955) **[PREPRINT, not peer reviewed]** (`arxiv:2103.01955`))
+
+> We report the median win rates over six seeds in Table 1, which compares the PPO-based methods to QMix and RODE. Full results are deferred to Table 2 and Table 3 in Appendix. MAPPO, IPPO, and QMix are trained until convergence or reaching 10M environment steps. Results for RODE are obtained using the statistics from [37]. We observe that IPPO and MAPPO with both the AS and FP inputs achieve strong performance in the vast majority of SMAC maps. In particular, MAPPO and IPPO perform at least as well as QMix in most maps despite using the same number of samples. (c77, preprint)
+
+> We also observe that MAPPO achieves performance comparable or superior to RODE's in 10 of 14 maps while using the same number of training samples. With more samples, the performance of MAPPO and IPPO continue to improve and ultimately match or exceed RODE's performance in nearly every map. (c78, preprint)
+
+> Overall, MAPPO's effectiveness in nearly every SMAC map suggests that simple PPO-based algorithms can be strong baselines in challenging MARL problems. (c79, preprint)
+
+> For each random seed, we follow the evaluation metric proposed in [37]: we compute the win rate over 32 evaluation games after each training iteration and take the median of the final ten evaluation win-rates as the performance for each seed. (c80, preprint)
+
+> As MAPPO does not converge within 10M environment steps in the 3s5z vs. 3s6z map, Fig. 11 shows the performance of MAPPO in 3s5z vs. 3s6z when run until convergence. (c81, preprint)
+
+> We observe detrimental effects when training with large epoch numbers: when training with 15 epochs, MAPPO consistently learns a suboptimal policy, with particularly poor performance in the very difficult MMM2 and Corridor maps. In comparison, MAPPO performs well using 5 or 10 epochs. (c82, preprint)
+
+> Value normalization also has positive impacts on several SMAC maps, either by improving final performance or by reducing the training variance. (c83, preprint)
+
+> We study the impact of these different value function inputs in SMAC, which is the only considered benchmark that provides different options for centralized value function inputs. The results in Fig. 3 demonstrate that using the CL state, which is much higher dimensional than the other global states, is ineffective, particularly in maps with many agents. In comparison, using the EP global state achieves stronger performance but notably achieves subpar performance in more difficult maps, likely due to the lack of important local information. (c84, preprint)
+
+> We study the impact of these different value function inputs in SMAC, which is the only considered benchmark that provides different options for centralized value function inputs. (c85, preprint)
+
+## SMAC variants compared with SMAC
+
+- Kim et al. (2022) say SMAC is mainly concerned with cooperatively eliminating approaching adversaries through fine manipulation with obvious reward functions, whereas their SMAC+ targets exploration capability to learn implicit multi-stage tasks and environmental factors as well as microcontrol. (Kim et al. 2022, IEEE Access. [arXiv:2207.02007](https://arxiv.org/abs/2207.02007) (`arxiv:2207.02007`))
+- Kim et al. (2022) report that under SMAC+ recent MARL approaches work well in settings similar to the previous SMAC challenges but misbehave in offensive scenarios, and that an enhanced exploration approach helps but does not completely solve all scenarios. (Kim et al. 2022, IEEE Access. [arXiv:2207.02007](https://arxiv.org/abs/2207.02007) (`arxiv:2207.02007`))
+- Kim et al. (2022) state that, as in SMAC, both defensive and offensive scenarios in SMAC+ use a reward function proportional to the number of enemies removed. (Kim et al. 2022, IEEE Access. [arXiv:2207.02007](https://arxiv.org/abs/2207.02007) (`arxiv:2207.02007`))
+- Hong et al. (2025) say existing benchmarks like SMAC focus primarily on micromanagement, limiting evaluation of high-level strategic intelligence, and introduce HLSMAC, a cooperative MARL benchmark of 12 StarCraft II scenarios based on the Thirty-Six Stratagems. (Hong et al. 2025, Adaptive Agents and Multi-Agent Systems. [arXiv:2509.12927](https://arxiv.org/abs/2509.12927) (`arxiv:2509.12927`))
+- Hong et al. (2025) evaluated 21 MARL algorithms from open-source repositories with default parameters on HLSMAC and report that nearly 80% of algorithm-scenario combinations achieved zero win rates. (Hong et al. 2025, Adaptive Agents and Multi-Agent Systems. [arXiv:2509.12927](https://arxiv.org/abs/2509.12927) (`arxiv:2509.12927`))
+- Hong et al. (2025) report on HLSMAC that win rate alone can mislead: RIIT achieved a 93% win rate in the adcc scenario, but replay analysis showed it did not follow the intended stratagem approach. (Hong et al. 2025, Adaptive Agents and Multi-Agent Systems. [arXiv:2509.12927](https://arxiv.org/abs/2509.12927) (`arxiv:2509.12927`))
+- Li et al. (2025) say SMAC opponents are practically controlled in a fixed built-in AI mode, which causes less diversity in algorithm evaluation, and establish an algorithm-vs-algorithm environment, SC2BA, to benchmark MARL algorithms in an adversary paradigm. (Li et al. 2025. [arXiv:2512.16444](https://arxiv.org/abs/2512.16444) **[PREPRINT, not peer reviewed]** (`arxiv:2512.16444`))
+- Li et al. (2025) argue that pre-set rules of AI bots may result in insufficient diversity for multi-agent training, that agents may be trained with biases toward exploiting weaknesses of the pre-set strategies of opponents, and that such agents usually perform poorly against opponents using different combat rules. (Li et al. 2025. [arXiv:2512.16444](https://arxiv.org/abs/2512.16444) **[PREPRINT, not peer reviewed]** (`arxiv:2512.16444`))
+
+> The previous challenges (SMAC) recognized as a standard benchmark of Multi-Agent Reinforcement Learning are mainly concerned with ensuring that all agents cooperatively eliminate approaching adversaries only through fine manipulation with obvious reward functions. This challenge, on the other hand, is interested in the exploration capability of MARL algorithms to efficiently learn implicit multi-stage tasks and environmental factors as well as microcontrol. (c86)
+
+> We investigate MARL algorithms under SMAC+ and observe that recent approaches work well in similar settings to the previous challenges, but misbehave in offensive scenarios. Additionally, we observe that an enhanced exploration approach has a positive effect on performance but is not able to completely solve all scenarios. (c87)
+
+> Like in SMAC, both defensive and offensive scenarios in SMAC+ employ the reward function proportional to the number of enemies removed. (c88)
+
+> existing benchmarks like SMAC focus primarily on micromanagement, limiting comprehensive evaluation of highlevel strategic intelligence. To address this, we introduce HLSMAC, a new cooperative MARL benchmark with 12 carefully designed StarCraft II scenarios based on classical stratagems from the Thirty-Six Stratagems. (c89)
+
+> We evaluate 21 MARL algorithms from open-source repositories using default parameters. HLSMAC poses significant challenges for both MARL. Nearly 80% of algorithm-scenario combinations achieve zero win rates as shown in Table 26. (c90)
+
+> Traditional win-rate metrics inadequately capture agents' human-like strategic decision-making capabilities in HLSMAC tasks. For example, RIIT achieves a 93% win rate in adcc, but replay analysis reveals it does not actually follow the intended stratagem approach. (c91)
+
+> and StarCraft multi-agent challenge (SMAC) is widely-used as the benchmark therein. However, imaginary opponents of MARL algorithms are practically configured and controlled in a fixed built-in AI mode, which causes less diversity and versatility in algorithm evaluation. To address this issue, in this work, we establish a multi-agent algorithm-vs-algorithm environment, named StarCraft II battle arena (SC2BA), to refresh the benchmarking of MARL algorithms in an adversary paradigm. (c92, preprint)
+
+> These pre-set rules of AI bots may result in insufficient diversity for multi-agent training. Commonly, the agents may be trained with biases toward exploiting certain weaknesses of the pre-set strategies of opponents. However, when facing other opponents using different combat rules, these trained agents usually obtain poor performance. (c93, preprint)
+
 ## Open questions
 
 - Whether the intervals in the Li and Liu (2025) passage on harder SMAC maps are 95 per cent prediction intervals: the quoted text says only "the intervals" and "PIs"; the 95 per cent is in a different passage.
@@ -274,6 +372,9 @@ Sources and queries:
 - No cached paper measures SMAX fidelity to SMAC beyond training-curve comparison (Rutherford 2023 says only that the two are different environments with some similarity).
 - SMACv2 compute or wall-clock requirements are not stated in the cached text read.
 - Absence claims (for example that SMAX lacks some SMAC feature) cannot be carried by a quote and are not asserted.
+- SMAClite per-scenario learning curves versus SMAC (Michalski 2023 Figure 3 and the early and late return table) and the 4M-timestep, 5-seed training setup were not claimed: the return table is only partly legible in the text layer. Whether SMAClite installs and runs with no StarCraft II files at all is stated only as "decoupled" and "no longer bound by the Starcraft II dependency", not as an installation test.
+- Per-map win rates in Table 1 of Yu 2021 (MAPPO, IPPO, QMix, RODE on SMAC) and the per-scenario win rates of SMAC+ (Kim 2022) and per-algorithm HLSMAC tables (Hong 2025) were not quoted; table text is hard to attribute to a column. StarCraft+ (Li 2025) benchmark results were not extracted.
+- Saturation of SMAC (many maps solved) is supported only by the Yu 2021 PPO results and Li and Liu 2025; no claim states a count of solved maps.
 - Full baseline set compared in Samvelyan 2019 Figure 3 (beyond IQL, VDN, QMIX, COMA) and the scope of Rutherford 2023 Figure 4 (aggregated over SMAX, MPE and Overcooked) are not carried by one quote.
 - EPO expands to Extended Partial Observability in Ellis 2023 (appendix C.4), outside the quoted span.
 - Hardware for the 31x SMAX speedup in Rutherford 2023 is stated in a separate passage, not in the speedup quote.

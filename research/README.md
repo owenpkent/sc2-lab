@@ -67,6 +67,17 @@ ambiguous "AlphaStar" that was the authors' own 10-day run, an unstated "win-rat
 from the caption). All were repaired by widening or narrowing and passed re-check, which agreed with
 6 audited passes. 66 and 65 claims render. Most table numbers were too garbled to quote.
 
+**Second addition and two new questions (2026-12-01).** `smac-testbeds` gained SMAClite, MAPPO, SMAC+,
+HLSMAC and StarCraft+ (27 claims); `sc2-full-game-builtin` (50 claims) and `marl-evaluation` (37)
+were new. Full texts were cached by the orchestrator before extraction so the three extractors ran
+in parallel without touching the network. First-pass rejections: 3 of 27, 8 of 50 and 1 of 37,
+plus 7 orchestrator send-backs (a gloss outside the quote, a game count the paper contradicts, a
+cited year differing from the quote). The re-check failed 4 of 17 repairs and disagreed with 2 of 8
+audited passes, all for a subject (SMAC, TStarBot1, TStarBot2) named only outside the quote; those 6
+were deleted and recorded as open questions. 92, 45 and 35 claims render. The checker for
+`marl-evaluation` passed 36 of 37 on first pass, and the re-check still found two faults, so a high
+first-pass rate is a reason to audit more, not less.
+
 **smac-testbeds (2026-11-30).** 23 documents cached (5 full text). 52 claims; 9 failed entailment
 on first pass (17 per cent), again mostly unstated specifics and quotes missing their antecedent.
 The orchestrator sent five borderline passes back too. All 14 were repaired by widening or
