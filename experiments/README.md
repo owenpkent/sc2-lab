@@ -11,4 +11,6 @@ Layout for each registered experiment, in `experiments/<track>/`:
 
 Ids: track letter + number + slug. Tracks: a scripted bots, b learned policies, c opponent modeling
 and meta, d ladder. Findings are banked in [LEARNINGS.md](LEARNINGS.md) only after an adversary pass.
-Registered: [a1_macro_vs_builtin](a/a1_macro_vs_builtin.md) (PLANNED, draft pre-registration, not frozen).
+Registered (PLANNED, draft pre-registrations, not frozen):
+[a1_macro_vs_builtin](a/a1_macro_vs_builtin.md),
+[b0_smax_ippo_vs_mappo](b/b0_smax_ippo_vs_mappo.md).

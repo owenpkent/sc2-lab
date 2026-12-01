@@ -22,6 +22,10 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
   adversary pass, fill the TBD fields.
 - [ ] **A2: attack-threshold sweep.** Does the army supply threshold change win rate beyond noise?
   Multiple-comparison correction across thresholds.
+- [ ] **B0: SMAX calibration.** Draft pre-registration:
+  [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md) (JaxMARL reference IPPO vs MAPPO,
+  all 14 SMAX scenarios, 10 seeds, held-out evaluation). To freeze: vendor trainers and harness,
+  adversary pass, pilot when the GPU is free.
 - [ ] **B1: first learned policy.** Choose the interface (python-sc2 raw API vs a gym wrapper). Prior
   art is summarised in [docs/prior-art.md](docs/prior-art.md#b1-summary-interface-and-first-learned-policy-2026-12-01):
   macro actions or a hierarchy were needed in every published win against the built-in AI.

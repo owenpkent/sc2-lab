@@ -22,7 +22,8 @@ locally, untracked.
 StarCraft II is not installed, no game has been played, LEARNINGS is empty. WSL 2 is installed
 (2026-12-01; Ubuntu 26.04, RTX 5090 visible, capped at 16 threads and 32 GB). The first
 frame is drafted, not frozen: [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md) (macro bot
-vs Terran built-in levels 1 to 7, two maps, 50 games per level).
+vs Terran built-in levels 1 to 7, two maps, 50 games per level). A second draft,
+[b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md), calibrates the SMAX pipeline.
 
 **Frameless-window guard in force.** Next decisions (Owen): install StarCraft II ([SETUP.md](SETUP.md)) and
 freeze A1, or set up JAX and SMAX inside WSL for B-track MARL work. The Semantic Scholar key is in
