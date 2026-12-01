@@ -10,7 +10,7 @@ Page numbers are PDF pages of that manuscript, and quotes come from a text
 extraction, spot-checked by a second read.
 
 For league training, z, interface limits and the follow-up literature, see the claim-checked page
-[research/alphastar-league.md](research/alphastar-league.md) (55 claims, each tied to a quote and an
+[research/alphastar-league.md](research/alphastar-league.md) (66 claims, each tied to a quote and an
 independent entailment check).
 
 ## Nature paper

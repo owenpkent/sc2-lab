@@ -22,11 +22,11 @@ Sources and queries:
 - semanticscholar: `prioritized fictitious self-play population training`
 - crossref: `Grandmaster level in StarCraft II using multi-agent reinforcement learning`
 
-- Documents cached for this question: 31 (7 full text, 22 abstract only, 2 other)
+- Documents cached for this question: 31 (8 full text, 21 abstract only, 2 other)
 - In scope: AlphaStar league structure, agent roles and the matchmaking rule (PFSP); the strategy statistic z, its use in conditioning and imitation, and its effect on diversity; exploiter agents and their effect on robustness; interface and action-rate limits used in the StarCraft II evaluation; supervised and imitation pretraining that seeds league agents; independent reproductions, reimplementations and ablations of these parts
 - Out of scope: other games, except where a paper compares directly with AlphaStar; Dota 2 and OpenAI Five, except as an explicit comparison with the AlphaStar league; scripted bots and built-in AI without learned policies; hardware, TPU and infrastructure details unrelated to league design
 - Exclusion rules: grey sources (blogs, slides, talk transcripts) support text claims only; documents without retrievable text are not cited
-- Claims: 55 extracted, 55 shown, 0 excluded (failed verification or entailment, or not yet checked)
+- Claims: 66 extracted, 66 shown, 0 excluded (failed verification or entailment, or not yet checked)
 
 ## League structure
 
@@ -198,9 +198,20 @@ Sources and queries:
 - Wang et al. (2020, SCC) report that during their reinforcement training the average APM of SCC rose from 250 (peak below 600) to around 400 (peak below 1000), which they describe as comparable to top human players. (Wang et al. 2020, International Conference on Machine Learning. [arXiv:2012.13169](https://arxiv.org/abs/2012.13169) (`arxiv:2012.13169`))
 - Liu et al. (2021, mini-AlphaStar) describe a reduced-scale reimplementation of AlphaStar built from the AlphaStar paper and pseudocode, differing in smaller hyperparameters, with open-sourced code. (Liu et al. 2021. [arXiv:2104.06890](https://arxiv.org/abs/2104.06890) **[PREPRINT, not peer reviewed]** (`arxiv:2104.06890`))
 - Liu et al. (2021, mini-AlphaStar) describe their league matching as main players training against all historical main players, main exploiters against all players, and league exploiters against all historical players. (Liu et al. 2021. [arXiv:2104.06890](https://arxiv.org/abs/2104.06890) **[PREPRINT, not peer reviewed]** (`arxiv:2104.06890`))
-- Huang et al. (2023) state that their goal-conditioned exploiters for StarCraft II are much better at spotting weaknesses in the main agent and the league than the unconditioned exploiters in AlphaStar. (Huang et al. 2023, Neural Information Processing Systems. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`s2:33799b41877e8bd32e72e50b15bce73211f69408`))
-- Huang et al. (2023) add opponent modeling to the agents in their StarCraft II league, which they say makes the agent more responsive to the opponent's real-time strategy. (Huang et al. 2023, Neural Information Processing Systems. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`s2:33799b41877e8bd32e72e50b15bce73211f69408`))
-- Huang et al. (2023) state that, based on their improvements, they trained a better and superhuman StarCraft II AI with orders of magnitude less resources than AlphaStar. (Huang et al. 2023, Neural Information Processing Systems. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`s2:33799b41877e8bd32e72e50b15bce73211f69408`))
+- Huang et al. (2023) state that their goal-conditioned exploiters for StarCraft II are much better at spotting weaknesses in the main agent and the league than the unconditioned exploiters in AlphaStar. (Huang et al. 2023, Advances in Neural Information Processing Systems 36. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`doi:10.52202/075280-2060`))
+- Huang et al. (2023) add opponent modeling to the agents in their StarCraft II league, which they say makes the agent more responsive to the opponent's real-time strategy. (Huang et al. 2023, Advances in Neural Information Processing Systems 36. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`doi:10.52202/075280-2060`))
+- Huang et al. (2023) state that, based on their improvements, they trained a better and superhuman StarCraft II AI with orders of magnitude less resources than AlphaStar. (Huang et al. 2023, Advances in Neural Information Processing Systems 36. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`doi:10.52202/075280-2060`))
+- Huang et al. (2023) train two kinds of z-conditioned exploiters for StarCraft II: Exploitative Exploiters (EIE), conditioned on strategy statistics z associated with a high win rate in the main agent (MA), and Explorative Exploiters (ERE), conditioned on z that are under-explored so far in the MA. (Huang et al. 2023, Advances in Neural Information Processing Systems 36. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`doi:10.52202/075280-2060`))
+- In Huang et al. (2023), EIE are always reset to the latest MA parameters whenever a reset occurs, unlike the exploiters in AlphaStar, and a sampled z stays fixed for an EIE until its next reset. (Huang et al. 2023, Advances in Neural Information Processing Systems 36. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`doi:10.52202/075280-2060`))
+- In the league of Huang et al. (2023), each exploiter reset is drawn as 20% original unconditional exploiter, 30% EIE and 50% ERE; EIE sample from the z set with the top 10% win rate, and ERE condition on the top 15% of z by execution deviation. (Huang et al. 2023, Advances in Neural Information Processing Systems 36. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`doi:10.52202/075280-2060`))
+- Huang et al. (2023) add an opponent-modeling auxiliary task in which, during supervised learning on human data, a probabilistic encoder produces a latent opponent strategy embedding h that feeds a probabilistic decoder predicting the opponent strategy. (Huang et al. 2023, Advances in Neural Information Processing Systems 36. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`doi:10.52202/075280-2060`))
+- Huang et al. (2023) kept the parameters of the opponent prediction model fixed during league training, to retain the prior knowledge of game strategies in the human data, and say this approach proved effective in their experiments. (Huang et al. 2023, Advances in Neural Information Processing Systems 36. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`doi:10.52202/075280-2060`))
+- Huang et al. (2023) state that their cost figures are for a single training agent in the league; the table lists 256 3rd-generation TPU cores and 4100 preemptible CPU cores for AlphaStar, against 64 NVIDIA V100 GPUs and 4600 standard CPU cores for ROA-Star. (Huang et al. 2023, Advances in Neural Information Processing Systems 36. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`doi:10.52202/075280-2060`))
+- Huang et al. (2023) trained ROA-Star with a supervised stage and a 50-day multi-agent reinforcement learning stage, but ran their AlphaStar-setup comparison experiment for only 10 days because of budget, using the same computation resources. (Huang et al. 2023, Advances in Neural Information Processing Systems 36. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`doi:10.52202/075280-2060`))
+- In Huang et al. (2023), each ablation experiment was trained for 5 days, and these ablation experiments are in the race Protoss with all reinforcement learning training restricted to the Kairos Junction map. (Huang et al. 2023, Advances in Neural Information Processing Systems 36. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`doi:10.52202/075280-2060`))
+- Huang et al. (2023) invited three top professional players (Jieshi, Cyan and Macsed) to play 20 matches each against ROA-Star, on the Kairos Junction map with both sides playing Protoss. (Huang et al. 2023, Advances in Neural Information Processing Systems 36. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`doi:10.52202/075280-2060`))
+- In the human evaluation of Huang et al. (2023), ROA-Star's win rate against the professional players started ahead but dropped as they learned more about it and tried more strategies, and ended no lower than 50%. (Huang et al. 2023, Advances in Neural Information Processing Systems 36. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`doi:10.52202/075280-2060`))
+- Huang et al. (2023) compare two 10-day main-agent (MA) models, labelled ROA-Star and AlphaStar, by the worst-case and average-case win rate against all models in the two leagues, and report that ROA-Star significantly outperforms AlphaStar in the MA's robustness. (Huang et al. 2023, Advances in Neural Information Processing Systems 36. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`doi:10.52202/075280-2060`))
 
 > We show that with orders of less computation scale, a faithful reimplementation of AlphaStar's methods can not succeed and the proposed techniques are necessary to ensure TStarBot-X's competitive performance. (c40, preprint)
 
@@ -232,9 +243,31 @@ Sources and queries:
 
 > Based on these improvements, we train a better and superhuman AI with orders of magnitude less resources than AlphaStar (see Table 1 for a full comparison). (c54)
 
+> More specifically, we train Exploitative Exploiters (EIE) that are conditioned on those z, which are associated with high win-rate in the MA. In other words, EIE try to find the weaknesses of either the main or the league based on "good" z known so far. Also, we train Explorative Exploiters (ERE) that are conditioned on those z, which are under-explored so far in the MA. (c55)
+
+> Different from the exploiters in AlphaStar, EIE are always reset to the latest MA parameters whenever a reset occurs. As a result, EIE inherit the strongest strategies in MA. Also, once a z is sampled, it is fixed till the next reset of EIE, which is in contrast to the MA training setting that samples z for each game. (c56)
+
+> During the training, each exploiter will be reset to various configurations with a proportion of 20% origin unconditional exploiter, 30% EIE, and 50% ERE. EIE reset to the current MA model. It samples from the z set with the top 10% win rate. ERE reset to the supervised model and condition on top 15% z in execution deviation. (c57)
+
+> we introduce an opponent modeling auxiliary task to infer the opponent strategy. In particular, during the supervised learning of human data, we train a probabilistic encoder to obtain a latent opponent strategy embedding h, which serves as input to a probabilistic decoder that explicitly predicts the opponent strategy. (c58)
+
+> During league training, we kept the parameters of the opponent prediction model fixed to retain the prior knowledge of game strategies in the human data. This approach proved effective in our experiments (c59)
+
+> The computational cost is for a single training agent in the league, and the evaluation results are based on Protoss vs. Protoss matches. ROA-Star uses significantly less computational resources than AlphaStar, and the evaluation against top humans is more comprehensive in ROA-Star than AlphaStar. AlphaStar ROA-Star computational cost TPU or GPU 256 3rd-generation TPU cores 64 NVIDIA V100 GPUs CPU 4100 preemptible CPU cores 4600 standard CPU cores (c60)
+
+> The training procedure of ROA-Star includes a supervised learning stage and a 50-day multi-agent reinforcement learning stage. We also implement an experiment with AlphaStar's setup for comparison and trains with the same computation resources. Due to the limitation of budget, the comparison experiment lasts for 10 days (c61)
+
+> Each ablation experiment was trained for 5 days. All these experiments are applied in the race Protoss and all the training of reinforcement learning is restricted on the Kairos Junction map. (c62)
+
+> we invite three top professional players: Jieshi, Cyan and Macsed to play 20 matches each with ROA-Star. The matches take place on the Kairos Junction map, with both sides using the race Protoss. (c63)
+
+> ROA-star gains the upper hand over all the opponents at the beginning, but its win rate drops as the professional players learn more about it and test more strategies. Finally, as a mixed strategy, ROA-star maintains a win rate of no less than 50%, which means human players didn't find a winning strategy that can continuously defeat it, indicating the robustness of the agent. (c64)
+
+> We calculate the win rate in the worst case and average case that two 10-day MA models defend against all models in two leagues. Results are shown in Table 3 that ROA-Star significantly outperforms AlphaStar in the MA's robustness. (c65)
+
 ## Open questions
 
-- Huang et al. (NeurIPS 2023, goal-conditioned exploiters) is cached as abstract only; its ablations and Table 1 resource comparison need the full text, which has no arXiv id in the cache.
+- Huang et al. (2023) full text is cached, but its Table 1 human-evaluation rows, Table 2 (opponent modeling win rates) and Table 3 numbers, and the Figure 3 worst-case win rates sit in garbled or ambiguous table layout, so they are not carried as numbers. Its opponent-selection (matchmaking) rules for the main agent are not covered by a quotable passage yet.
 - Full numeric Elo and relative population performance values for the exploiter ablation (Nature Fig. 3A,B) are only available as figure text, so they are not carried as numbers here.
 - No cached source gives an independent ablation of main exploiters or league exploiters at AlphaStar scale: the only comparable ablation is Han et al. (TStarBot-X), which changes several components at once.
 - No cached source gives an independent ablation of the strategy statistic z (conditioning on z versus unconditional training) outside the Nature paper's own Fig. 3E.

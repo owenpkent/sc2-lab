@@ -1,7 +1,9 @@
 slug: alphastar-league
 open_questions:
-- Huang et al. (NeurIPS 2023, goal-conditioned exploiters) is cached as abstract only; its ablations and
-  Table 1 resource comparison need the full text, which has no arXiv id in the cache.
+- Huang et al. (2023) full text is cached, but its Table 1 human-evaluation rows, Table 2 (opponent modeling
+  win rates) and Table 3 numbers, and the Figure 3 worst-case win rates sit in garbled or ambiguous table
+  layout, so they are not carried as numbers. Its opponent-selection (matchmaking) rules for the main
+  agent are not covered by a quotable passage yet.
 - Full numeric Elo and relative population performance values for the exploiter ablation (Nature Fig.
   3A,B) are only available as figure text, so they are not carried as numbers here.
 - 'No cached source gives an independent ablation of main exploiters or league exploiters at AlphaStar
@@ -894,7 +896,7 @@ claims:
   section: Reproductions and follow-up work
   claim: Huang et al. (2023) state that their goal-conditioned exploiters for StarCraft II are much better
     at spotting weaknesses in the main agent and the league than the unconditioned exploiters in AlphaStar.
-  doc_id: s2:33799b41877e8bd32e72e50b15bce73211f69408
+  doc_id: doi:10.52202/075280-2060
   quote: We train goal-conditioned exploiters, whose abilities of spotting weaknesses in the main agent
     and the entire league are greatly improved compared to the unconditioned exploiters in AlphaStar.
   entailed: 'yes'
@@ -908,7 +910,7 @@ claims:
   section: Reproductions and follow-up work
   claim: Huang et al. (2023) add opponent modeling to the agents in their StarCraft II league, which they
     say makes the agent more responsive to the opponent's real-time strategy.
-  doc_id: s2:33799b41877e8bd32e72e50b15bce73211f69408
+  doc_id: doi:10.52202/075280-2060
   quote: In addition, we endow the agents in the league with the new ability of opponent modeling, which
     makes the agent more responsive to the opponent's real-time strategy.
   entailed: 'yes'
@@ -922,9 +924,189 @@ claims:
   section: Reproductions and follow-up work
   claim: Huang et al. (2023) state that, based on their improvements, they trained a better and superhuman
     StarCraft II AI with orders of magnitude less resources than AlphaStar.
-  doc_id: s2:33799b41877e8bd32e72e50b15bce73211f69408
+  doc_id: doi:10.52202/075280-2060
   quote: Based on these improvements, we train a better and superhuman AI with orders of magnitude less
     resources than AlphaStar (see Table 1 for a full comparison).
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c55
+  section: Reproductions and follow-up work
+  claim: 'Huang et al. (2023) train two kinds of z-conditioned exploiters for StarCraft II: Exploitative
+    Exploiters (EIE), conditioned on strategy statistics z associated with a high win rate in the main
+    agent (MA), and Explorative Exploiters (ERE), conditioned on z that are under-explored so far in the
+    MA.'
+  doc_id: doi:10.52202/075280-2060
+  quote: More specifically, we train Exploitative Exploiters (EIE) that are conditioned on those z, which
+    are associated with high win-rate in the MA. In other words, EIE try to find the weaknesses of either
+    the main or the league based on "good" z known so far. Also, we train Explorative Exploiters (ERE)
+    that are conditioned on those z, which are under-explored so far in the MA.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c56
+  section: Reproductions and follow-up work
+  claim: In Huang et al. (2023), EIE are always reset to the latest MA parameters whenever a reset occurs,
+    unlike the exploiters in AlphaStar, and a sampled z stays fixed for an EIE until its next reset.
+  doc_id: doi:10.52202/075280-2060
+  quote: Different from the exploiters in AlphaStar, EIE are always reset to the latest MA parameters
+    whenever a reset occurs. As a result, EIE inherit the strongest strategies in MA. Also, once a z is
+    sampled, it is fixed till the next reset of EIE, which is in contrast to the MA training setting that
+    samples z for each game.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c57
+  section: Reproductions and follow-up work
+  claim: In the league of Huang et al. (2023), each exploiter reset is drawn as 20% original unconditional
+    exploiter, 30% EIE and 50% ERE; EIE sample from the z set with the top 10% win rate, and ERE condition
+    on the top 15% of z by execution deviation.
+  doc_id: doi:10.52202/075280-2060
+  quote: During the training, each exploiter will be reset to various configurations with a proportion
+    of 20% origin unconditional exploiter, 30% EIE, and 50% ERE. EIE reset to the current MA model. It
+    samples from the z set with the top 10% win rate. ERE reset to the supervised model and condition
+    on top 15% z in execution deviation.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c58
+  section: Reproductions and follow-up work
+  claim: Huang et al. (2023) add an opponent-modeling auxiliary task in which, during supervised learning
+    on human data, a probabilistic encoder produces a latent opponent strategy embedding h that feeds
+    a probabilistic decoder predicting the opponent strategy.
+  doc_id: doi:10.52202/075280-2060
+  quote: we introduce an opponent modeling auxiliary task to infer the opponent strategy. In particular,
+    during the supervised learning of human data, we train a probabilistic encoder to obtain a latent
+    opponent strategy embedding h, which serves as input to a probabilistic decoder that explicitly predicts
+    the opponent strategy.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c59
+  section: Reproductions and follow-up work
+  claim: Huang et al. (2023) kept the parameters of the opponent prediction model fixed during league
+    training, to retain the prior knowledge of game strategies in the human data, and say this approach
+    proved effective in their experiments.
+  doc_id: doi:10.52202/075280-2060
+  quote: During league training, we kept the parameters of the opponent prediction model fixed to retain
+    the prior knowledge of game strategies in the human data. This approach proved effective in our experiments
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c60
+  section: Reproductions and follow-up work
+  claim: Huang et al. (2023) state that their cost figures are for a single training agent in the league;
+    the table lists 256 3rd-generation TPU cores and 4100 preemptible CPU cores for AlphaStar, against
+    64 NVIDIA V100 GPUs and 4600 standard CPU cores for ROA-Star.
+  doc_id: doi:10.52202/075280-2060
+  quote: The computational cost is for a single training agent in the league, and the evaluation results
+    are based on Protoss vs. Protoss matches. ROA-Star uses significantly less computational resources
+    than AlphaStar, and the evaluation against top humans is more comprehensive in ROA-Star than AlphaStar.
+    AlphaStar ROA-Star computational cost TPU or GPU 256 3rd-generation TPU cores 64 NVIDIA V100 GPUs
+    CPU 4100 preemptible CPU cores 4600 standard CPU cores
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c61
+  section: Reproductions and follow-up work
+  claim: Huang et al. (2023) trained ROA-Star with a supervised stage and a 50-day multi-agent reinforcement
+    learning stage, but ran their AlphaStar-setup comparison experiment for only 10 days because of budget,
+    using the same computation resources.
+  doc_id: doi:10.52202/075280-2060
+  quote: The training procedure of ROA-Star includes a supervised learning stage and a 50-day multi-agent
+    reinforcement learning stage. We also implement an experiment with AlphaStar's setup for comparison
+    and trains with the same computation resources. Due to the limitation of budget, the comparison experiment
+    lasts for 10 days
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c62
+  section: Reproductions and follow-up work
+  claim: In Huang et al. (2023), each ablation experiment was trained for 5 days, and these ablation experiments
+    are in the race Protoss with all reinforcement learning training restricted to the Kairos Junction
+    map.
+  doc_id: doi:10.52202/075280-2060
+  quote: Each ablation experiment was trained for 5 days. All these experiments are applied in the race
+    Protoss and all the training of reinforcement learning is restricted on the Kairos Junction map.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c63
+  section: Reproductions and follow-up work
+  claim: Huang et al. (2023) invited three top professional players (Jieshi, Cyan and Macsed) to play
+    20 matches each against ROA-Star, on the Kairos Junction map with both sides playing Protoss.
+  doc_id: doi:10.52202/075280-2060
+  quote: 'we invite three top professional players: Jieshi, Cyan and Macsed to play 20 matches each with
+    ROA-Star. The matches take place on the Kairos Junction map, with both sides using the race Protoss.'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c64
+  section: Reproductions and follow-up work
+  claim: In the human evaluation of Huang et al. (2023), ROA-Star's win rate against the professional
+    players started ahead but dropped as they learned more about it and tried more strategies, and ended
+    no lower than 50%.
+  doc_id: doi:10.52202/075280-2060
+  quote: ROA-star gains the upper hand over all the opponents at the beginning, but its win rate drops
+    as the professional players learn more about it and test more strategies. Finally, as a mixed strategy,
+    ROA-star maintains a win rate of no less than 50%, which means human players didn't find a winning
+    strategy that can continuously defeat it, indicating the robustness of the agent.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c65
+  section: Reproductions and follow-up work
+  claim: Huang et al. (2023) compare two 10-day main-agent (MA) models, labelled ROA-Star and AlphaStar,
+    by the worst-case and average-case win rate against all models in the two leagues, and report that
+    ROA-Star significantly outperforms AlphaStar in the MA's robustness.
+  doc_id: doi:10.52202/075280-2060
+  quote: We calculate the win rate in the worst case and average case that two 10-day MA models defend
+    against all models in two leagues. Results are shown in Table 3 that ROA-Star significantly outperforms
+    AlphaStar in the MA's robustness.
   entailed: 'yes'
   checks:
     doc: ok

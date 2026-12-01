@@ -1,7 +1,11 @@
 slug: smac-testbeds
 open_questions:
-- 'Li 2025 meta-analysis of SMAC (Algorithms, MDPI): only the abstract is cached (no arXiv id), so its
-  per-cell pooled win rates and study counts are unsourced.'
+- 'Whether the intervals in the Li and Liu (2025) passage on harder SMAC maps are 95 per cent prediction
+  intervals: the quoted text says only "the intervals" and "PIs"; the 95 per cent is in a different passage.'
+- Li and Liu (2025) full text is now cached, but the per-cell pooled win rates (Algorithm x Map) and per-cell
+  prediction-interval bounds are in tables and figures whose text extraction was not checked for ambiguity,
+  so no pooled win-rate number is stated; the I2 of the 17 high-heterogeneity cells is claimed only from
+  the abstract.
 - 'Whether Rutherford et al. (2023) report normalised IQM and mean scores for Q-Learning across SMAX,
   MPE and Overcooked: the quoted text names the scores but not the normalisation, so the claim was removed
   in re-check.'
@@ -814,7 +818,7 @@ claims:
     error.
   value: 17
   unit: of 25 cells with I2 >= 80%
-  doc_id: s2:3390bebbac11146bcb9a0c06ced7cb40483a0e93
+  doc_id: doi:10.3390/a18100653
   quote: 'we quantify reproducibility and statistical heterogeneity across studies using the five algorithms
     introduced in the original SMAC paper (IQL, VDN, QMIX, COMA, QTRAN) on five widely used maps at a
     fixed 2M-step budget. The analysis pools win rates via multilevel mixed-effects meta-regression with
@@ -833,7 +837,7 @@ claims:
   claim: Li 2025, in their meta-analysis of SMAC studies, report that in moderator analyses publication
     year significantly explains part of the residual variance, which they describe as consistent with
     secular drift in tooling and defaults.
-  doc_id: s2:3390bebbac11146bcb9a0c06ced7cb40483a0e93
+  doc_id: doi:10.3390/a18100653
   quote: Moderator analyses find publication year significantly explains part of residual variance, consistent
     with secular drift in tooling and defaults.
   entailed: 'yes'
@@ -848,9 +852,183 @@ claims:
   claim: Li 2025, in their meta-analysis of SMAC studies, report that prediction intervals are broad across
     most algorithm-by-map cells, implying a new study can legitimately exhibit substantially lower or
     higher performance than pooled means.
-  doc_id: s2:3390bebbac11146bcb9a0c06ced7cb40483a0e93
+  doc_id: doi:10.3390/a18100653
   quote: Prediction intervals are broad across most cells, implying a new study can legitimately exhibit
     substantially lower or higher performance than pooled means.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c56
+  section: Baselines and reported results
+  claim: Li and Liu (2025), in a SMAC meta-analysis, report an evidence base of 25 algorithm-by-map cells
+    drawn from 324 screened studies, of which 22 studies meeting all eligibility criteria contributed.
+  doc_id: doi:10.3390/a18100653
+  quote: The final evidence base comprised 25 independent Algorithm × Map cells drawn from N = 324 screened
+    studies, of which a subset of 22 studies meeting all eligibility criteria contributed to the meta-analysis.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c57
+  section: Baselines and reported results
+  claim: Li and Liu (2025) report that the five SMAC maps in their meta-analysis (1c3s5z, MMM2, 2c_vs_64zg,
+    5m_vs_6m, 3s_vs_5z) were chosen as the five most frequently employed across the selected studies.
+  doc_id: doi:10.3390/a18100653
+  quote: the maps 1c3s5z, MMM2, 2c_vs_64zg, 5m_vs_6m, and 3s_vs_5z were, by a clear margin, the five most
+    frequently employed across the selected studies. Selecting these scenarios therefore maximizes overlap
+    among studies, thereby increasing the number of paired effect sizes per algorithm-map cell
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c58
+  section: Baselines and reported results
+  claim: Li and Liu (2025), in their SMAC meta-analysis, limited scope to studies that benchmark at least
+    four of the five algorithms IQL, VDN, QMIX, QTRAN and COMA, because the broader SMAC literature numbers
+    in the thousands.
+  doc_id: doi:10.3390/a18100653
+  quote: 'Because the broader SMAC literature numbers in the thousands, we limited scope to studies that
+    benchmark at least four of the pre-specified five algorithms: IQL, VDN, QMIX, QTRAN, and COMA.'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c59
+  section: Baselines and reported results
+  claim: Li and Liu (2025) report that their effect sizes were digitized from plotted ribbons at the 2M-step
+    horizon, and that they themselves say this introduces a degree of extraction noise.
+  doc_id: doi:10.3390/a18100653
+  quote: First, all effect sizes were digitized from plotted ribbons at the 2M-step horizon, an approach
+    that introduces a degree of extraction noise.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c60
+  section: Baselines and reported results
+  claim: Li and Liu (2025) report that, in their SMAC meta-analysis, no attempts were made to contact
+    original investigators for missing data, so all entries derive exclusively from published materials.
+  doc_id: doi:10.3390/a18100653
+  quote: No automation beyond WebPlotDigitizer was employed, and no attempts were made to contact original
+    investigators for missing data; all entries derive exclusively from published materials.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c61
+  section: Baselines and reported results
+  claim: Li and Liu (2025) report that in moderator analysis of SMAC win rates, adding publication year
+    to a cells-only model significantly improved fit (LRT = 5.06, p = 0.0244) and lowered I2 from 39.3
+    per cent to 34.9 per cent.
+  doc_id: doi:10.3390/a18100653
+  quote: We assessed whether study-level moderators explain residual dispersion beyond Algorithm × Map
+    fixed effects by comparing a cells-only model with augmented specifications. Summary statistics are
+    displayed in Table 3. In the baseline, the between-study variance was τ2 = 0.00689 with I2 = 39.3%.
+    Adding publication year significantly improved fit (LRT = 5.06, p = 0.0244), reduced τ2 to 0.00572,
+    and lowered I2 to 34.9%.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c62
+  section: Baselines and reported results
+  claim: Li and Liu (2025) report that their coarse measures of reporting quality and versioning offered
+    limited explanatory leverage once algorithm-by-map cells were controlled, and that substantial heterogeneity
+    (I2 of about 35 per cent) remains even with publication year included.
+  doc_id: doi:10.3390/a18100653
+  quote: Taken together, these results suggest that calendar time captures a nontrivial share of between-study
+    variation, whereas our coarse measures of reporting quality and versioning offer limited explanatory
+    leverage in this sample once cells are controlled. Of note, even with publication year included, substantial
+    heterogeneity remains (I2 ≈ 35%), underscoring that time trends explain only a portion of the cross-study
+    variability in SMAC outcomes.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c63
+  section: Baselines and reported results
+  claim: Li and Liu (2025) report that on the harder SMAC maps 2c_vs_64zg and MMM2 the intervals (PIs)
+    widen further, in several cases beyond the [0, 1] win-rate bounds, so cross-lab outcomes can range
+    from near-total failure to near-perfect success depending on implementation choices.
+  doc_id: doi:10.3390/a18100653
+  quote: On the more challenging maps, including 2c_vs_64zg and MMM2, the intervals widen further, in
+    several cases extending outside the [0, 1] bounds of a win-rate scale. They indicate that cross-lab
+    outcomes on these maps can range from near-total failure to near-perfect success depending on implementation
+    choices. This volatility is especially important to be aware of given that these tasks are used to
+    stress-test new algorithms; the breadth of the PIs highlights the difficulty of attributing gains
+    to methodological advances rather than to experimental variability.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c64
+  section: Baselines and reported results
+  claim: Li and Liu (2025) explain that in low-mean SMAC cells where nearly all studies report failure,
+    the mean within-study variance approaches zero, so even minuscule between-study variance inflates
+    I2 toward very high percentages.
+  doc_id: doi:10.3390/a18100653
+  quote: where τ2 denotes the between-study variance and v the mean within-study variance. In low-mean
+    cells where nearly all studies report failure (means ≈ 0, SD ≈ 0), v approaches zero. Under these
+    conditions, even minuscule τ2 values (on the order of 10−5 to 10−4) inflate I2 toward very high percentages.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c65
+  section: Baselines and reported results
+  claim: Li and Liu (2025) recommend that authors of SMAC studies explicitly state the StarCraft II runtime
+    version and all wrapper and configuration dependencies, so that differences in environment dynamics
+    can be disentangled from algorithmic effects.
+  doc_id: doi:10.3390/a18100653
+  quote: Authors should explicitly state the StarCraft II runtime version used, along with all wrapper
+    and configuration dependencies, so that differences in environment dynamics can be disentangled from
+    algorithmic effects.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c66
+  section: Baselines and reported results
+  claim: Li and Liu (2025) recommend map-set preregistration and retention of the 2M-step evaluation anchor
+    for SMAC, arguing that a predefined balanced set of scenarios guards against map selection bias.
+  doc_id: doi:10.3390/a18100653
+  quote: Second, we recommend map-set preregistration and retention of the 2M-step evaluation anchor.
+    Predefining a balanced set of scenarios across the difficulty spectrum guards against map selection
+    bias, whereby authors emphasize only those tasks that advantage their method.
   entailed: 'yes'
   checks:
     doc: ok

@@ -26,15 +26,14 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
 - [x] Fill [docs/prior-art.md](docs/prior-art.md) (Nature paper, AlphaStar presentation, MARL book,
   Zeta process). AlphaStar claims verified against the author manuscript 2026-11-30.
 - [x] Research pipeline ported from synapse ([research/README.md](research/README.md)).
-- [x] Ran `alphastar-league` through all rounds: [55 checked claims](docs/research/alphastar-league.md).
+- [x] Ran `alphastar-league` through all rounds: [66 checked claims](docs/research/alphastar-league.md).
 - [x] Semantic Scholar key in `.env` (2026-12-01); both questions re-fetched with it and new
   sources added to the claims.
-- [ ] Huang et al. 2023 (opponent-aware league) and Li 2025 (SMAC meta-analysis) are cached as
-  abstracts only. No arXiv copy of either (checked 2026-12-01); both are open access as PDFs:
-  Huang, NeurIPS 2023, DOI 10.52202/075280-2060, papers.neurips.cc; Li and Liu, Algorithms
-  18(10):653, DOI 10.3390/a18100653, mdpi.com. Needs Owen's OK to download, then
-  `add <slug> pdf:<path> --as doi:<doi>` and a claims round.
-- [x] Ran `smac-testbeds`: [54 checked claims](docs/research/smac-testbeds.md) on SMAC, SMACv2 and SMAX.
+- [x] Full text of Huang et al. 2023 (NeurIPS, opponent-aware league) and Li and Liu 2025
+  (Algorithms, SMAC meta-analysis) cached from their open-access PDFs (Owen's OK, 2026-12-01) and
+  run through a claims round. Their tables are mostly too garbled in the text layer to quote; the
+  gaps are in each page's open questions.
+- [x] Ran `smac-testbeds`: [65 checked claims](docs/research/smac-testbeds.md) on SMAC, SMACv2 and SMAX.
 - [x] First sweep note: [existing code and materials](notes/sweeps/existing_work_2026-11-30.md).
 - [ ] Decide on ares-sc2 (MIT, but requires GPL-3.0 cython-extensions-sc2) before any bot upload.
 

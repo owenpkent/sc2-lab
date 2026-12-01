@@ -11,7 +11,7 @@ KEEP TO ROUGHLY ONE SCREEN. Amend "Current state" in place; rotate superseded pa
 [docs/prior-art.md](docs/prior-art.md) are verified against the author manuscript. A research pipeline
 adapted from Owen's synapse repo ([research/README.md](research/README.md)) makes claim-checked pages;
 two questions have run through all rounds: [alphastar-league](docs/research/alphastar-league.md)
-(55 claims) and [smac-testbeds](docs/research/smac-testbeds.md) (54 claims). Together they point to
+(66 claims) and [smac-testbeds](docs/research/smac-testbeds.md) (65 claims). Together they point to
 SMAX on the GPU as the first MARL testbed. An existing-work sweep is in
 [notes/sweeps/](notes/sweeps/existing_work_2026-11-30.md). Lecture audio and transcripts are held
 locally, untracked.

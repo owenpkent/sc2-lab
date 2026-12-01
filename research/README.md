@@ -59,6 +59,14 @@ sent back 2 for a phrase outside the quote, both narrowed and passed on re-check
 with 4 audited passes. 55 and 54 claims render. Occasional 429s still arrive with a key, and the
 backoff in `get` absorbs them.
 
+**Full text of the two new papers (2026-12-01).** Neither had an arXiv copy, so their open-access
+PDFs were added with `add pdf: --as doi:` and the abstract claims repointed to the DOI ids. 22 new
+claims (11 each). The checker failed 6 (1 of 11 Huang, 5 of 11 Li), all a term or antecedent just
+outside the quote; the orchestrator sent back 4 more (a system name not in the quote or title, an
+ambiguous "AlphaStar" that was the authors' own 10-day run, an unstated "win-rate", a table label
+from the caption). All were repaired by widening or narrowing and passed re-check, which agreed with
+6 audited passes. 66 and 65 claims render. Most table numbers were too garbled to quote.
+
 **smac-testbeds (2026-11-30).** 23 documents cached (5 full text). 52 claims; 9 failed entailment
 on first pass (17 per cent), again mostly unstated specifics and quotes missing their antecedent.
 The orchestrator sent five borderline passes back too. All 14 were repaired by widening or

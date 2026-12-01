@@ -24,8 +24,8 @@ Only these documents may be cited. Read with `show <doc_id> --find TERM`.
 | arxiv:2509.19512 | primary | abstract | 2025 | The Heterogeneous Multi-Agent Challenge |
 | doi:10.1051/itmconf/20257801013 | primary | abstract | 2025 | Multi-Agent Reinforcement Learning in Starcraft: Algorithmic Advances and Collaborative Intelligence Challenges |
 | doi:10.1109/esci63694.2025.10987974 | primary | metadata | 2025 | Dynamic StarCraft: Multi-Agent Generative AI for Immersive Experiences |
+| doi:10.3390/a18100653 | primary | fulltext | 2025 | Quantifying Statistical Heterogeneity and Reproducibility in Cooperative Multi-Agent Reinforcement Learning: A Meta-Analysis of the SMAC Benchmark |
 | openalex:W4416232578 | primary | abstract | 2025 | JaxMARL-HFT: GPU-Accelerated Large-Scale Multi-Agent Reinforcement Learning for High-Frequency Trading |
-| s2:3390bebbac11146bcb9a0c06ced7cb40483a0e93 | primary | abstract | 2025 | Quantifying Statistical Heterogeneity and Reproducibility in Cooperative Multi-Agent Reinforcement Learning: A Meta-Analysis of the SMAC Benchmark |
 | arxiv:2306.09884 | primary | abstract | 2024 | Jumanji: a Diverse Suite of Scalable Reinforcement Learning Environments in JAX |
 | arxiv:2311.10090 | primary | fulltext | 2023 | JaxMARL: Multi-Agent RL Environments and Algorithms in JAX |
 | arxiv:2207.02007 | primary | abstract | 2022 | The StarCraft Multi-Agent Challenges+ : Learning of Multi-Stage Tasks and Environmental Factors without Precise Reward Functions |

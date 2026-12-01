@@ -25,11 +25,11 @@ Sources and queries:
 - semanticscholar: `StarCraft Multi-Agent Challenge SMAC SMACv2 benchmark`
 - semanticscholar: `SMAX JaxMARL multi-agent environments JAX`
 
-- Documents cached for this question: 28 (5 full text, 21 abstract only, 2 other)
+- Documents cached for this question: 28 (6 full text, 20 abstract only, 2 other)
 - In scope: design of SMAC, SMACv2 and SMAX (scenarios, unit types, observation and action spaces, reward); criticisms of SMAC, such as open-loop policies succeeding or saturated benchmark scores; how SMACv2 addresses those criticisms (procedural generation, stochastic starts, unit types); SMAX as a JAX reimplementation, its fidelity to SMAC and its reported speed-ups; hardware and software needs (StarCraft II binary and version, GPU, JAX); baseline algorithms and results reported by the benchmark authors (QMIX, MAPPO, IPPO and similar); other StarCraft-derived MARL benchmarks only where compared directly with SMAC
 - Out of scope: full-game StarCraft II agents (AlphaStar and similar), covered by alphastar-league; new MARL algorithms evaluated on SMAC, except where they report a property of the benchmark; non-StarCraft benchmarks, except as a direct comparison
 - Exclusion rules: grey sources (blogs, docs pages, READMEs) support text claims only, and the claim must say "reported by"; documents without retrievable text are not cited; amended 2026-12-01: Semantic Scholar seeds added once the API key arrived
-- Claims: 54 extracted, 54 shown, 0 excluded (failed verification or entailment, or not yet checked)
+- Claims: 65 extracted, 65 shown, 0 excluded (failed verification or entailment, or not yet checked)
 
 ## SMAC design
 
@@ -198,7 +198,7 @@ Sources and queries:
 | Claim | Value | Unit | Source | Tier |
 | --- | --- | --- | --- | --- |
 | Rutherford 2023 report, from the mean training time of a single run in their Table 2, that PPO is 6 times faster than Q-Learning in SMAX and 10 times faster in Overcooked. | 6 | x faster | Rutherford et al. 2023, neural information processing systems. [arXiv:2311.10090](https://arxiv.org/abs/2311.10090) (`arxiv:2311.10090`) | primary |
-| Li 2025, in a meta-analysis of SMAC studies covering the five original SMAC algorithms (IQL, VDN, QMIX, COMA, QTRAN) on five widely used maps at a fixed 2M-step budget, report that 17 of 25 algorithm-by-map cells show high heterogeneity (I2 of at least 80 per cent), so between-study variance dominates sampling error. | 17 | of 25 cells with I2 >= 80% | Li et al. 2025, Algorithms. [DOI 10.3390/a18100653](https://doi.org/10.3390/a18100653) (`s2:3390bebbac11146bcb9a0c06ced7cb40483a0e93`) | primary |
+| Li 2025, in a meta-analysis of SMAC studies covering the five original SMAC algorithms (IQL, VDN, QMIX, COMA, QTRAN) on five widely used maps at a fixed 2M-step budget, report that 17 of 25 algorithm-by-map cells show high heterogeneity (I2 of at least 80 per cent), so between-study variance dominates sampling error. | 17 | of 25 cells with I2 >= 80% | Li et al. 2025, Algorithms. [DOI 10.3390/a18100653](https://doi.org/10.3390/a18100653) (`doi:10.3390/a18100653`) | primary |
 
 - Samvelyan 2019 report that on SMAC, QMIX achieves the highest test win percentage overall and is the best performer on up to eight scenarios during training, and that IQL, VDN and QMIX all significantly outperform COMA. (Samvelyan et al. 2019, Adaptive Agents and Multi-Agents Systems. [arXiv:1902.04043](https://arxiv.org/abs/1902.04043) (`arxiv:1902.04043`))
 - Rashid 2020 report that on SMAC, QMIX outperforms IQL, VDN and COMA in both absolute performance and learning speed. (Rashid et al. 2020, Journal of Machine Learning Research 21(178):1-51, 2020. [arXiv:2003.08839](https://arxiv.org/abs/2003.08839) **[PREPRINT, not peer reviewed]** (`arxiv:2003.08839`))
@@ -206,8 +206,19 @@ Sources and queries:
 - de Witt 2020 report that replacing IPPO's local critics with parameter-sharing critics conditioning on full state information performs substantially worse on a selection of hard SMAC maps. (Witt et al. 2020. [arXiv:2011.09533](https://arxiv.org/abs/2011.09533) **[PREPRINT, not peer reviewed]** (`arxiv:2011.09533`))
 - Ellis 2023 report that on SMACv2 the open-loop policy cannot learn a good policy on any map, including maps where QMIX and MAPPO both achieve high win rates. (Ellis et al. 2022, Neural Information Processing Systems. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) (`arxiv:2212.07489`))
 - Ellis 2023 report, for the EPO challenge, that the p = 0 setting struggles to attain even modest performance whereas p = 1 comes close to solving the task in a number of instances. (Ellis et al. 2022, Neural Information Processing Systems. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) (`arxiv:2212.07489`))
-- Li 2025, in their meta-analysis of SMAC studies, report that in moderator analyses publication year significantly explains part of the residual variance, which they describe as consistent with secular drift in tooling and defaults. (Li et al. 2025, Algorithms. [DOI 10.3390/a18100653](https://doi.org/10.3390/a18100653) (`s2:3390bebbac11146bcb9a0c06ced7cb40483a0e93`))
-- Li 2025, in their meta-analysis of SMAC studies, report that prediction intervals are broad across most algorithm-by-map cells, implying a new study can legitimately exhibit substantially lower or higher performance than pooled means. (Li et al. 2025, Algorithms. [DOI 10.3390/a18100653](https://doi.org/10.3390/a18100653) (`s2:3390bebbac11146bcb9a0c06ced7cb40483a0e93`))
+- Li 2025, in their meta-analysis of SMAC studies, report that in moderator analyses publication year significantly explains part of the residual variance, which they describe as consistent with secular drift in tooling and defaults. (Li et al. 2025, Algorithms. [DOI 10.3390/a18100653](https://doi.org/10.3390/a18100653) (`doi:10.3390/a18100653`))
+- Li 2025, in their meta-analysis of SMAC studies, report that prediction intervals are broad across most algorithm-by-map cells, implying a new study can legitimately exhibit substantially lower or higher performance than pooled means. (Li et al. 2025, Algorithms. [DOI 10.3390/a18100653](https://doi.org/10.3390/a18100653) (`doi:10.3390/a18100653`))
+- Li and Liu (2025), in a SMAC meta-analysis, report an evidence base of 25 algorithm-by-map cells drawn from 324 screened studies, of which 22 studies meeting all eligibility criteria contributed. (Li et al. 2025, Algorithms. [DOI 10.3390/a18100653](https://doi.org/10.3390/a18100653) (`doi:10.3390/a18100653`))
+- Li and Liu (2025) report that the five SMAC maps in their meta-analysis (1c3s5z, MMM2, 2c_vs_64zg, 5m_vs_6m, 3s_vs_5z) were chosen as the five most frequently employed across the selected studies. (Li et al. 2025, Algorithms. [DOI 10.3390/a18100653](https://doi.org/10.3390/a18100653) (`doi:10.3390/a18100653`))
+- Li and Liu (2025), in their SMAC meta-analysis, limited scope to studies that benchmark at least four of the five algorithms IQL, VDN, QMIX, QTRAN and COMA, because the broader SMAC literature numbers in the thousands. (Li et al. 2025, Algorithms. [DOI 10.3390/a18100653](https://doi.org/10.3390/a18100653) (`doi:10.3390/a18100653`))
+- Li and Liu (2025) report that their effect sizes were digitized from plotted ribbons at the 2M-step horizon, and that they themselves say this introduces a degree of extraction noise. (Li et al. 2025, Algorithms. [DOI 10.3390/a18100653](https://doi.org/10.3390/a18100653) (`doi:10.3390/a18100653`))
+- Li and Liu (2025) report that, in their SMAC meta-analysis, no attempts were made to contact original investigators for missing data, so all entries derive exclusively from published materials. (Li et al. 2025, Algorithms. [DOI 10.3390/a18100653](https://doi.org/10.3390/a18100653) (`doi:10.3390/a18100653`))
+- Li and Liu (2025) report that in moderator analysis of SMAC win rates, adding publication year to a cells-only model significantly improved fit (LRT = 5.06, p = 0.0244) and lowered I2 from 39.3 per cent to 34.9 per cent. (Li et al. 2025, Algorithms. [DOI 10.3390/a18100653](https://doi.org/10.3390/a18100653) (`doi:10.3390/a18100653`))
+- Li and Liu (2025) report that their coarse measures of reporting quality and versioning offered limited explanatory leverage once algorithm-by-map cells were controlled, and that substantial heterogeneity (I2 of about 35 per cent) remains even with publication year included. (Li et al. 2025, Algorithms. [DOI 10.3390/a18100653](https://doi.org/10.3390/a18100653) (`doi:10.3390/a18100653`))
+- Li and Liu (2025) report that on the harder SMAC maps 2c_vs_64zg and MMM2 the intervals (PIs) widen further, in several cases beyond the [0, 1] win-rate bounds, so cross-lab outcomes can range from near-total failure to near-perfect success depending on implementation choices. (Li et al. 2025, Algorithms. [DOI 10.3390/a18100653](https://doi.org/10.3390/a18100653) (`doi:10.3390/a18100653`))
+- Li and Liu (2025) explain that in low-mean SMAC cells where nearly all studies report failure, the mean within-study variance approaches zero, so even minuscule between-study variance inflates I2 toward very high percentages. (Li et al. 2025, Algorithms. [DOI 10.3390/a18100653](https://doi.org/10.3390/a18100653) (`doi:10.3390/a18100653`))
+- Li and Liu (2025) recommend that authors of SMAC studies explicitly state the StarCraft II runtime version and all wrapper and configuration dependencies, so that differences in environment dynamics can be disentangled from algorithmic effects. (Li et al. 2025, Algorithms. [DOI 10.3390/a18100653](https://doi.org/10.3390/a18100653) (`doi:10.3390/a18100653`))
+- Li and Liu (2025) recommend map-set preregistration and retention of the 2M-step evaluation anchor for SMAC, arguing that a predefined balanced set of scenarios guards against map selection bias. (Li et al. 2025, Algorithms. [DOI 10.3390/a18100653](https://doi.org/10.3390/a18100653) (`doi:10.3390/a18100653`))
 
 > Overall QMIX achieves the highest test win percentage and is the best performer on up to eight scenarios during training. Additionally, IQL, VDN, and QMIX all signiﬁcantly outperform COMA, demonstrating the sample efﬁciency of off-policy value-based methods over on-policy policy gradient methods. (c45)
 
@@ -229,9 +240,32 @@ Sources and queries:
 
 > Prediction intervals are broad across most cells, implying a new study can legitimately exhibit substantially lower or higher performance than pooled means. (c55)
 
+> The final evidence base comprised 25 independent Algorithm × Map cells drawn from N = 324 screened studies, of which a subset of 22 studies meeting all eligibility criteria contributed to the meta-analysis. (c56)
+
+> the maps 1c3s5z, MMM2, 2c_vs_64zg, 5m_vs_6m, and 3s_vs_5z were, by a clear margin, the five most frequently employed across the selected studies. Selecting these scenarios therefore maximizes overlap among studies, thereby increasing the number of paired effect sizes per algorithm-map cell (c57)
+
+> Because the broader SMAC literature numbers in the thousands, we limited scope to studies that benchmark at least four of the pre-specified five algorithms: IQL, VDN, QMIX, QTRAN, and COMA. (c58)
+
+> First, all effect sizes were digitized from plotted ribbons at the 2M-step horizon, an approach that introduces a degree of extraction noise. (c59)
+
+> No automation beyond WebPlotDigitizer was employed, and no attempts were made to contact original investigators for missing data; all entries derive exclusively from published materials. (c60)
+
+> We assessed whether study-level moderators explain residual dispersion beyond Algorithm × Map fixed effects by comparing a cells-only model with augmented specifications. Summary statistics are displayed in Table 3. In the baseline, the between-study variance was τ2 = 0.00689 with I2 = 39.3%. Adding publication year significantly improved fit (LRT = 5.06, p = 0.0244), reduced τ2 to 0.00572, and lowered I2 to 34.9%. (c61)
+
+> Taken together, these results suggest that calendar time captures a nontrivial share of between-study variation, whereas our coarse measures of reporting quality and versioning offer limited explanatory leverage in this sample once cells are controlled. Of note, even with publication year included, substantial heterogeneity remains (I2 ≈ 35%), underscoring that time trends explain only a portion of the cross-study variability in SMAC outcomes. (c62)
+
+> On the more challenging maps, including 2c_vs_64zg and MMM2, the intervals widen further, in several cases extending outside the [0, 1] bounds of a win-rate scale. They indicate that cross-lab outcomes on these maps can range from near-total failure to near-perfect success depending on implementation choices. This volatility is especially important to be aware of given that these tasks are used to stress-test new algorithms; the breadth of the PIs highlights the difficulty of attributing gains to methodological advances rather than to experimental variability. (c63)
+
+> where τ2 denotes the between-study variance and v the mean within-study variance. In low-mean cells where nearly all studies report failure (means ≈ 0, SD ≈ 0), v approaches zero. Under these conditions, even minuscule τ2 values (on the order of 10−5 to 10−4) inflate I2 toward very high percentages. (c64)
+
+> Authors should explicitly state the StarCraft II runtime version used, along with all wrapper and configuration dependencies, so that differences in environment dynamics can be disentangled from algorithmic effects. (c65)
+
+> Second, we recommend map-set preregistration and retention of the 2M-step evaluation anchor. Predefining a balanced set of scenarios across the difficulty spectrum guards against map selection bias, whereby authors emphasize only those tasks that advantage their method. (c66)
+
 ## Open questions
 
-- Li 2025 meta-analysis of SMAC (Algorithms, MDPI): only the abstract is cached (no arXiv id), so its per-cell pooled win rates and study counts are unsourced.
+- Whether the intervals in the Li and Liu (2025) passage on harder SMAC maps are 95 per cent prediction intervals: the quoted text says only "the intervals" and "PIs"; the 95 per cent is in a different passage.
+- Li and Liu (2025) full text is now cached, but the per-cell pooled win rates (Algorithm x Map) and per-cell prediction-interval bounds are in tables and figures whose text extraction was not checked for ambiguity, so no pooled win-rate number is stated; the I2 of the 17 high-heterogeneity cells is claimed only from the abstract.
 - Whether Rutherford et al. (2023) report normalised IQM and mean scores for Q-Learning across SMAX, MPE and Overcooked: the quoted text names the scores but not the normalisation, so the claim was removed in re-check.
 - SMAX versus SMAC raw environment speed: the steps-per-second figures for the Starcraft rows of the JaxMARL Table 3 are garbled by PDF extraction (lost superscripts), so no number is stated.
 - The 40,000x SMAX speed-up (single NVIDIA 2080, vectorized runs) and the 31x speed-up (RTX 4090 system, one GPU used) are reported on different hardware by Rutherford 2023; the 40,000x comparison's SMAC baseline and thread count are not in the quoted span.
