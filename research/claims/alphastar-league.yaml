@@ -1,5 +1,7 @@
 slug: alphastar-league
 open_questions:
+- Huang et al. (NeurIPS 2023, goal-conditioned exploiters) is cached as abstract only; its ablations and
+  Table 1 resource comparison need the full text, which has no arXiv id in the cache.
 - Full numeric Elo and relative population performance values for the exploiter ablation (Nature Fig.
   3A,B) are only available as figure text, so they are not carried as numbers here.
 - 'No cached source gives an independent ablation of main exploiters or league exploiters at AlphaStar
@@ -886,5 +888,47 @@ claims:
     doc: ok
     quote: ok
     doi: n/a
+    tier: ok
+  verified: true
+- id: c52
+  section: Reproductions and follow-up work
+  claim: Huang et al. (2023) state that their goal-conditioned exploiters for StarCraft II are much better
+    at spotting weaknesses in the main agent and the league than the unconditioned exploiters in AlphaStar.
+  doc_id: s2:33799b41877e8bd32e72e50b15bce73211f69408
+  quote: We train goal-conditioned exploiters, whose abilities of spotting weaknesses in the main agent
+    and the entire league are greatly improved compared to the unconditioned exploiters in AlphaStar.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c53
+  section: Reproductions and follow-up work
+  claim: Huang et al. (2023) add opponent modeling to the agents in their StarCraft II league, which they
+    say makes the agent more responsive to the opponent's real-time strategy.
+  doc_id: s2:33799b41877e8bd32e72e50b15bce73211f69408
+  quote: In addition, we endow the agents in the league with the new ability of opponent modeling, which
+    makes the agent more responsive to the opponent's real-time strategy.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c54
+  section: Reproductions and follow-up work
+  claim: Huang et al. (2023) state that, based on their improvements, they trained a better and superhuman
+    StarCraft II AI with orders of magnitude less resources than AlphaStar.
+  doc_id: s2:33799b41877e8bd32e72e50b15bce73211f69408
+  quote: Based on these improvements, we train a better and superhuman AI with orders of magnitude less
+    resources than AlphaStar (see Table 1 for a full comparison).
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
     tier: ok
   verified: true

@@ -1,5 +1,7 @@
 slug: smac-testbeds
 open_questions:
+- 'Li 2025 meta-analysis of SMAC (Algorithms, MDPI): only the abstract is cached (no arXiv id), so its
+  per-cell pooled win rates and study counts are unsourced.'
 - 'Whether Rutherford et al. (2023) report normalised IQM and mean scores for Q-Learning across SMAX,
   MPE and Overcooked: the quoted text names the scores but not the normalisation, so the claim was removed
   in re-check.'
@@ -802,5 +804,57 @@ claims:
     doc: ok
     quote: ok
     doi: n/a
+    tier: ok
+  verified: true
+- id: c53
+  section: Baselines and reported results
+  claim: Li 2025, in a meta-analysis of SMAC studies covering the five original SMAC algorithms (IQL,
+    VDN, QMIX, COMA, QTRAN) on five widely used maps at a fixed 2M-step budget, report that 17 of 25 algorithm-by-map
+    cells show high heterogeneity (I2 of at least 80 per cent), so between-study variance dominates sampling
+    error.
+  value: 17
+  unit: of 25 cells with I2 >= 80%
+  doc_id: s2:3390bebbac11146bcb9a0c06ced7cb40483a0e93
+  quote: 'we quantify reproducibility and statistical heterogeneity across studies using the five algorithms
+    introduced in the original SMAC paper (IQL, VDN, QMIX, COMA, QTRAN) on five widely used maps at a
+    fixed 2M-step budget. The analysis pools win rates via multilevel mixed-effects meta-regression with
+    cluster-robust variance and reports Algorithm × Map cell-specific heterogeneity and 95% prediction
+    intervals. Results show that heterogeneity is pervasive: 17/25 cells exhibit high heterogeneity (I2
+    ≥ 80%), indicating between-study variance dominates sampling error.'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c54
+  section: Baselines and reported results
+  claim: Li 2025, in their meta-analysis of SMAC studies, report that in moderator analyses publication
+    year significantly explains part of the residual variance, which they describe as consistent with
+    secular drift in tooling and defaults.
+  doc_id: s2:3390bebbac11146bcb9a0c06ced7cb40483a0e93
+  quote: Moderator analyses find publication year significantly explains part of residual variance, consistent
+    with secular drift in tooling and defaults.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c55
+  section: Baselines and reported results
+  claim: Li 2025, in their meta-analysis of SMAC studies, report that prediction intervals are broad across
+    most algorithm-by-map cells, implying a new study can legitimately exhibit substantially lower or
+    higher performance than pooled means.
+  doc_id: s2:3390bebbac11146bcb9a0c06ced7cb40483a0e93
+  quote: Prediction intervals are broad across most cells, implying a new study can legitimately exhibit
+    substantially lower or higher performance than pooled means.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
     tier: ok
   verified: true

@@ -8,7 +8,7 @@ Question: What do the StarCraft Multi-Agent Challenge (SMAC), SMACv2 and SMAX (J
 
 ## Method
 
-Run date: 2026-11-30. Question file: `research/questions/smac-testbeds.yaml`. Tiers allowed: primary, book, preprint.
+Run date: 2026-12-01. Question file: `research/questions/smac-testbeds.yaml`. Tiers allowed: primary, book, preprint.
 
 Sources and queries:
 
@@ -22,12 +22,14 @@ Sources and queries:
 - openalex: `SMACv2 improved benchmark cooperative multi-agent reinforcement learning`
 - openalex: `JaxMARL multi-agent reinforcement learning environments JAX`
 - crossref: `The StarCraft Multi-Agent Challenge`
+- semanticscholar: `StarCraft Multi-Agent Challenge SMAC SMACv2 benchmark`
+- semanticscholar: `SMAX JaxMARL multi-agent environments JAX`
 
-- Documents cached for this question: 23 (5 full text, 16 abstract only, 2 other)
+- Documents cached for this question: 28 (5 full text, 21 abstract only, 2 other)
 - In scope: design of SMAC, SMACv2 and SMAX (scenarios, unit types, observation and action spaces, reward); criticisms of SMAC, such as open-loop policies succeeding or saturated benchmark scores; how SMACv2 addresses those criticisms (procedural generation, stochastic starts, unit types); SMAX as a JAX reimplementation, its fidelity to SMAC and its reported speed-ups; hardware and software needs (StarCraft II binary and version, GPU, JAX); baseline algorithms and results reported by the benchmark authors (QMIX, MAPPO, IPPO and similar); other StarCraft-derived MARL benchmarks only where compared directly with SMAC
 - Out of scope: full-game StarCraft II agents (AlphaStar and similar), covered by alphastar-league; new MARL algorithms evaluated on SMAC, except where they report a property of the benchmark; non-StarCraft benchmarks, except as a direct comparison
-- Exclusion rules: grey sources (blogs, docs pages, READMEs) support text claims only, and the claim must say "reported by"; documents without retrievable text are not cited; Semantic Scholar seeds are left out until the API key arrives
-- Claims: 51 extracted, 51 shown, 0 excluded (failed verification or entailment, or not yet checked)
+- Exclusion rules: grey sources (blogs, docs pages, READMEs) support text claims only, and the claim must say "reported by"; documents without retrievable text are not cited; amended 2026-12-01: Semantic Scholar seeds added once the API key arrived
+- Claims: 54 extracted, 54 shown, 0 excluded (failed verification or entailment, or not yet checked)
 
 ## SMAC design
 
@@ -66,29 +68,29 @@ Sources and queries:
 
 | Claim | Value | Unit | Source | Tier |
 | --- | --- | --- | --- | --- |
-| Ellis 2023 find, in their open-loop experiments, only four SMAC maps on which the open-loop approach cannot learn a good policy at all. | 4 | SMAC maps | Ellis et al. 2022. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) **[PREPRINT, not peer reviewed]** (`arxiv:2212.07489`) | preprint |
+| Ellis 2023 find, in their open-loop experiments, only four SMAC maps on which the open-loop approach cannot learn a good policy at all. | 4 | SMAC maps | Ellis et al. 2022, Neural Information Processing Systems. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) (`arxiv:2212.07489`) | primary |
 
-- Ellis 2023 report that an open-loop policy conditioned only on the timestep achieves non-trivial win rates on many SMAC scenarios. (Ellis et al. 2022. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) **[PREPRINT, not peer reviewed]** (`arxiv:2212.07489`))
-- Ellis 2023 report that, for MAPPO, the SMAC scenarios bane_vs_bane, 3s5z, 1c3s5z and 2s3z achieve open-loop performance indistinguishable from closed-loop. (Ellis et al. 2022. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) **[PREPRINT, not peer reviewed]** (`arxiv:2212.07489`))
-- Ellis 2023 report that the MAPPO open-loop policy does not learn at all on the SMAC scenarios corridor and 2c_vs_64zg, where closed-loop policies learn successfully. (Ellis et al. 2022. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) **[PREPRINT, not peer reviewed]** (`arxiv:2212.07489`))
-- Ellis 2023 conclude from their open-loop results that stochasticity is either not evaluated or not part of the challenge for the vast majority of SMAC maps. (Ellis et al. 2022. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) **[PREPRINT, not peer reviewed]** (`arxiv:2212.07489`))
-- Ellis 2023 report, in the Q-value regression loss for each mask against steps in the RL episode (Figure 3), that the root-mean-squared error of masking everything is low, reaching about 15% of the mean Q-value at peak and 5-10% for most of the episode. (Ellis et al. 2022. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) **[PREPRINT, not peer reviewed]** (`arxiv:2212.07489`))
-- Ellis 2023 state that, after years of sustained improvement on SMAC, algorithms now achieve near-perfect performance. (Ellis et al. 2022. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) **[PREPRINT, not peer reviewed]** (`arxiv:2212.07489`))
+- Ellis 2023 report that an open-loop policy conditioned only on the timestep achieves non-trivial win rates on many SMAC scenarios. (Ellis et al. 2022, Neural Information Processing Systems. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) (`arxiv:2212.07489`))
+- Ellis 2023 report that, for MAPPO, the SMAC scenarios bane_vs_bane, 3s5z, 1c3s5z and 2s3z achieve open-loop performance indistinguishable from closed-loop. (Ellis et al. 2022, Neural Information Processing Systems. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) (`arxiv:2212.07489`))
+- Ellis 2023 report that the MAPPO open-loop policy does not learn at all on the SMAC scenarios corridor and 2c_vs_64zg, where closed-loop policies learn successfully. (Ellis et al. 2022, Neural Information Processing Systems. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) (`arxiv:2212.07489`))
+- Ellis 2023 conclude from their open-loop results that stochasticity is either not evaluated or not part of the challenge for the vast majority of SMAC maps. (Ellis et al. 2022, Neural Information Processing Systems. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) (`arxiv:2212.07489`))
+- Ellis 2023 report, in the Q-value regression loss for each mask against steps in the RL episode (Figure 3), that the root-mean-squared error of masking everything is low, reaching about 15% of the mean Q-value at peak and 5-10% for most of the episode. (Ellis et al. 2022, Neural Information Processing Systems. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) (`arxiv:2212.07489`))
+- Ellis 2023 state that, after years of sustained improvement on SMAC, algorithms now achieve near-perfect performance. (Ellis et al. 2022, Neural Information Processing Systems. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) (`arxiv:2212.07489`))
 - Rutherford 2023 state that SMAC relies on StarCraft II as a simulator, that running an entire instance of StarCraft II is slow and memory intensive, and that it runs on the CPU so SMAC's parallelisation is severely limited with typical academic compute. (Rutherford et al. 2023, neural information processing systems. [arXiv:2311.10090](https://arxiv.org/abs/2311.10090) (`arxiv:2311.10090`))
 
-> In particular, we show that an open-loop policy conditioned only on the timestep can achieve non-trivial win rates for many SMAC scenarios. (c10, preprint)
+> In particular, we show that an open-loop policy conditioned only on the timestep can achieve non-trivial win rates for many SMAC scenarios. (c10)
 
-> Altogether, there are only four SMAC maps where the open-loop approach cannot learn a good policy at all: 3s5z_vs_3s6z, corridor, 6h_vs_8z and 5m_vs_6m. (c11, preprint)
+> Altogether, there are only four SMAC maps where the open-loop approach cannot learn a good policy at all: 3s5z_vs_3s6z, corridor, 6h_vs_8z and 5m_vs_6m. (c11)
 
-> For MAPPO, some scenarios, such as bane_vs_bane, 3s5z, 1c3s5z and 2s3z achieve open-loop performance indistinguishable from that of closed-loop. (c12, preprint)
+> For MAPPO, some scenarios, such as bane_vs_bane, 3s5z, 1c3s5z and 2s3z achieve open-loop performance indistinguishable from that of closed-loop. (c12)
 
-> There are also scenarios, such as corridor and 2c_vs_64zg, where the MAPPO open-loop policy does not learn at all, whereas the closedloop policies can learn successfully. (c13, preprint)
+> There are also scenarios, such as corridor and 2c_vs_64zg, where the MAPPO open-loop policy does not learn at all, whereas the closedloop policies can learn successfully. (c13)
 
-> The easy scenarios show no difference between the closed-loop and the open-loop policies, and some hard and very hard scenarios show either little difference or non-trivial win rates for the open-loop policy. These successes are striking given the restrictive nature of the open-loop policy. This suggests that stochasticity is not a significant challenge for a wide range of scenarios in SMAC. These results highlight an important deficiency in SMAC. Stochasticity is either not evaluated or not part of the challenge for the vast majority of SMAC maps. (c14, preprint)
+> The easy scenarios show no difference between the closed-loop and the open-loop policies, and some hard and very hard scenarios show either little difference or non-trivial win rates for the open-loop policy. These successes are striking given the restrictive nature of the open-loop policy. This suggests that stochasticity is not a significant challenge for a wide range of scenarios in SMAC. These results highlight an important deficiency in SMAC. Stochasticity is either not evaluated or not part of the challenge for the vast majority of SMAC maps. (c14)
 
-> Some interesting trends can be observed in Figure 3, which shows Q-value regression loss for each mask and scenario against steps in the RL episode. First, the root-mean-squared error of masking everything is low, reaching about 15% of the mean Q-value at peak, and 5-10% for most of the episode. (c15, preprint)
+> Some interesting trends can be observed in Figure 3, which shows Q-value regression loss for each mask and scenario against steps in the RL episode. First, the root-mean-squared error of masking everything is low, reaching about 15% of the mean Q-value at peak, and 5-10% for most of the episode. (c15)
 
-> However, after years of sustained improvement on SMAC, algorithms now achieve near-perfect performance. (c16, preprint)
+> However, after years of sustained improvement on SMAC, algorithms now achieve near-perfect performance. (c16)
 
 > Additionally, SMAC relies on StarCraft II as a simulator. While this allows SMAC to use the wide range of units, objects and terrain available in StarCraft II, running an entire instance of StarCraft II is slow and memory intensive. StarCraft II runs on the CPU and therefore SMAC’s parallelisation is severely limited with typical academic compute. (c17)
 
@@ -96,34 +98,34 @@ Sources and queries:
 
 | Claim | Value | Unit | Source | Tier |
 | --- | --- | --- | --- | --- |
-| SMACv2 (Ellis 2023) replaces SMAC's fixed sight and attack ranges with StarCraft II values, but imposes a minimum attack range of 2 because true melee ranges make attacking too difficult. | 2 | minimum attack range | Ellis et al. 2022. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) **[PREPRINT, not peer reviewed]** (`arxiv:2212.07489`) | preprint |
+| SMACv2 (Ellis 2023) replaces SMAC's fixed sight and attack ranges with StarCraft II values, but imposes a minimum attack range of 2 because true melee ranges make attacking too difficult. | 2 | minimum attack range | Ellis et al. 2022, Neural Information Processing Systems. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) (`arxiv:2212.07489`) | primary |
 
-- Ellis 2023 propose three major changes in SMACv2, namely random team compositions, random start positions, and more diverse unit types via the true attack and sight ranges. (Ellis et al. 2022. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) **[PREPRINT, not peer reviewed]** (`arxiv:2212.07489`))
-- In SMACv2, Ellis 2023 use three unit types for each race, the same unit types that were present in the original SMAC. (Ellis et al. 2022. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) **[PREPRINT, not peer reviewed]** (`arxiv:2212.07489`))
-- In the reflect start positions of SMACv2, Ellis 2023 spawn allied units uniformly at random on one side and place enemies at the allied positions reflected in the vertical midpoint. (Ellis et al. 2022. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) **[PREPRINT, not peer reviewed]** (`arxiv:2212.07489`))
-- In the surround start positions of SMACv2, Ellis 2023 spawn allied units at the centre, surrounded by enemies on the four diagonals. (Ellis et al. 2022. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) **[PREPRINT, not peer reviewed]** (`arxiv:2212.07489`))
-- SMACv2 (Ellis 2023) has 5 unit, 10 unit and 20 unit symmetric scenarios, and 10 vs 11 and 20 vs 23 unit asymmetric scenarios, for each of the three races. (Ellis et al. 2022. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) **[PREPRINT, not peer reviewed]** (`arxiv:2212.07489`))
-- Ellis 2023 report that the EPO setting in SMACv2 has 3 maps, one per race, with 6 allies and 5 enemies per team. (Ellis et al. 2022. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) **[PREPRINT, not peer reviewed]** (`arxiv:2212.07489`))
-- Ellis 2023 report that in a comparison of the everything and nothing feature masks, the lowest SMACv2 value (0.12 for 5_gen_protoss) of the everything-minus-nothing regression error is higher than the highest SMAC value (0.07 for 5m_vs_6m). (Ellis et al. 2022. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) **[PREPRINT, not peer reviewed]** (`arxiv:2212.07489`))
-- Ellis 2023 report in an SMACv2 ablation that varying the unit sight and attack ranges increases difficulty only slightly, and that difficulty is better explained by the diversity of start positions and unit types. (Ellis et al. 2022. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) **[PREPRINT, not peer reviewed]** (`arxiv:2212.07489`))
+- Ellis 2023 propose three major changes in SMACv2, namely random team compositions, random start positions, and more diverse unit types via the true attack and sight ranges. (Ellis et al. 2022, Neural Information Processing Systems. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) (`arxiv:2212.07489`))
+- In SMACv2, Ellis 2023 use three unit types for each race, the same unit types that were present in the original SMAC. (Ellis et al. 2022, Neural Information Processing Systems. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) (`arxiv:2212.07489`))
+- In the reflect start positions of SMACv2, Ellis 2023 spawn allied units uniformly at random on one side and place enemies at the allied positions reflected in the vertical midpoint. (Ellis et al. 2022, Neural Information Processing Systems. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) (`arxiv:2212.07489`))
+- In the surround start positions of SMACv2, Ellis 2023 spawn allied units at the centre, surrounded by enemies on the four diagonals. (Ellis et al. 2022, Neural Information Processing Systems. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) (`arxiv:2212.07489`))
+- SMACv2 (Ellis 2023) has 5 unit, 10 unit and 20 unit symmetric scenarios, and 10 vs 11 and 20 vs 23 unit asymmetric scenarios, for each of the three races. (Ellis et al. 2022, Neural Information Processing Systems. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) (`arxiv:2212.07489`))
+- Ellis 2023 report that the EPO setting in SMACv2 has 3 maps, one per race, with 6 allies and 5 enemies per team. (Ellis et al. 2022, Neural Information Processing Systems. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) (`arxiv:2212.07489`))
+- Ellis 2023 report that in a comparison of the everything and nothing feature masks, the lowest SMACv2 value (0.12 for 5_gen_protoss) of the everything-minus-nothing regression error is higher than the highest SMAC value (0.07 for 5m_vs_6m). (Ellis et al. 2022, Neural Information Processing Systems. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) (`arxiv:2212.07489`))
+- Ellis 2023 report in an SMACv2 ablation that varying the unit sight and attack ranges increases difficulty only slightly, and that difficulty is better explained by the diversity of start positions and unit types. (Ellis et al. 2022, Neural Information Processing Systems. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) (`arxiv:2212.07489`))
 
-> we propose three major changes: random team compositions, random start positions, and increasing diversity among unit types by using the true unit attack and sight ranges. (c18, preprint)
+> we propose three major changes: random team compositions, random start positions, and increasing diversity among unit types by using the true unit attack and sight ranges. (c18)
 
-> We use three unit types for each race, chosen to be the same unit types that were present in the original SMAC. (c19, preprint)
+> We use three unit types for each race, chosen to be the same unit types that were present in the original SMAC. (c19)
 
-> In reflect scenarios, the allied units are spawned uniformly at random on one side of the scenario. The enemy positions are the allied positions reflected in the vertical midpoint of the scenario. (c20, preprint)
+> In reflect scenarios, the allied units are spawned uniformly at random on one side of the scenario. The enemy positions are the allied positions reflected in the vertical midpoint of the scenario. (c20)
 
-> In surround scenarios, allied units are spawned at the centre and surrounded by enemies stationed along the four diagonals. (c21, preprint)
+> In surround scenarios, allied units are spawned at the centre and surrounded by enemies stationed along the four diagonals. (c21)
 
-> The final change is to the sight range and attack range of the units. In the original SMAC, all unit types had a fixed sight and attack range, allowing short- and long-ranged units to choose to attack at the same distance. This did not affect the real attack range of units within the game – a unit ordered to attack an enemy while outside its striking range would approach the enemy before attacking. We change this to use the values from SC2, rather than the fixed values. However, we impose a minimum attack range of 2 because using the true attack ranges for melee units makes attacking too difficult. (c22, preprint)
+> The final change is to the sight range and attack range of the units. In the original SMAC, all unit types had a fixed sight and attack range, allowing short- and long-ranged units to choose to attack at the same distance. This did not affect the real attack range of units within the game – a unit ordered to attack an enemy while outside its striking range would approach the enemy before attacking. We change this to use the values from SC2, rather than the fixed values. However, we impose a minimum attack range of 2 because using the true attack ranges for melee units makes attacking too difficult. (c22)
 
-> There are 5 unit, 10 unit and 20 unit symmetric scenarios, and 10 vs 11 and 20 vs 23 unit aymmetric scenarios for each of the three races. (c23, preprint)
+> There are 5 unit, 10 unit and 20 unit symmetric scenarios, and 10 vs 11 and 20 vs 23 unit aymmetric scenarios for each of the three races. (c23)
 
-> In EPO, there are 3 maps, one for each race, with 6 allies and 5 enemies per team. All other settings such as unit types and start positions are identical to SMACv2. (c24, preprint)
+> In EPO, there are 3 maps, one for each race, with 6 allies and 5 enemies per team. All other settings such as unit types and start positions are identical to SMACv2. (c24)
 
-> When comparing results between SMAC and SMACv2, we focus on the difference between the everything (all features not visible) and nothing (no features hidden) masks. This is to account for some scenarios having much higher errors in the nothing mask than others. For example, 5m_vs_6m has an error as a proportion of the mean Q-value in the nothing mask of 0.14, compared to 0.018 for 2c_vs_64zg. The SMACv2 scenarios have higher errors than any of the SMAC scenarios when subtracting ϵrmse Q for the everything and nothing masks. For example, this value is 0.12 for 5_gen_protoss, which has the lowest value for any tested SMACv2 map. This is significantly higher than the 0.07 for 5m_vs_6m, which has the highest value for any SMAC map. (c25, preprint)
+> When comparing results between SMAC and SMACv2, we focus on the difference between the everything (all features not visible) and nothing (no features hidden) masks. This is to account for some scenarios having much higher errors in the nothing mask than others. For example, 5m_vs_6m has an error as a proportion of the mean Q-value in the nothing mask of 0.14, compared to 0.018 for 2c_vs_64zg. The SMACv2 scenarios have higher errors than any of the SMAC scenarios when subtracting ϵrmse Q for the everything and nothing masks. For example, this value is 0.12 for 5_gen_protoss, which has the lowest value for any tested SMACv2 map. This is significantly higher than the 0.07 for 5m_vs_6m, which has the highest value for any SMAC map. (c25)
 
-> There is an increase in difficulty from varying the unit ranges, but this effect is small. This suggests that the difficulty of SMACv2 is better explained by the diversity of start positions and unit types than the change to the true sight and attack ranges. (c26, preprint)
+> There is an increase in difficulty from varying the unit ranges, but this effect is small. This suggests that the difficulty of SMACv2 is better explained by the diversity of start positions and unit types than the change to the true sight and attack ranges. (c26)
 
 ## SMAX and JaxMARL
 
@@ -175,7 +177,7 @@ Sources and queries:
 - Rutherford 2023 report environment steps per second averaged over the entire RL training process, which for JaxMARL includes compilation time. (Rutherford et al. 2023, neural information processing systems. [arXiv:2311.10090](https://arxiv.org/abs/2311.10090) (`arxiv:2311.10090`))
 - Rutherford 2023 collected the Table 3 environment speed results on a single NVIDIA A100 GPU and an AMD EPYC 7763 64-core processor, rolling environments out for 1000 sequential steps. (Rutherford et al. 2023, neural information processing systems. [arXiv:2311.10090](https://arxiv.org/abs/2311.10090) (`arxiv:2311.10090`))
 - Samvelyan 2019 report that each independent SMAC training run takes between 8 and 16 hours depending on the scenario, using Nvidia GeForce GTX 1080 Ti graphics cards. (Samvelyan et al. 2019, Adaptive Agents and Multi-Agents Systems. [arXiv:1902.04043](https://arxiv.org/abs/1902.04043) (`arxiv:1902.04043`))
-- Ellis 2023 state that QMIX is memory-intensive because of its large replay buffer, requiring more compute than MAPPO. (Ellis et al. 2022. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) **[PREPRINT, not peer reviewed]** (`arxiv:2212.07489`))
+- Ellis 2023 state that QMIX is memory-intensive because of its large replay buffer, requiring more compute than MAPPO. (Ellis et al. 2022, Neural Information Processing Systems. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) (`arxiv:2212.07489`))
 
 > SMAX training is 40,000x faster than the equivalent SMAC implementation on a single NVIDIA 2080 when multiple training runs are vectorized. (c38)
 
@@ -189,20 +191,23 @@ Sources and queries:
 
 > Each independent run takes between 8 to 16 hours, depending on the exact scenario, using Nvidia Geforce GTX 1080 Ti graphics cards. (c43)
 
-> However, QMIX is memory-intensive because of its large replay buffer and so requires more compute to run than MAPPO. (c44, preprint)
+> However, QMIX is memory-intensive because of its large replay buffer and so requires more compute to run than MAPPO. (c44)
 
 ## Baselines and reported results
 
 | Claim | Value | Unit | Source | Tier |
 | --- | --- | --- | --- | --- |
 | Rutherford 2023 report, from the mean training time of a single run in their Table 2, that PPO is 6 times faster than Q-Learning in SMAX and 10 times faster in Overcooked. | 6 | x faster | Rutherford et al. 2023, neural information processing systems. [arXiv:2311.10090](https://arxiv.org/abs/2311.10090) (`arxiv:2311.10090`) | primary |
+| Li 2025, in a meta-analysis of SMAC studies covering the five original SMAC algorithms (IQL, VDN, QMIX, COMA, QTRAN) on five widely used maps at a fixed 2M-step budget, report that 17 of 25 algorithm-by-map cells show high heterogeneity (I2 of at least 80 per cent), so between-study variance dominates sampling error. | 17 | of 25 cells with I2 >= 80% | Li et al. 2025, Algorithms. [DOI 10.3390/a18100653](https://doi.org/10.3390/a18100653) (`s2:3390bebbac11146bcb9a0c06ced7cb40483a0e93`) | primary |
 
 - Samvelyan 2019 report that on SMAC, QMIX achieves the highest test win percentage overall and is the best performer on up to eight scenarios during training, and that IQL, VDN and QMIX all significantly outperform COMA. (Samvelyan et al. 2019, Adaptive Agents and Multi-Agents Systems. [arXiv:1902.04043](https://arxiv.org/abs/1902.04043) (`arxiv:1902.04043`))
 - Rashid 2020 report that on SMAC, QMIX outperforms IQL, VDN and COMA in both absolute performance and learning speed. (Rashid et al. 2020, Journal of Machine Learning Research 21(178):1-51, 2020. [arXiv:2003.08839](https://arxiv.org/abs/2003.08839) **[PREPRINT, not peer reviewed]** (`arxiv:2003.08839`))
 - de Witt 2020 report that IPPO substantially outperforms MAPPO on a variety of hard SMAC maps and even beats other state-of-the-art algorithms such as QMIX on some, with only modest hyperparameter tuning. (Witt et al. 2020. [arXiv:2011.09533](https://arxiv.org/abs/2011.09533) **[PREPRINT, not peer reviewed]** (`arxiv:2011.09533`))
 - de Witt 2020 report that replacing IPPO's local critics with parameter-sharing critics conditioning on full state information performs substantially worse on a selection of hard SMAC maps. (Witt et al. 2020. [arXiv:2011.09533](https://arxiv.org/abs/2011.09533) **[PREPRINT, not peer reviewed]** (`arxiv:2011.09533`))
-- Ellis 2023 report that on SMACv2 the open-loop policy cannot learn a good policy on any map, including maps where QMIX and MAPPO both achieve high win rates. (Ellis et al. 2022. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) **[PREPRINT, not peer reviewed]** (`arxiv:2212.07489`))
-- Ellis 2023 report, for the EPO challenge, that the p = 0 setting struggles to attain even modest performance whereas p = 1 comes close to solving the task in a number of instances. (Ellis et al. 2022. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) **[PREPRINT, not peer reviewed]** (`arxiv:2212.07489`))
+- Ellis 2023 report that on SMACv2 the open-loop policy cannot learn a good policy on any map, including maps where QMIX and MAPPO both achieve high win rates. (Ellis et al. 2022, Neural Information Processing Systems. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) (`arxiv:2212.07489`))
+- Ellis 2023 report, for the EPO challenge, that the p = 0 setting struggles to attain even modest performance whereas p = 1 comes close to solving the task in a number of instances. (Ellis et al. 2022, Neural Information Processing Systems. [arXiv:2212.07489](https://arxiv.org/abs/2212.07489) (`arxiv:2212.07489`))
+- Li 2025, in their meta-analysis of SMAC studies, report that in moderator analyses publication year significantly explains part of the residual variance, which they describe as consistent with secular drift in tooling and defaults. (Li et al. 2025, Algorithms. [DOI 10.3390/a18100653](https://doi.org/10.3390/a18100653) (`s2:3390bebbac11146bcb9a0c06ced7cb40483a0e93`))
+- Li 2025, in their meta-analysis of SMAC studies, report that prediction intervals are broad across most algorithm-by-map cells, implying a new study can legitimately exhibit substantially lower or higher performance than pooled means. (Li et al. 2025, Algorithms. [DOI 10.3390/a18100653](https://doi.org/10.3390/a18100653) (`s2:3390bebbac11146bcb9a0c06ced7cb40483a0e93`))
 
 > Overall QMIX achieves the highest test win percentage and is the best performer on up to eight scenarios during training. Additionally, IQL, VDN, and QMIX all signiﬁcantly outperform COMA, demonstrating the sample efﬁciency of off-policy value-based methods over on-policy policy gradient methods. (c45)
 
@@ -212,14 +217,21 @@ Sources and queries:
 
 > A direct comparison (see Table 5.2) shows that replacing IPPO’s local critics with parameter-sharing critics conditioning on full state information performs substantially worse on a selection of hard SMAC maps, calibrating our implementation with centralised value function performance stated in concurrent work [1, MAPPO]. (c48, preprint)
 
-> Reassuringly the open-loop method cannot learn a good policy on any maps - even those where QMIX and MAPPO both achieve high win rates. (c49, preprint)
+> Reassuringly the open-loop method cannot learn a good policy on any maps - even those where QMIX and MAPPO both achieve high win rates. (c49)
 
-> We now compare QMIX and MAPPO on EPO. A comparison between the p = 1, p = 0 and p = 0.5 settings is shown in Figure 7. In this setting, p = 0 struggles to attain even modest performance, whereas p = 1 comes close to solving the task in a number of instances. (c50, preprint)
+> We now compare QMIX and MAPPO on EPO. A comparison between the p = 1, p = 0 and p = 0.5 settings is shown in Figure 7. In this setting, p = 0 struggles to attain even modest performance, whereas p = 1 comes close to solving the task in a number of instances. (c50)
 
 > Table 2: Mean training time (in minutes) of a single run. PPO is much faster. The aggregated IQM and Mean scores in Figure 4 show a clear advantage of PPO baselines over Q-Learning. Furthermore, in Table 2 we find that PPO is 6 times faster in SMAX and 10 times faster in Overcooked. (c52)
 
+> we quantify reproducibility and statistical heterogeneity across studies using the five algorithms introduced in the original SMAC paper (IQL, VDN, QMIX, COMA, QTRAN) on five widely used maps at a fixed 2M-step budget. The analysis pools win rates via multilevel mixed-effects meta-regression with cluster-robust variance and reports Algorithm × Map cell-specific heterogeneity and 95% prediction intervals. Results show that heterogeneity is pervasive: 17/25 cells exhibit high heterogeneity (I2 ≥ 80%), indicating between-study variance dominates sampling error. (c53)
+
+> Moderator analyses find publication year significantly explains part of residual variance, consistent with secular drift in tooling and defaults. (c54)
+
+> Prediction intervals are broad across most cells, implying a new study can legitimately exhibit substantially lower or higher performance than pooled means. (c55)
+
 ## Open questions
 
+- Li 2025 meta-analysis of SMAC (Algorithms, MDPI): only the abstract is cached (no arXiv id), so its per-cell pooled win rates and study counts are unsourced.
 - Whether Rutherford et al. (2023) report normalised IQM and mean scores for Q-Learning across SMAX, MPE and Overcooked: the quoted text names the scores but not the normalisation, so the claim was removed in re-check.
 - SMAX versus SMAC raw environment speed: the steps-per-second figures for the Starcraft rows of the JaxMARL Table 3 are garbled by PDF extraction (lost superscripts), so no number is stated.
 - The 40,000x SMAX speed-up (single NVIDIA 2080, vectorized runs) and the 31x speed-up (RTX 4090 system, one GPU used) are reported on different hardware by Rutherford 2023; the 40,000x comparison's SMAC baseline and thread count are not in the quoted span.

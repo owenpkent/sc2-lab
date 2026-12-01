@@ -51,6 +51,14 @@ re-check passed all 13 repairs and agreed with all 12 of a random audit of first
 and each then judged claim by claim. Expect that, and keep the audit of a sample of "yes" verdicts in
 the re-check brief. Semantic Scholar refused every request (HTTP 429) without an API key.
 
+**Semantic Scholar addition (2026-12-01).** With the key, both questions were re-fetched (seeds added
+to `smac-testbeds` as a dated amendment). 18 documents were new to the run records; 14 were out of
+scope, 2 already cited, and 2 abstract-only papers gave 6 claims (Huang et al. 2023 on an
+opponent-aware league, Li 2025 on a SMAC meta-analysis). The checker passed all 6; the orchestrator
+sent back 2 for a phrase outside the quote, both narrowed and passed on re-check, which also agreed
+with 4 audited passes. 55 and 54 claims render. Occasional 429s still arrive with a key, and the
+backoff in `get` absorbs them.
+
 **smac-testbeds (2026-11-30).** 23 documents cached (5 full text). 52 claims; 9 failed entailment
 on first pass (17 per cent), again mostly unstated specifics and quotes missing their antecedent.
 The orchestrator sent five borderline passes back too. All 14 were repaired by widening or

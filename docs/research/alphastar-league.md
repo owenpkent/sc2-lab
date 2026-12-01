@@ -8,7 +8,7 @@ Question: How does AlphaStar's league training work: which agent roles exist (ma
 
 ## Method
 
-Run date: 2026-11-30. Question file: `research/questions/alphastar-league.yaml`. Tiers allowed: primary, book, preprint.
+Run date: 2026-12-01. Question file: `research/questions/alphastar-league.yaml`. Tiers allowed: primary, book, preprint.
 
 Sources and queries:
 
@@ -18,15 +18,15 @@ Sources and queries:
 - arxiv: `StarCraft II agent action rate limits camera interface human`
 - openalex: `AlphaStar grandmaster level StarCraft II multi-agent reinforcement learning league`
 - openalex: `league training exploiters population-based self-play StarCraft`
-- semanticscholar: `AlphaStar league training exploiter agents StarCraft II`, FAILED: 429 Client Error
-- semanticscholar: `prioritized fictitious self-play population training`, FAILED: 429 Client Error
+- semanticscholar: `AlphaStar league training exploiter agents StarCraft II`
+- semanticscholar: `prioritized fictitious self-play population training`
 - crossref: `Grandmaster level in StarCraft II using multi-agent reinforcement learning`
 
-- Documents cached for this question: 20 (7 full text, 11 abstract only, 2 other)
+- Documents cached for this question: 31 (7 full text, 22 abstract only, 2 other)
 - In scope: AlphaStar league structure, agent roles and the matchmaking rule (PFSP); the strategy statistic z, its use in conditioning and imitation, and its effect on diversity; exploiter agents and their effect on robustness; interface and action-rate limits used in the StarCraft II evaluation; supervised and imitation pretraining that seeds league agents; independent reproductions, reimplementations and ablations of these parts
 - Out of scope: other games, except where a paper compares directly with AlphaStar; Dota 2 and OpenAI Five, except as an explicit comparison with the AlphaStar league; scripted bots and built-in AI without learned policies; hardware, TPU and infrastructure details unrelated to league design
 - Exclusion rules: grey sources (blogs, slides, talk transcripts) support text claims only; documents without retrievable text are not cited
-- Claims: 52 extracted, 52 shown, 0 excluded (failed verification or entailment, or not yet checked)
+- Claims: 55 extracted, 55 shown, 0 excluded (failed verification or entailment, or not yet checked)
 
 ## League structure
 
@@ -198,6 +198,9 @@ Sources and queries:
 - Wang et al. (2020, SCC) report that during their reinforcement training the average APM of SCC rose from 250 (peak below 600) to around 400 (peak below 1000), which they describe as comparable to top human players. (Wang et al. 2020, International Conference on Machine Learning. [arXiv:2012.13169](https://arxiv.org/abs/2012.13169) (`arxiv:2012.13169`))
 - Liu et al. (2021, mini-AlphaStar) describe a reduced-scale reimplementation of AlphaStar built from the AlphaStar paper and pseudocode, differing in smaller hyperparameters, with open-sourced code. (Liu et al. 2021. [arXiv:2104.06890](https://arxiv.org/abs/2104.06890) **[PREPRINT, not peer reviewed]** (`arxiv:2104.06890`))
 - Liu et al. (2021, mini-AlphaStar) describe their league matching as main players training against all historical main players, main exploiters against all players, and league exploiters against all historical players. (Liu et al. 2021. [arXiv:2104.06890](https://arxiv.org/abs/2104.06890) **[PREPRINT, not peer reviewed]** (`arxiv:2104.06890`))
+- Huang et al. (2023) state that their goal-conditioned exploiters for StarCraft II are much better at spotting weaknesses in the main agent and the league than the unconditioned exploiters in AlphaStar. (Huang et al. 2023, Neural Information Processing Systems. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`s2:33799b41877e8bd32e72e50b15bce73211f69408`))
+- Huang et al. (2023) add opponent modeling to the agents in their StarCraft II league, which they say makes the agent more responsive to the opponent's real-time strategy. (Huang et al. 2023, Neural Information Processing Systems. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`s2:33799b41877e8bd32e72e50b15bce73211f69408`))
+- Huang et al. (2023) state that, based on their improvements, they trained a better and superhuman StarCraft II AI with orders of magnitude less resources than AlphaStar. (Huang et al. 2023, Neural Information Processing Systems. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`s2:33799b41877e8bd32e72e50b15bce73211f69408`))
 
 > We show that with orders of less computation scale, a faithful reimplementation of AlphaStar's methods can not succeed and the proposed techniques are necessary to ensure TStarBot-X's competitive performance. (c40, preprint)
 
@@ -223,8 +226,15 @@ Sources and queries:
 
 > We improve the state of the art of agents using only offline data, and we achieve 90% win rate against previously published AlphaStar behavior cloning agent. (c51, preprint)
 
+> We train goal-conditioned exploiters, whose abilities of spotting weaknesses in the main agent and the entire league are greatly improved compared to the unconditioned exploiters in AlphaStar. (c52)
+
+> In addition, we endow the agents in the league with the new ability of opponent modeling, which makes the agent more responsive to the opponent's real-time strategy. (c53)
+
+> Based on these improvements, we train a better and superhuman AI with orders of magnitude less resources than AlphaStar (see Table 1 for a full comparison). (c54)
+
 ## Open questions
 
+- Huang et al. (NeurIPS 2023, goal-conditioned exploiters) is cached as abstract only; its ablations and Table 1 resource comparison need the full text, which has no arXiv id in the cache.
 - Full numeric Elo and relative population performance values for the exploiter ablation (Nature Fig. 3A,B) are only available as figure text, so they are not carried as numbers here.
 - No cached source gives an independent ablation of main exploiters or league exploiters at AlphaStar scale: the only comparable ablation is Han et al. (TStarBot-X), which changes several components at once.
 - No cached source gives an independent ablation of the strategy statistic z (conditioning on z versus unconditional training) outside the Nature paper's own Fig. 3E.

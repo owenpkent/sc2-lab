@@ -24,7 +24,7 @@ tiers_allowed: [primary, book, preprint]
 exclusions:
   - grey sources (blogs, docs pages, READMEs) support text claims only, and the claim must say "reported by"
   - documents without retrievable text are not cited
-  - Semantic Scholar seeds are left out until the API key arrives
+  - "amended 2026-12-01: Semantic Scholar seeds added once the API key arrived"
 seeds:
   - source: arxiv
     query: ti:"StarCraft Multi-Agent Challenge"
@@ -56,3 +56,9 @@ seeds:
   - source: crossref
     query: The StarCraft Multi-Agent Challenge
     max_docs: 4
+  - source: semanticscholar
+    query: StarCraft Multi-Agent Challenge SMAC SMACv2 benchmark
+    max_docs: 8
+  - source: semanticscholar
+    query: SMAX JaxMARL multi-agent environments JAX
+    max_docs: 6
