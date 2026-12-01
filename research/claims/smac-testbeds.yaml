@@ -1,0 +1,806 @@
+slug: smac-testbeds
+open_questions:
+- 'Whether Rutherford et al. (2023) report normalised IQM and mean scores for Q-Learning across SMAX,
+  MPE and Overcooked: the quoted text names the scores but not the normalisation, so the claim was removed
+  in re-check.'
+- 'SMAX versus SMAC raw environment speed: the steps-per-second figures for the Starcraft rows of the
+  JaxMARL Table 3 are garbled by PDF extraction (lost superscripts), so no number is stated.'
+- The 40,000x SMAX speed-up (single NVIDIA 2080, vectorized runs) and the 31x speed-up (RTX 4090 system,
+  one GPU used) are reported on different hardware by Rutherford 2023; the 40,000x comparison's SMAC baseline
+  and thread count are not in the quoted span.
+- Whether SMAX needs any GPU to run (it can run on CPU under JAX) is not stated in the cached text read;
+  only that it removes the StarCraft II engine.
+- StarCraft II binary version and operating system requirements for SMAC and SMACv2 were not extracted
+  from the cached papers.
+- No cached paper measures SMAX fidelity to SMAC beyond training-curve comparison (Rutherford 2023 says
+  only that the two are different environments with some similarity).
+- SMACv2 compute or wall-clock requirements are not stated in the cached text read.
+- Absence claims (for example that SMAX lacks some SMAC feature) cannot be carried by a quote and are
+  not asserted.
+- Full baseline set compared in Samvelyan 2019 Figure 3 (beyond IQL, VDN, QMIX, COMA) and the scope of
+  Rutherford 2023 Figure 4 (aggregated over SMAX, MPE and Overcooked) are not carried by one quote.
+- EPO expands to Extended Partial Observability in Ellis 2023 (appendix C.4), outside the quoted span.
+- Hardware for the 31x SMAX speedup in Rutherford 2023 is stated in a separate passage, not in the speedup
+  quote.
+claims:
+- id: c1
+  section: SMAC design
+  claim: Samvelyan 2019 describe SMAC tasks as decentralised micromanagement in which each allied unit
+    is controlled by an independent learning agent acting on local observations, against the built-in
+    StarCraft II AI.
+  doc_id: arxiv:1902.04043
+  quote: Instead of tackling the full game of StarCraft with centralised control, we focus on decentralised
+    micromanagement challenges (Figure 1). In these challenges, each of our units is controlled by an
+    independent, learning agent that has to act based only on local observations, while the opponent’s
+    units are controlled by the hand-coded built-in StarCraft II AI.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c2
+  section: SMAC design
+  claim: Samvelyan 2019 state that SMAC features 14 combat scenarios.
+  value: 14
+  unit: scenarios
+  doc_id: arxiv:1902.04043
+  quote: SMAC focuses on decentralised micromanagement tasks and features 14 diverse combat scenarios
+    which challenge MARL methods to handle partial observability and high-dimensional inputs.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c3
+  section: SMAC design
+  claim: In SMAC, Samvelyan 2019 set the sight range to nine for all agents.
+  value: 9
+  unit: sight range
+  doc_id: arxiv:1902.04043
+  quote: The sight range is set to nine for all agents.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c4
+  section: SMAC design
+  claim: In SMAC, Samvelyan 2019 state that agents can only observe other agents that are alive and within
+    the sight range, so agents cannot distinguish distant teammates from dead ones.
+  doc_id: arxiv:1902.04043
+  quote: Agents can only observe other agents if they are both alive and located within the sight range.
+    Hence, there is no way for agents to distinguish between teammates that are far away from those that
+    are dead.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c5
+  section: SMAC design
+  claim: Samvelyan 2019 state that the maximum number of discrete actions an agent can take in SMAC ranges
+    between 7 and 70 depending on the scenario.
+  value: 70
+  unit: maximum actions per agent
+  doc_id: arxiv:1902.04043
+  quote: The discrete set of actions that agents are allowed to take consists of move[direction]5, attack[enemy_id],
+    stop and no-op.6 As healer units, Medivacs use heal[agent_id] actions instead of attack[enemy_id].
+    The maximum number of actions an agent can take ranges between 7 and 70, depending on the scenario.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c6
+  section: SMAC design
+  claim: Samvelyan 2019 make a shaped reward the default in SMAC, based on hit-point damage dealt and
+    enemy units killed with a bonus for winning.
+  doc_id: arxiv:1902.04043
+  quote: The default setting is to use the shaped reward, which produces a reward based on the hit-point
+    damage dealt and enemy units killed, together with a special bonus for winning the battle.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c7
+  section: SMAC design
+  claim: Samvelyan 2019 also provide a sparse reward option in SMAC that gives +1 for winning and -1 for
+    losing an episode.
+  doc_id: arxiv:1902.04043
+  quote: We also provide another sparse reward option, in which the reward is +1 for winning and -1 for
+    losing an episode.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c8
+  section: SMAC design
+  claim: In the experiments of Samvelyan 2019 with the default shaped reward, kills and wins carry fixed
+    bonuses and rewards are scaled so the maximum cumulative reward in each scenario is around 20.
+  value: 20
+  unit: maximum cumulative reward
+  doc_id: arxiv:1902.04043
+  quote: All experiments use the default shaped rewards throughout all scenarios. At each timestep, agents
+    receive positive rewards, equal to the hit-point damage dealt, and bonuses of 10 and 200 points for
+    killing each enemy unit and winning the scenario, respectively. The rewards are scaled so that the
+    maximum cumulative reward achievable in each scenario is around 20.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c9
+  section: SMAC design
+  claim: Samvelyan 2019 recommend using the median instead of the mean, to avoid the effect of outliers,
+    when each experiment is repeated over independent training runs (they use five).
+  doc_id: arxiv:1902.04043
+  quote: Each experiment is repeated using a number of independent training runs and the resulting plots
+    include the median performance as well as the 25-75% percentiles. We use ﬁve independent runs for
+    this purpose in order to strike a balance between statistical signiﬁcance and the computational requirements.
+    We recommend using the median instead of the mean in order to avoid the effect of any outliers.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c10
+  section: SMAC weaknesses
+  claim: Ellis 2023 report that an open-loop policy conditioned only on the timestep achieves non-trivial
+    win rates on many SMAC scenarios.
+  doc_id: arxiv:2212.07489
+  quote: In particular, we show that an open-loop policy conditioned only on the timestep can achieve
+    non-trivial win rates for many SMAC scenarios.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c11
+  section: SMAC weaknesses
+  claim: Ellis 2023 find, in their open-loop experiments, only four SMAC maps on which the open-loop approach
+    cannot learn a good policy at all.
+  value: 4
+  unit: SMAC maps
+  doc_id: arxiv:2212.07489
+  quote: 'Altogether, there are only four SMAC maps where the open-loop approach cannot learn a good policy
+    at all: 3s5z_vs_3s6z, corridor, 6h_vs_8z and 5m_vs_6m.'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c12
+  section: SMAC weaknesses
+  claim: Ellis 2023 report that, for MAPPO, the SMAC scenarios bane_vs_bane, 3s5z, 1c3s5z and 2s3z achieve
+    open-loop performance indistinguishable from closed-loop.
+  doc_id: arxiv:2212.07489
+  quote: For MAPPO, some scenarios, such as bane_vs_bane, 3s5z, 1c3s5z and 2s3z achieve open-loop performance
+    indistinguishable from that of closed-loop.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c13
+  section: SMAC weaknesses
+  claim: Ellis 2023 report that the MAPPO open-loop policy does not learn at all on the SMAC scenarios
+    corridor and 2c_vs_64zg, where closed-loop policies learn successfully.
+  doc_id: arxiv:2212.07489
+  quote: There are also scenarios, such as corridor and 2c_vs_64zg, where the MAPPO open-loop policy does
+    not learn at all, whereas the closedloop policies can learn successfully.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c14
+  section: SMAC weaknesses
+  claim: Ellis 2023 conclude from their open-loop results that stochasticity is either not evaluated or
+    not part of the challenge for the vast majority of SMAC maps.
+  doc_id: arxiv:2212.07489
+  quote: The easy scenarios show no difference between the closed-loop and the open-loop policies, and
+    some hard and very hard scenarios show either little difference or non-trivial win rates for the open-loop
+    policy. These successes are striking given the restrictive nature of the open-loop policy. This suggests
+    that stochasticity is not a significant challenge for a wide range of scenarios in SMAC. These results
+    highlight an important deficiency in SMAC. Stochasticity is either not evaluated or not part of the
+    challenge for the vast majority of SMAC maps.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c15
+  section: SMAC weaknesses
+  claim: Ellis 2023 report, in the Q-value regression loss for each mask against steps in the RL episode
+    (Figure 3), that the root-mean-squared error of masking everything is low, reaching about 15% of the
+    mean Q-value at peak and 5-10% for most of the episode.
+  doc_id: arxiv:2212.07489
+  quote: Some interesting trends can be observed in Figure 3, which shows Q-value regression loss for
+    each mask and scenario against steps in the RL episode. First, the root-mean-squared error of masking
+    everything is low, reaching about 15% of the mean Q-value at peak, and 5-10% for most of the episode.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c16
+  section: SMAC weaknesses
+  claim: Ellis 2023 state that, after years of sustained improvement on SMAC, algorithms now achieve near-perfect
+    performance.
+  doc_id: arxiv:2212.07489
+  quote: However, after years of sustained improvement on SMAC, algorithms now achieve near-perfect performance.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c17
+  section: SMAC weaknesses
+  claim: Rutherford 2023 state that SMAC relies on StarCraft II as a simulator, that running an entire
+    instance of StarCraft II is slow and memory intensive, and that it runs on the CPU so SMAC's parallelisation
+    is severely limited with typical academic compute.
+  doc_id: arxiv:2311.10090
+  quote: Additionally, SMAC relies on StarCraft II as a simulator. While this allows SMAC to use the wide
+    range of units, objects and terrain available in StarCraft II, running an entire instance of StarCraft
+    II is slow and memory intensive. StarCraft II runs on the CPU and therefore SMAC’s parallelisation
+    is severely limited with typical academic compute.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c18
+  section: SMACv2 design
+  claim: Ellis 2023 propose three major changes in SMACv2, namely random team compositions, random start
+    positions, and more diverse unit types via the true attack and sight ranges.
+  doc_id: arxiv:2212.07489
+  quote: 'we propose three major changes: random team compositions, random start positions, and increasing
+    diversity among unit types by using the true unit attack and sight ranges.'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c19
+  section: SMACv2 design
+  claim: In SMACv2, Ellis 2023 use three unit types for each race, the same unit types that were present
+    in the original SMAC.
+  doc_id: arxiv:2212.07489
+  quote: We use three unit types for each race, chosen to be the same unit types that were present in
+    the original SMAC.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c20
+  section: SMACv2 design
+  claim: In the reflect start positions of SMACv2, Ellis 2023 spawn allied units uniformly at random on
+    one side and place enemies at the allied positions reflected in the vertical midpoint.
+  doc_id: arxiv:2212.07489
+  quote: In reflect scenarios, the allied units are spawned uniformly at random on one side of the scenario.
+    The enemy positions are the allied positions reflected in the vertical midpoint of the scenario.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c21
+  section: SMACv2 design
+  claim: In the surround start positions of SMACv2, Ellis 2023 spawn allied units at the centre, surrounded
+    by enemies on the four diagonals.
+  doc_id: arxiv:2212.07489
+  quote: In surround scenarios, allied units are spawned at the centre and surrounded by enemies stationed
+    along the four diagonals.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c22
+  section: SMACv2 design
+  claim: SMACv2 (Ellis 2023) replaces SMAC's fixed sight and attack ranges with StarCraft II values, but
+    imposes a minimum attack range of 2 because true melee ranges make attacking too difficult.
+  value: 2
+  unit: minimum attack range
+  doc_id: arxiv:2212.07489
+  quote: The final change is to the sight range and attack range of the units. In the original SMAC, all
+    unit types had a fixed sight and attack range, allowing short- and long-ranged units to choose to
+    attack at the same distance. This did not affect the real attack range of units within the game –
+    a unit ordered to attack an enemy while outside its striking range would approach the enemy before
+    attacking. We change this to use the values from SC2, rather than the fixed values. However, we impose
+    a minimum attack range of 2 because using the true attack ranges for melee units makes attacking too
+    difficult.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c23
+  section: SMACv2 design
+  claim: SMACv2 (Ellis 2023) has 5 unit, 10 unit and 20 unit symmetric scenarios, and 10 vs 11 and 20
+    vs 23 unit asymmetric scenarios, for each of the three races.
+  doc_id: arxiv:2212.07489
+  quote: There are 5 unit, 10 unit and 20 unit symmetric scenarios, and 10 vs 11 and 20 vs 23 unit aymmetric
+    scenarios for each of the three races.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c24
+  section: SMACv2 design
+  claim: Ellis 2023 report that the EPO setting in SMACv2 has 3 maps, one per race, with 6 allies and
+    5 enemies per team.
+  doc_id: arxiv:2212.07489
+  quote: In EPO, there are 3 maps, one for each race, with 6 allies and 5 enemies per team. All other
+    settings such as unit types and start positions are identical to SMACv2.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c25
+  section: SMACv2 design
+  claim: Ellis 2023 report that in a comparison of the everything and nothing feature masks, the lowest
+    SMACv2 value (0.12 for 5_gen_protoss) of the everything-minus-nothing regression error is higher than
+    the highest SMAC value (0.07 for 5m_vs_6m).
+  doc_id: arxiv:2212.07489
+  quote: When comparing results between SMAC and SMACv2, we focus on the difference between the everything
+    (all features not visible) and nothing (no features hidden) masks. This is to account for some scenarios
+    having much higher errors in the nothing mask than others. For example, 5m_vs_6m has an error as a
+    proportion of the mean Q-value in the nothing mask of 0.14, compared to 0.018 for 2c_vs_64zg. The
+    SMACv2 scenarios have higher errors than any of the SMAC scenarios when subtracting ϵrmse Q for the
+    everything and nothing masks. For example, this value is 0.12 for 5_gen_protoss, which has the lowest
+    value for any tested SMACv2 map. This is significantly higher than the 0.07 for 5m_vs_6m, which has
+    the highest value for any SMAC map.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c26
+  section: SMACv2 design
+  claim: Ellis 2023 report in an SMACv2 ablation that varying the unit sight and attack ranges increases
+    difficulty only slightly, and that difficulty is better explained by the diversity of start positions
+    and unit types.
+  doc_id: arxiv:2212.07489
+  quote: There is an increase in difficulty from varying the unit ranges, but this effect is small. This
+    suggests that the difficulty of SMACv2 is better explained by the diversity of start positions and
+    unit types than the change to the true sight and attack ranges.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c27
+  section: SMAX and JaxMARL
+  claim: Rutherford 2023 describe SMAX as a JAX-based approximate reimplementation of SMAC that removes
+    the need to run the StarCraft II game engine.
+  doc_id: arxiv:2311.10090
+  quote: We also introduce and benchmark SMAX, a JAXbased approximate reimplementation of the popular
+    StarCraft Multi-Agent Challenge, which removes the need to run the StarCraft II game engine.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c28
+  section: SMAX and JaxMARL
+  claim: Rutherford 2023 state that SMAX incorporates the original SMAC scenarios and scenarios similar
+    to SMACv2, and is far more customizable.
+  doc_id: arxiv:2311.10090
+  quote: SMAX incorporates original SMAC scenarios and scenarios similar to those in SMACv2, but is also
+    far more customizable.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c29
+  section: SMAX and JaxMARL
+  claim: In SMAX (Rutherford 2023), units are discs in a continuous 2D space, and all SMAC(v1) scenarios
+    are included alongside three inspired by SMAC(v2).
+  doc_id: arxiv:2311.10090
+  quote: SMAX models units as discs in a continuous 2D space. As listed in Table 4, we include all SMAC(v1)
+    scenarios alongside three inspired by SMAC(v2).
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c30
+  section: SMAX and JaxMARL
+  claim: In SMAX (Rutherford 2023), each agent observes the health, previous action, position, weapon
+    cooldown and unit type of all allies and enemies in its sight range.
+  doc_id: arxiv:2311.10090
+  quote: Observations in SMAX are structured similarly to SMAC. Each agent observes the health, previous
+    action, position, weapon cooldown and unit type of all allies and enemies in its sight range.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c31
+  section: SMAX and JaxMARL
+  claim: Rutherford 2023 state that SMAX steps consist of eight time ticks, as in SMAC, and that its discrete
+    action space is movement in four directions, a stop action, and a shoot action per enemy.
+  doc_id: arxiv:2311.10090
+  quote: Like SMAC, each environment step in SMAX consists of eight individual time ticks. SMAX uses a
+    discrete action space, consisting of movement in the four cardinal directions, a stop action, and
+    a shoot action per enemy.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c32
+  section: SMAX and JaxMARL
+  claim: Rutherford 2023 report that SMAC's reward for depleting enemy health scales with the number of
+    agents (a random policy on 27m_vs_30m gets about 10 of a maximum 20), whereas in SMAX 50% of the total
+    return is for depleting enemy health and 50% for winning.
+  doc_id: arxiv:2311.10090
+  quote: However, in SMAC, the part which rewards depleting enemy health scales with the number of agents.
+    This is most clearly demonstrated in 27m_vs_30m, where a random policy gets a return of around 10
+    out of a maximum of 20 because almost all the reward is for depleting enemy health or killing agents,
+    rather than winning the episode. In SMAX, however, 50% of the total return is always for depleting
+    enemy health, and 50% for winning.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c33
+  section: SMAX and JaxMARL
+  claim: Rutherford 2023 state that SMAX has no medivac, colossus or baneling units, leaving out their
+    special mechanics for simplicity.
+  doc_id: arxiv:2311.10090
+  quote: Finally, the available unit types are reduced compared to SMAC. SMAX has no medivac, colossus
+    or baneling units. Each of these unit types has special mechanics that were left out for the sake
+    of simplicity.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c34
+  section: SMAX and JaxMARL
+  claim: Rutherford 2023 state that SMAX and SMAC are different environments, with different opponent
+    policies and dynamics.
+  doc_id: arxiv:2311.10090
+  quote: SMAX and SMAC are different environments, as they have different opponent policies and dynamics.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c35
+  section: SMAX and JaxMARL
+  claim: Rutherford 2023 report, comparing SMAX algorithms with MAPPO on SMAC, that some maps are significantly
+    more difficult in SMAX, such as 10m_vs_11m, and some much easier, such as 3s_vs_5z.
+  doc_id: arxiv:2311.10090
+  quote: The performance of different algorithms in SMAX versus MAPPO in SMAC is shown in Figure 19. Hyperparameters
+    for IPPO and the Q-learning methods are given in Table 6 and Table 8 respectively. Some maps are significantly
+    more difficult in SMAX, such as 10m_vs_11m, whereas some are much easier such as 3s_vs_5z.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c36
+  section: SMAX and JaxMARL
+  claim: Rutherford 2023 state that the SMAX heuristic AI is decentralised, so a 50% win rate is in principle
+    always achievable by copying it exactly, and any win rate below 50% is a failure to learn.
+  value: 50
+  unit: percent win rate
+  doc_id: arxiv:2311.10090
+  quote: In contrast, SMAX features a decentralised heuristic AI that can effectively find enemies without
+    requiring the global information of the SMACv2 heuristic. This guarantees that in principle a 50%
+    win rate is always achievable by copying the decentralised heuristic policy exactly. This means any
+    win-rate below 50% represents a concrete failure to learn.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c37
+  section: SMAX and JaxMARL
+  claim: Rutherford 2023 state that some SMAX actions are simultaneous, unlike StarCraft II, so draws
+    are possible and both teams then get 0 reward.
+  doc_id: arxiv:2311.10090
+  quote: Unlike StarCraft II, where all actions happen in a randomised order in the game loop, some actions
+    in SMAX are simultaneous, meaning draws are possible. In this case both teams get 0 reward.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c38
+  section: Speed and hardware
+  claim: Rutherford 2023 report that SMAX training is 40,000x faster than the equivalent SMAC implementation
+    on a single NVIDIA 2080 when multiple training runs are vectorized.
+  value: 40000
+  unit: x speed-up
+  doc_id: arxiv:2311.10090
+  quote: SMAX training is 40,000x faster than the equivalent SMAC implementation on a single NVIDIA 2080
+    when multiple training runs are vectorized.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c39
+  section: Speed and hardware
+  claim: Rutherford 2023 report, in Figure 5c, a speedup of up to 31x for training with SMAX using JaxMARL's
+    IPPO implementation compared to training on SMAC with PyMARL, across a varying number of environment
+    rollout threads.
+  value: 31
+  unit: x speed-up
+  doc_id: arxiv:2311.10090
+  quote: Figure 5c demonstrates the speedup gained from using SMAX with JaxMARL’s IPPO implementation
+    compared to training on SMAC with PyMARL. Across a varying number of environment rollout threads,
+    JaxMARL gives a speedup of up to 31x.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c40
+  section: Speed and hardware
+  claim: Rutherford 2023 ran the Figure 3 and Figure 5(c) speed comparisons on a system with two RTX 4090s
+    (one used for training), a 20-core Xeon Silver 4316 CPU and 132 GB of RAM.
+  doc_id: arxiv:2311.10090
+  quote: The runs reported in Figures 3 and 5(c) were all run on the same system featuring two NVIDIA
+    GeForce RTX 4090s (although only one was used for training), an Intel(R) Xeon(R) Silver 4316 CPU (20
+    cores with 40 threads), and 132 GB of RAM.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c41
+  section: Speed and hardware
+  claim: Rutherford 2023 report environment steps per second averaged over the entire RL training process,
+    which for JaxMARL includes compilation time.
+  doc_id: arxiv:2311.10090
+  quote: We report the average environment steps per second over the entire RL training process, which
+    for JaxMARL includes any compilation time.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c42
+  section: Speed and hardware
+  claim: Rutherford 2023 collected the Table 3 environment speed results on a single NVIDIA A100 GPU and
+    an AMD EPYC 7763 64-core processor, rolling environments out for 1000 sequential steps.
+  doc_id: arxiv:2311.10090
+  quote: For Table 3, all results were collected on a single NVIDIA A100 GPU and AMD EPYC 7763 64-core
+    processor. Environments were rolled out for 1000 sequential steps.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c43
+  section: Speed and hardware
+  claim: Samvelyan 2019 report that each independent SMAC training run takes between 8 and 16 hours depending
+    on the scenario, using Nvidia GeForce GTX 1080 Ti graphics cards.
+  doc_id: arxiv:1902.04043
+  quote: Each independent run takes between 8 to 16 hours, depending on the exact scenario, using Nvidia
+    Geforce GTX 1080 Ti graphics cards.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c44
+  section: Speed and hardware
+  claim: Ellis 2023 state that QMIX is memory-intensive because of its large replay buffer, requiring
+    more compute than MAPPO.
+  doc_id: arxiv:2212.07489
+  quote: However, QMIX is memory-intensive because of its large replay buffer and so requires more compute
+    to run than MAPPO.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c45
+  section: Baselines and reported results
+  claim: Samvelyan 2019 report that on SMAC, QMIX achieves the highest test win percentage overall and
+    is the best performer on up to eight scenarios during training, and that IQL, VDN and QMIX all significantly
+    outperform COMA.
+  doc_id: arxiv:1902.04043
+  quote: Overall QMIX achieves the highest test win percentage and is the best performer on up to eight
+    scenarios during training. Additionally, IQL, VDN, and QMIX all signiﬁcantly outperform COMA, demonstrating
+    the sample efﬁciency of off-policy value-based methods over on-policy policy gradient methods.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c46
+  section: Baselines and reported results
+  claim: Rashid 2020 report that on SMAC, QMIX outperforms IQL, VDN and COMA in both absolute performance
+    and learning speed.
+  doc_id: arxiv:2003.08839
+  quote: Our experiments on SMAC show that QMIX outperforms IQL, VDN, and COMA, both in terms of absolute
+    performance and learning speed.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c47
+  section: Baselines and reported results
+  claim: de Witt 2020 report that IPPO substantially outperforms MAPPO on a variety of hard SMAC maps
+    and even beats other state-of-the-art algorithms such as QMIX on some, with only modest hyperparameter
+    tuning.
+  doc_id: arxiv:2011.09533
+  quote: We show that IPPO substantially outperforms MAPPO on a variety of hard SMAC maps and even beats
+    other state-of-the-art algorithms, such as QMIX, on some of these, with only modest hyperparameter
+    tuning.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c48
+  section: Baselines and reported results
+  claim: de Witt 2020 report that replacing IPPO's local critics with parameter-sharing critics conditioning
+    on full state information performs substantially worse on a selection of hard SMAC maps.
+  doc_id: arxiv:2011.09533
+  quote: A direct comparison (see Table 5.2) shows that replacing IPPO’s local critics with parameter-sharing
+    critics conditioning on full state information performs substantially worse on a selection of hard
+    SMAC maps, calibrating our implementation with centralised value function performance stated in concurrent
+    work [1, MAPPO].
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c49
+  section: Baselines and reported results
+  claim: Ellis 2023 report that on SMACv2 the open-loop policy cannot learn a good policy on any map,
+    including maps where QMIX and MAPPO both achieve high win rates.
+  doc_id: arxiv:2212.07489
+  quote: Reassuringly the open-loop method cannot learn a good policy on any maps - even those where QMIX
+    and MAPPO both achieve high win rates.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c50
+  section: Baselines and reported results
+  claim: Ellis 2023 report, for the EPO challenge, that the p = 0 setting struggles to attain even modest
+    performance whereas p = 1 comes close to solving the task in a number of instances.
+  doc_id: arxiv:2212.07489
+  quote: We now compare QMIX and MAPPO on EPO. A comparison between the p = 1, p = 0 and p = 0.5 settings
+    is shown in Figure 7. In this setting, p = 0 struggles to attain even modest performance, whereas
+    p = 1 comes close to solving the task in a number of instances.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+- id: c52
+  section: Baselines and reported results
+  claim: Rutherford 2023 report, from the mean training time of a single run in their Table 2, that PPO
+    is 6 times faster than Q-Learning in SMAX and 10 times faster in Overcooked.
+  value: 6
+  unit: x faster
+  doc_id: arxiv:2311.10090
+  quote: 'Table 2: Mean training time (in minutes) of a single run. PPO is much faster. The aggregated
+    IQM and Mean scores in Figure 4 show a clear advantage of PPO baselines over Q-Learning. Furthermore,
+    in Table 2 we find that PPO is 6 times faster in SMAX and 10 times faster in Overcooked.'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true

@@ -51,6 +51,14 @@ re-check passed all 13 repairs and agreed with all 12 of a random audit of first
 and each then judged claim by claim. Expect that, and keep the audit of a sample of "yes" verdicts in
 the re-check brief. Semantic Scholar refused every request (HTTP 429) without an API key.
 
+**smac-testbeds (2026-11-30).** 23 documents cached (5 full text). 52 claims; 9 failed entailment
+on first pass (17 per cent), again mostly unstated specifics and quotes missing their antecedent.
+The orchestrator sent five borderline passes back too. All 14 were repaired by widening or
+narrowing; the re-check failed one (an unstated "normalised"), which was deleted, and agreed with
+all 12 audited first-pass verdicts. 51 claims render. With the brief forbidding a bulk first try,
+neither checker attempted one this run. A JaxMARL speed table was too garbled in the PDF text to
+quote, so its numbers stay out of the claims.
+
 ## Tiers
 
 | Tier | What | May carry a numeric `value` |

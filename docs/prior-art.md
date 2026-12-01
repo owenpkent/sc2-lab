@@ -120,7 +120,8 @@ minus 29).
 - **9.8** (p. 281): self-play in zero-sum games. **9.9** (p. 290): population
   training.
 - **11.3.3** (about p. 327): SMAC, a smaller StarCraft II benchmark for
-  common-reward MARL. Likely the cheaper first testbed.
+  common-reward MARL. Likely the cheaper first testbed; see the claim-checked
+  [research/smac-testbeds.md](research/smac-testbeds.md).
 
 ## Lecture playlist
 

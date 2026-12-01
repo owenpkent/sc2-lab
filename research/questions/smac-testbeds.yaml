@@ -1,0 +1,58 @@
+slug: smac-testbeds
+title: SMAC, SMACv2 and SMAX as testbeds for multi-agent reinforcement learning
+question: >-
+  What do the StarCraft Multi-Agent Challenge (SMAC), SMACv2 and SMAX (JaxMARL) each measure,
+  how do they differ in scenarios, observations, stochasticity and reward, and what are their
+  known weaknesses? How fast are they to run and what hardware do they need, in particular
+  whether SMAX runs without the StarCraft II binary and how its speed compares with SMAC? Which
+  baseline algorithms and results do their authors report?
+scope:
+  in:
+    - design of SMAC, SMACv2 and SMAX (scenarios, unit types, observation and action spaces, reward)
+    - criticisms of SMAC, such as open-loop policies succeeding or saturated benchmark scores
+    - how SMACv2 addresses those criticisms (procedural generation, stochastic starts, unit types)
+    - SMAX as a JAX reimplementation, its fidelity to SMAC and its reported speed-ups
+    - hardware and software needs (StarCraft II binary and version, GPU, JAX)
+    - baseline algorithms and results reported by the benchmark authors (QMIX, MAPPO, IPPO and similar)
+    - other StarCraft-derived MARL benchmarks only where compared directly with SMAC
+  out:
+    - full-game StarCraft II agents (AlphaStar and similar), covered by alphastar-league
+    - new MARL algorithms evaluated on SMAC, except where they report a property of the benchmark
+    - non-StarCraft benchmarks, except as a direct comparison
+created: 2026-11-30
+tiers_allowed: [primary, book, preprint]
+exclusions:
+  - grey sources (blogs, docs pages, READMEs) support text claims only, and the claim must say "reported by"
+  - documents without retrievable text are not cited
+  - Semantic Scholar seeds are left out until the API key arrives
+seeds:
+  - source: arxiv
+    query: ti:"StarCraft Multi-Agent Challenge"
+    max_docs: 6
+  - source: arxiv
+    query: ti:SMACv2
+    max_docs: 6
+  - source: arxiv
+    query: ti:JaxMARL
+    max_docs: 4
+  - source: arxiv
+    query: abs:SMAX AND abs:JAX AND abs:"multi-agent"
+    max_docs: 6
+  - source: arxiv
+    query: abs:SMAC AND abs:"open-loop"
+    max_docs: 6
+  - source: arxiv
+    query: abs:"SMAC" AND abs:benchmark AND abs:saturat*
+    max_docs: 6
+  - source: openalex
+    query: StarCraft Multi-Agent Challenge benchmark SMAC
+    max_docs: 8
+  - source: openalex
+    query: SMACv2 improved benchmark cooperative multi-agent reinforcement learning
+    max_docs: 6
+  - source: openalex
+    query: JaxMARL multi-agent reinforcement learning environments JAX
+    max_docs: 6
+  - source: crossref
+    query: The StarCraft Multi-Agent Challenge
+    max_docs: 4

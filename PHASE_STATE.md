@@ -18,8 +18,9 @@ locally, untracked.
 StarCraft II and WSL 2 are not installed, no game has been played, no frame is registered, LEARNINGS
 is empty. Owen is not ready to install WSL yet (2026-11-30).
 
-**Frameless-window guard in force.** Next decisions (Owen): a second research question (SMAC,
-SMACv2 and SMAX as testbeds), or install StarCraft II ([SETUP.md](SETUP.md)) and register the first
+**Frameless-window guard in force.** Second question `smac-testbeds` ran too
+([page](docs/research/smac-testbeds.md), 51 claims). Next decisions (Owen): WSL 2 for SMAX on the
+GPU, or install StarCraft II ([SETUP.md](SETUP.md)) and register the first
 frame (baseline pre-registration for the macro bot vs built-in difficulties). A Semantic Scholar key
 is requested; when it arrives, re-fetch `alphastar-league`.
 
