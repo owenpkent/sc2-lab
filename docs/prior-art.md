@@ -78,8 +78,10 @@ Evaluation ([marl-evaluation](research/marl-evaluation.md)):
 
 ### Gaps before B1
 
-- No checked source covers python-sc2 (burnysc2): its observation and action spaces, and how it
-  maps to the raw API. Its docs are grey sources and would need a "reported by" claim.
+- python-sc2 (burnysc2): its README, cached as a grey source at a pinned commit, reports that it
+  covers only the raw scripted interface and that graphics-based interfaces are not planned
+  ([sc2-full-game-builtin](research/sc2-full-game-builtin.md#interfaces)). Its observation and
+  action spaces in detail are still not carried.
 - Game counts, maps and races behind Liu 2022's level 8 to 10 numbers are not carried.
 - No source gives a games-per-opponent count for win-rate estimates against a fixed bot.
 

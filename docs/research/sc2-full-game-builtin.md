@@ -21,11 +21,11 @@ Sources and queries:
 - semanticscholar: `StarCraft II full game agent defeats built-in AI hierarchical reinforcement learning`
 - semanticscholar: `StarCraft II learning environment PySC2 interface`
 
-- Documents cached for this question: 13 (6 full text, 7 abstract only, 0 other)
+- Documents cached for this question: 14 (6 full text, 7 abstract only, 1 other)
 - In scope: the StarCraft II Learning Environment (SC2LE, PySC2) and its observation and action interfaces; full-game agents evaluated against the built-in AI at stated difficulty levels; hybrid agents mixing scripted macro or rules with learned components; hierarchical or macro-action reinforcement learning for the full game; compute, training time, map, race and matchup conditions of those results
 - Out of scope: AlphaStar league mechanics (covered by alphastar-league) except as a stated comparison; SMAC micro scenarios (covered by smac-testbeds); StarCraft Brood War agents, except as a direct comparison; language-model agents, except where evaluated against the built-in AI at a stated difficulty
 - Exclusion rules: grey sources (blogs, docs pages, READMEs) support text claims only, and the claim must say "reported by"; documents without retrievable text are not cited
-- Claims: 45 extracted, 45 shown, 0 excluded (failed verification or entailment, or not yet checked)
+- Claims: 48 extracted, 48 shown, 0 excluded (failed verification or entailment, or not yet checked)
 
 ## Interfaces
 
@@ -38,6 +38,9 @@ Sources and queries:
 - With the SC2LE raw API, actions control units or groups of units individually by unit identifier, with no need to select them first (Vinyals et al. 2017). (Vinyals et al. 2017. [arXiv:1708.04782](https://arxiv.org/abs/1708.04782) **[PREPRINT, not peer reviewed]** (`arxiv:1708.04782`))
 - Han et al. (2020) built TStarBot-X on an early version of PySC2, extended to expose more information such as unit attributes, game status, technology tree and version control. (Han et al. 2020. [arXiv:2011.13729](https://arxiv.org/abs/2011.13729) **[PREPRINT, not peer reviewed]** (`arxiv:2011.13729`))
 - The abstract of LLM-PySC2 (arxiv:2411.05348) says LLMs cannot interface with the hundreds of actions of the pysc2 backend and lack native multi-agent support, which motivated its LLM-PySC2 environment. (Li et al. 2024. [arXiv:2411.05348](https://arxiv.org/abs/2411.05348) **[PREPRINT, not peer reviewed]** (`arxiv:2411.05348`))
+- Reported by the python-sc2 (burnysc2) README, at commit e9dc167 of its develop branch: the library currently covers only the raw scripted interface. (raw.githubusercontent.com. [https://raw.githubusercontent.com/BurnySc2/python-sc2/e9dc167af2806339068aa808eecb694c74a3ed24/README.md](https://raw.githubusercontent.com/BurnySc2/python-sc2/e9dc167af2806339068aa808eecb694c74a3ed24/README.md) **[grey literature (blog, web page, slides or talk)]** (`web:8bd36d6456e7`))
+- Reported by the python-sc2 (burnysc2) README, at commit e9dc167 of its develop branch: its author does not intend, at this time, to add support for graphics-based interfaces. (raw.githubusercontent.com. [https://raw.githubusercontent.com/BurnySc2/python-sc2/e9dc167af2806339068aa808eecb694c74a3ed24/README.md](https://raw.githubusercontent.com/BurnySc2/python-sc2/e9dc167af2806339068aa808eecb694c74a3ed24/README.md) **[grey literature (blog, web page, slides or talk)]** (`web:8bd36d6456e7`))
+- Reported by the python-sc2 (burnysc2) README, at commit e9dc167 of its develop branch: a bot can set the game step at game start or in any frame, and it controls how often the bot's step method is called. (raw.githubusercontent.com. [https://raw.githubusercontent.com/BurnySc2/python-sc2/e9dc167af2806339068aa808eecb694c74a3ed24/README.md](https://raw.githubusercontent.com/BurnySc2/python-sc2/e9dc167af2806339068aa808eecb694c74a3ed24/README.md) **[grey literature (blog, web page, slides or talk)]** (`web:8bd36d6456e7`))
 
 > the StarCraft II API does not currently render RGB pixels. Rather, it generates a set of “feature layers”, which abstract away from the RGB images seen (c1, preprint)
 
@@ -56,6 +59,12 @@ Sources and queries:
 > Our work is based on an early version of PySC2, with extensions to expose more interfaces to fetch information like unit attributes, game status, technology tree, and version control, etc. (c41, preprint)
 
 > To address issues that LLMs cannot interface with the hundreds of actions of the pysc2 backend and the lack of native support for multi-agent (MA) collaboration, we propose the LLM-PySC2 environment. (c49, preprint)
+
+> This library (currently) covers only the raw scripted interface. (c51)
+
+> At this time I don't intend to add support for graphics-based interfaces. (c52)
+
+> On game start or in any frame actually, you can set the game step. This controls how often your bot's `step` method is called. (c53)
 
 ## Agents against the built-in AI
 
@@ -186,7 +195,7 @@ Sources and queries:
 - The mini-AlphaStar (mAS) results of Liu et al. (2022) against levels 1, 2, 3 and 7 (Tables 5 and 6) are in cached full text but not carried, because the table text is ambiguous and mAS is AlphaStar scope.
 - The SC2LE action-space size ("approximately 10 to the 8 possibilities") has a lost superscript in the PDF text layer, so it is not carried as a number.
 - Numbers of games per cell for the TStarBot-X Elite-bot (level 7) win rates of 68, 85 and 90 per cent are not in the quoted spans, and the SC2 version and map for that evaluation are not stated.
-- No cached full-text source states the python-sc2 (burnysc2) interface or its observation and action spaces; all cached interface claims concern PySC2, the raw API and custom wrappers built on them. A python-sc2 paper or documentation page would need adding.
+- No cached peer-reviewed source states the python-sc2 (burnysc2) interface. Its README (grey, pinned commit) reports that it covers only the raw scripted interface; its observation and action spaces in detail, and how they map to the raw API, are not carried.
 - Abstract-only papers are carried by one or two claims each: JEV-Star (arxiv:2609.27331), LLM-PySC2 (arxiv:2411.05348) and the multi-agent hierarchical decision paper (Semantic Scholar record). Full text would give the maps, races, game counts and compute behind their win rates. The latter reports a level 7 win rate of over 93 per cent and may share lineage with Pang et al. (2018) and Liu et al. (2022); not established.
 - Enhancing AI Performance in Real-Time Strategy via StarCraft II Learning (Semantic Scholar record) covers minigames only and was skipped; the Wang 2020 SCC full-game training compute (number of GPUs, TPUs or CPU cores) is not in a quotable passage found, and its appendix training platform numbers were not read.
 - Claim on Han et al. (2020) crediting a 90 per cent win rate to the 309,571-replay supervised dataset was deleted: the paper attributes the 90 per cent to further fine-tuning on higher-MMR data (see the carried claims on 68 to 85 and on 43 hours of imitation learning). The TStarBot2 game count (100 in prose, 200 in the Table 2 caption) is inconsistent in Sun et al. (2018) and is not carried.

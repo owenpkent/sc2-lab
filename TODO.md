@@ -14,8 +14,10 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
 
 ## Candidate frames (not registered)
 
-- [ ] **A1: macro bot vs built-in difficulties.** Win rate of `ProtossMacroBot` against each built-in
-  race and difficulty on a fixed map pool. Needs a prior-art sweep and a pre-registration first.
+- [ ] **A1: macro bot vs built-in difficulties.** Draft pre-registration written:
+  [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md) (Terran levels 1 to 7, Simple64 and
+  AcropolisLE, 50 games per level). To freeze: install SC2 and maps, write the harness, pre-run
+  adversary pass, fill the TBD fields.
 - [ ] **A2: attack-threshold sweep.** Does the army supply threshold change win rate beyond noise?
   Multiple-comparison correction across thresholds.
 - [ ] **B1: first learned policy.** Choose the interface (python-sc2 raw API vs a gym wrapper). Prior
@@ -43,7 +45,7 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
 - [x] AlphaStar Nature supplementary pseudocode and architecture text appended to the Nature doc
   with `supp:` (Owen's OK, 2026-12-01); 17 pseudocode claims on matchmaking, checkpoints and losses.
   The replays in the supplement were not kept.
-- [ ] No cached source covers python-sc2 (burnysc2) as an interface; its docs are grey sources only.
+- [x] python-sc2 README cached as a grey source (pinned commit); 3 "reported by" claims.
 - [x] First sweep note: [existing code and materials](notes/sweeps/existing_work_2026-11-30.md).
 - [ ] Decide on ares-sc2 (MIT, but requires GPL-3.0 cython-extensions-sc2) before any bot upload.
 

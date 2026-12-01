@@ -19,8 +19,9 @@ plus learned parts, and give the reporting standard (IQM, stratified bootstrap i
 [notes/sweeps/](notes/sweeps/existing_work_2026-11-30.md). Lecture audio and transcripts are held
 locally, untracked.
 
-StarCraft II and WSL 2 are not installed, no game has been played, no frame is registered, LEARNINGS
-is empty. Owen is not ready to install WSL yet (2026-11-30).
+StarCraft II and WSL 2 are not installed, no game has been played, LEARNINGS is empty. The first
+frame is drafted, not frozen: [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md) (macro bot
+vs Terran built-in levels 1 to 7, two maps, 50 games per level). Owen is not ready to install WSL yet (2026-11-30).
 
 **Frameless-window guard in force.** Next decisions (Owen): WSL 2 for SMAX on the GPU, or install
 StarCraft II ([SETUP.md](SETUP.md)) and register the first frame (baseline pre-registration for the

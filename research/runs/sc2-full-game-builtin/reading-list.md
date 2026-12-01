@@ -4,6 +4,7 @@ Only these documents may be cited. Read with `show <doc_id> --find TERM`.
 
 | doc id | tier | kind | year | title |
 | --- | --- | --- | --- | --- |
+| web:8bd36d6456e7 | grey | page |  | https://raw.githubusercontent.com/BurnySc2/python-sc2/e9dc167af2806339068aa808eecb694c74a3ed24/README.md |
 | arxiv:2609.27331 | preprint | abstract | 2026 | JEV-Star: Fast, Low-Cost StarCraft II Control with Language-Model Planning |
 | arxiv:2411.05348 | preprint | abstract | 2024 | LLM-PySC2: Starcraft II learning environment for Large Language Models |
 | arxiv:2011.13729 | preprint | fulltext | 2020 | TStarBot-X: An Open-Sourced and Comprehensive Study for Efficient League Training in StarCraft II Full Game |
