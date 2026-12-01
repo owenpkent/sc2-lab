@@ -13,3 +13,6 @@ experiments/**/_cache/
 references/lectures/
 data/
 research/pdfs/
+.env
+.env.*
+!.env.example

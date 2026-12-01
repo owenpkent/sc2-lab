@@ -399,3 +399,14 @@ def test_semanticscholar_seed_parsing(monkeypatch):
     assert found == 3 and [d["id"] for d in docs] == ["s2:p1", "arxiv:2001.00002"]
     assert [d["tier"] for d in docs] == ["primary", "preprint"]
     assert docs[0]["journal"] == "Nature" and docs[1]["journal"] is None
+
+
+def test_env_value_reads_dotenv_and_env_wins(tmp_path, monkeypatch):
+    p = tmp_path / ".env"
+    p.write_text('# note\n\nOTHER=x\nexport S2_TEST_KEY = "abc123"\n', encoding="utf-8")
+    monkeypatch.delenv("S2_TEST_KEY", raising=False)
+    assert fetch.env_value("S2_TEST_KEY", p) == "abc123"
+    assert fetch.env_value("MISSING_KEY", p) is None
+    assert fetch.env_value("S2_TEST_KEY", tmp_path / "nope") is None
+    monkeypatch.setenv("S2_TEST_KEY", "fromenv")
+    assert fetch.env_value("S2_TEST_KEY", p) == "fromenv"

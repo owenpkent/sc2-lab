@@ -73,8 +73,9 @@ A claim from a `grey` doc must say "reported by". OpenAlex, Semantic Scholar and
 ## Semantic Scholar key
 
 Without a key, Semantic Scholar shares one rate-limited pool among all keyless users and often
-answers HTTP 429. With a free key, set it as the user environment variable `S2_API_KEY` (never in
-the repo, never in chat); `fetch` then sends it as `x-api-key`. Request one at
+answers HTTP 429. With a free key, put `S2_API_KEY=<key>` in a `.env` file at the repo root
+(gitignored), or set it as a user environment variable, which wins if both are set. Never commit
+it, never paste it in chat; `fetch` sends it as `x-api-key`. Request one at
 https://www.semanticscholar.org/product/api#api-key-form.
 
 ## Local PDFs

@@ -27,7 +27,7 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
   Zeta process). AlphaStar claims verified against the author manuscript 2026-11-30.
 - [x] Research pipeline ported from synapse ([research/README.md](research/README.md)).
 - [x] Ran `alphastar-league` through all rounds: [52 checked claims](docs/research/alphastar-league.md).
-- [ ] Semantic Scholar key requested 2026-11-30 (backlog). When it arrives: Owen sets `S2_API_KEY`,
+- [ ] Semantic Scholar key requested 2026-11-30 (backlog). When it arrives: Owen puts `S2_API_KEY` in `.env`,
   then re-fetch `alphastar-league` and add any new sources to the claims.
 - [x] Ran `smac-testbeds`: [51 checked claims](docs/research/smac-testbeds.md) on SMAC, SMACv2 and SMAX.
 - [x] First sweep note: [existing code and materials](notes/sweeps/existing_work_2026-11-30.md).

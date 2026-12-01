@@ -409,11 +409,30 @@ def s2_tier(p):
     return tier_for(book="Book" in types, venue=has_venue, preprint=on_arxiv)
 
 
+def env_value(name, path=None):
+    """`name` from the environment, else from a `NAME=value` line in the gitignored repo-root
+    `.env`. Blank lines and `#` comments are skipped; surrounding quotes are stripped."""
+    if os.environ.get(name):
+        return os.environ[name]
+    path = path or ROOT / ".env"
+    if not path.is_file():
+        return None
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k = k.strip().removeprefix("export ").strip()
+        if k == name:
+            return v.strip().strip("'\"") or None
+    return None
+
+
 def seed_semanticscholar(query, n):
-    """Graph API paper search. Uses `S2_API_KEY` from the environment if set (1 request a
-    second), otherwise the shared keyless pool. A 429 is retried with backoff in `get`; if it
-    persists the seed fails, is recorded with its error, and the fetch carries on."""
-    key = os.environ.get("S2_API_KEY")  # optional; never stored or logged
+    """Graph API paper search. Uses `S2_API_KEY` from the environment or `.env` if set (1
+    request a second), otherwise the shared keyless pool. A 429 is retried with backoff in
+    `get`; if it persists the seed fails, is recorded with its error, and the fetch carries on."""
+    key = env_value("S2_API_KEY")  # optional; never stored or logged
     data = get(
         "https://api.semanticscholar.org/graph/v1/paper/search",
         params={"query": query, "limit": n, "fields": S2_FIELDS},
