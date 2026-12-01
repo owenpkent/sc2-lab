@@ -519,6 +519,13 @@ def full(args) -> int:
                                     random_control=True, commit=frozen)
             append_row(row)
             print(f"C1 {i + 1}/{len(L.SCENARIOS)} {row['crash_nan_flag']}")
+    # K2 is judged against the 2s3z control. If that control measured nothing, no amount of
+    # training can make the batch interpretable: stop here, on a fresh run and on a resume.
+    why = L.k2_control_problem(read_rows())
+    if why:
+        return refuse(f"{why}: K2 cannot be judged, so no training run is started. The saved "
+                      "rows are kept; the registration has no rule for repeating a control, so "
+                      "this needs a dated amendment or a new freeze.", 3)
     for r in L.run_plan():
         if (r["method"], r["scenario"], r["training_seed"]) in done:
             continue

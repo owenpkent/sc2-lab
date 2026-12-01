@@ -39,6 +39,11 @@ def test_learnings_entry_needs_a_passing_final_report(tmp_path):
     template = "PASS / PASS_WITH_FIXES / FAIL"
     assert any("not a pass" in p for p in learnings(tmp_path, verdict=template))
     assert any("not a pass" in p for p in learnings(tmp_path, verdict=""))
+    # Removing one option from the template still leaves a report that has not chosen.
+    for undecided in ("PASS_WITH_FIXES / FAIL", "PASS / FAIL", "PASS/PASS_WITH_FIXES",
+                      "**PASS_WITH_FIXES** / FAIL", "PASS_WITH_FIXES** / **FAIL", "PASS or FAIL",
+                      "PASS | FAIL"):
+        assert any("not a pass" in p for p in learnings(tmp_path, verdict=undecided)), undecided
     assert any("not a pass" in p for p in learnings(tmp_path, verdict="PASSED"))
     missing = "a/_a1_macro_vs_builtin_final_adversary.md"
     assert any("missing" in p for p in learnings(tmp_path, link=missing))

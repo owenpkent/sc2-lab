@@ -26,8 +26,12 @@ from pipeline.research import render, verify  # noqa: E402
 ENTRY = re.compile(r"^### (\d+)\. ")
 ENTRY_ID = re.compile(r"\(([A-Za-z0-9][A-Za-z0-9_\-]*),\s*\d{4}-\d{2}-\d{2}\)")
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s#]+)(?:#[^)\s]*)?\)")
-VERDICT = re.compile(r"^\W*(PASS_WITH_FIXES|PASS|FAIL)\b")
-TEMPLATE_VERDICT = re.compile(r"PASS\s*/\s*PASS_WITH_FIXES")  # the unfilled list of alternatives
+TOKEN = r"(?:PASS_WITH_FIXES|PASS|FAIL)\b"
+VERDICT = re.compile(rf"^\W*({TOKEN})")
+# A second verdict right after the first ("PASS / FAIL", the template's unfilled list, or any
+# part of it) is a report that has not chosen: not a pass.
+MARKUP = r"[\s*_`]*"  # spaces and emphasis marks around a verdict
+ALTERNATIVES = re.compile(rf"^\W*{TOKEN}{MARKUP}(?:/|\||\bor\b){MARKUP}{TOKEN}")
 COUNTS = re.compile(r"^- Claims: (\d+) extracted, (\d+) shown, (\d+) excluded", re.M)
 SUFFIX = "_adversary.md"
 
@@ -62,11 +66,11 @@ def verdict(report_text):
 
 
 def is_pass(verdict_line):
-    """True when the line leads with PASS or PASS_WITH_FIXES. The explanation after it may
-    hold anything (a fraction, a path); the template's unfilled list of alternatives does not
-    count."""
+    """True when the line leads with exactly one verdict and it is PASS or PASS_WITH_FIXES.
+    The explanation after it may hold anything (a fraction, a path, the word FAIL); a line that
+    still lists two verdicts as alternatives has not chosen and does not count."""
     m = VERDICT.match(verdict_line)
-    return bool(m) and m.group(1) != "FAIL" and not TEMPLATE_VERDICT.search(verdict_line)
+    return bool(m) and m.group(1) != "FAIL" and not ALTERNATIVES.match(verdict_line)
 
 
 def entry_id(body):

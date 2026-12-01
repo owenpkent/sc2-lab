@@ -200,7 +200,9 @@ shared config), not to rescue H1.
   (`repeats=not_compared`) fails the pilot.
 - `--env-hash`: prints the environment hash and exits; `--full` refuses unless the live hash equals
   the frozen one.
-- `--full`: C1 (rows with method `random`) and the 280 registered runs. Refuses unless the title is
+- `--full`: C1 (rows with method `random`) and the 280 registered runs. If the 2s3z control
+  measured nothing (crashed after its restarts, or not 1,024 episodes), K2 cannot be judged: the
+  harness stops after C1, before any training run, on a fresh run and on a resume. Refuses unless the title is
   FROZEN, no placeholder remains and each frozen value has its registered form, the registration
   hash matches the registered text, the vendored upstream
   and edited trainer files match their pinned sha256, the pilot evidence is complete and passed, the

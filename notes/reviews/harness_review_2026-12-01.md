@@ -320,3 +320,18 @@ Still not verified: as listed above. Nothing has run against StarCraft II or a G
 
 Gate after the third round (2026-12-01): ruff, pytest (154 tests), style and records
 all passing, 4/4. B0 `--quick` was run again in the WSL venv on CPU only and passed.
+
+## Fixes, fourth round: follow-up review (2026-12-01, same branch)
+
+The follow-up review confirmed the eleven third-round fixes and found four more defects, three
+of them in those fixes.
+
+| Corrects | Defect found | Fix | Tests |
+|---|---|---|---|
+| H2, round 3 | The measured-control check ran only in `summarise`, after all 280 training runs; a resume skipped every saved row and failed again. | `--full` checks the saved 2s3z control right after C1 and stops before any training run, on a fresh run and on a resume. The registration says so under "Modes". | A mocked batch with a failed 2s3z control: 14 controls run, 0 training runs, twice. |
+| H11, round 3 | A log write that failed after the swap left the kept rows active; the retry archived and logged those, so the only archive holding the discarded rows was not in the log. | A pending record (the log line and both file hashes) is written before the swap and removed after the log line. A retry that finds the swapped file finishes that same entry and archives nothing new. | A log failure after the swap; a pending record that matches nothing is refused. |
+| H9, round 3 | `PASS_WITH_FIXES / FAIL` and `PASS / FAIL` passed as verdicts. | A second verdict straight after the first (`/`, `|` or "or", with or without emphasis marks) is a report that has not chosen. | Six undecided forms; `PASS (8/8 checks passed).` still passes. |
+| H11 | A run that stopped before writing the CSV header left an empty file that neither `--full` nor `--full --restart` would accept. | An empty results file holds no games: both modes start the batch from C1, with a note, and archive nothing. | Both modes on a zero-byte file. |
+
+Gate after the fourth round (2026-12-01): ruff, pytest (160 tests), style and records all passing,
+4/4. B0 `--quick` was run again in the WSL venv on CPU only and passed.

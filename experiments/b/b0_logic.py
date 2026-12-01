@@ -338,6 +338,21 @@ def control_measured(row: Mapping) -> bool:
         return False
 
 
+def k2_control_problem(rows: Sequence[Mapping]) -> str | None:
+    """None when the saved C1 control for the K2 scenario is a measured baseline. Checked right
+    after C1, before any training run: without it K2 cannot be judged, and `summarise` would
+    refuse only after the whole batch had been trained."""
+    mine = [r for r in rows if r["method"] == CONTROL_METHOD and r["scenario"] == K2_SCENARIO]
+    if not mine:
+        return f"the C1 random control for {K2_SCENARIO} is missing"
+    if not all(control_measured(r) for r in mine):
+        r = mine[0]
+        return (f"the C1 random control for {K2_SCENARIO} measured nothing (flag "
+                f"{r.get('crash_nan_flag')!r}, {r.get('episodes')} of {EVAL_EPISODES} episodes, "
+                f"after its registered restarts)")
+    return None
+
+
 def summarise(rows: Sequence[Mapping]) -> dict:
     """Registered primary and descriptive quantities from a complete results file, plus the kill
     criteria K1 and K2 (K3 needs the replay audit). Call once, after the last run."""

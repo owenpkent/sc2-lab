@@ -427,6 +427,59 @@ def test_restart_interrupted_while_writing_back_keeps_the_partial_file(tmp_path,
         "1350", "1351", "1352", "1353", "1354"]
 
 
+def test_restart_log_failure_after_the_swap_keeps_the_archive_in_the_audit_trail(
+        tmp_path, monkeypatch):
+    played = _restartable(tmp_path, monkeypatch)
+    before = (tmp_path / "r.csv").read_bytes()
+    real_log, calls = h._log_restart, []
+
+    def flaky(lf, line):
+        calls.append(line)
+        if len(calls) == 1:
+            raise OSError("disk full")
+        return real_log(lf, line)
+
+    monkeypatch.setattr(h, "_log_restart", flaky)
+    assert h.full(restart=True) == 2
+    # The swap went through: 5 kept rows are active, the 7 original rows are in archive 1,
+    # the log has no entry yet, and the pending record remembers what is owed.
+    assert len(_rows(tmp_path / "r.csv")) == 5 and played == []
+    assert (tmp_path / "ev" / "a1_partial_1.csv").read_bytes() == before
+    assert (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8") == ""
+    assert (tmp_path / "ev" / h.PENDING_NAME).exists()
+    assert h.full(restart=True) == 0
+    # The retry finished that same entry: one restart, naming the archive with all 7 rows.
+    log = (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8").splitlines()
+    assert len(log) == 1 and "partial_file=a1_partial_1.csv" in log[0]
+    assert "partial_rows=7" in log[0] and "kept_rows=5" in log[0]
+    assert [p.name for p in (tmp_path / "ev").glob("a1_partial_*.csv")] == ["a1_partial_1.csv"]
+    assert not (tmp_path / "ev" / h.PENDING_NAME).exists()
+    assert played[0] == ("C1b", 1355) and len(_rows(tmp_path / "r.csv")) == 5 + 3 + 50
+
+
+def test_pending_record_that_matches_nothing_refuses(tmp_path, monkeypatch, capsys):
+    import json
+
+    played = _restartable(tmp_path, monkeypatch)
+    (tmp_path / "ev").mkdir()
+    (tmp_path / "ev" / h.PENDING_NAME).write_text(json.dumps({
+        "line": "x\n", "n": 1, "archive": "a1_partial_1.csv",
+        "original_sha256": "0" * 64, "staged_sha256": "1" * 64}), encoding="utf-8")
+    before = (tmp_path / "r.csv").read_bytes()
+    assert h.full(restart=True) == 2 and "matches neither" in capsys.readouterr().out
+    assert (tmp_path / "r.csv").read_bytes() == before and played == []
+
+
+@pytest.mark.parametrize("restart", [False, True])
+def test_empty_results_file_is_an_unstarted_batch(tmp_path, monkeypatch, capsys, restart):
+    played = _restartable(tmp_path, monkeypatch)
+    (tmp_path / "r.csv").write_bytes(b"")  # the run stopped before writing its header
+    assert h.full(restart=restart) == 0
+    assert "is empty" in capsys.readouterr().out
+    assert played[0] == ("C1", 1350) and len(_rows(tmp_path / "r.csv")) == 5 + 3 + 50
+    assert not (tmp_path / "ev").exists()  # no games were discarded: nothing archived or logged
+
+
 def test_restart_refuses_a_file_with_other_columns(tmp_path, monkeypatch, capsys):
     _restartable(tmp_path, monkeypatch)
     text = (tmp_path / "r.csv").read_text(encoding="utf-8")

@@ -556,6 +556,64 @@ def test_draft_prereg_refuses_today():
         assert L.freeze_problems(text, VENDOR, ROOT / "no_such_file")
 
 
+# ---------- batch stops before training on a failed K2 control (mocked) ----------
+
+
+def test_k2_control_problem():
+    rows = _full_rows()
+    assert L.k2_control_problem(rows) is None
+    for r in rows:
+        if r["method"] == "random" and r["scenario"] == "2s3z":
+            r.update(crash_nan_flag="crash", episodes=0, win_rate=0.0, wins=0, losses=0)
+    assert "measured nothing" in L.k2_control_problem(rows)
+    gone = [r for r in rows if not (r["method"] == "random" and r["scenario"] == "2s3z")]
+    assert "missing" in L.k2_control_problem(gone)
+    other = _full_rows()
+    for r in other:
+        if r["method"] == "random" and r["scenario"] == "3m":
+            r.update(crash_nan_flag="crash", episodes=0, win_rate=0.0, wins=0, losses=0)
+    assert L.k2_control_problem(other) is None  # only the K2 scenario blocks the batch
+
+
+def test_full_stops_before_training_when_the_2s3z_control_failed(tmp_path, monkeypatch, capsys):
+    import b0_smax_ippo_vs_mappo as H
+
+    commit = "c" * 40
+    calls = []
+
+    def fake_run(**kw):
+        calls.append(kw)
+        control = kw.get("random_control", False)
+        failed = control and kw["scenario"] == "2s3z"
+        return _row(method="random" if control else kw["method"], scenario=kw["scenario"],
+                    training_seed=kw["seed"], evaluation_key=kw["eval_key"],
+                    win_rate=0.0 if failed else 0.5, episodes=0 if failed else 1024,
+                    wins=0 if failed else 512, losses=0 if failed else 512, draws=0, timeouts=0,
+                    crash_nan_flag="crash" if failed else "ok", commit=commit,
+                    restarts=2 if failed else 0)
+
+    (tmp_path / "pilot.txt").write_text("x", encoding="utf-8")
+    monkeypatch.setattr(L, "freeze_problems", lambda *a, **k: [])
+    monkeypatch.setattr(L, "frozen_value", lambda text, i: commit)
+    monkeypatch.setattr(L, "env_problem", lambda *a, **k: None)
+    monkeypatch.setattr(L, "pilot_commit", lambda text: commit)
+    monkeypatch.setattr(H, "live_env_hash", lambda: "e" * 64)
+    monkeypatch.setattr(H, "code_problems", lambda *a, **k: [])
+    monkeypatch.setattr(H, "gpu_gate", lambda args: None)
+    monkeypatch.setattr(H, "set_gpu_env", lambda args: None)
+    monkeypatch.setattr(H, "write_c4", lambda row: None)
+    monkeypatch.setattr(H, "run_with_restarts", fake_run)
+    monkeypatch.setattr(H, "PILOT_FILE", tmp_path / "pilot.txt")
+    monkeypatch.setattr(H, "RESULTS_CSV", tmp_path / "results.csv")
+    assert H.full(None) == 3
+    out = capsys.readouterr().out
+    assert "2s3z" in out and "no training run is started" in out
+    assert len(calls) == len(L.SCENARIOS)  # the 14 controls ran; none of the 280 training runs
+    assert len(H.read_rows()) == len(L.SCENARIOS)
+    assert H.full(None) == 3  # a resume stops at the same place and plays nothing more
+    assert len(calls) == len(L.SCENARIOS) and len(H.read_rows()) == len(L.SCENARIOS)
+
+
 # ---------- pilot exit status (mocked training; no jax, no GPU) ----------
 
 

@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import json
 import os
 import platform
 import random
@@ -397,21 +398,60 @@ def restart_count(log_text: str | None) -> int:
     return sum(1 for ln in (log_text or "").splitlines() if ln.strip())
 
 
+PENDING_NAME = "a1_restart_pending.json"
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _read_pending(path: Path) -> dict | None:
+    """The pending restart record, or None if absent or unreadable (it is written once, before
+    the swap, so an unreadable one means that write was interrupted and nothing was swapped)."""
+    try:
+        rec = json.loads(path.read_text(encoding="utf-8"))
+        return rec if {"line", "n", "archive", "original_sha256", "staged_sha256"} <= set(rec) \
+            else None
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def _log_restart(lf, line: str) -> None:
+    lf.seek(0, os.SEEK_END)
+    lf.write(line)
+    lf.flush()
+
+
 def commit_restart(n_partial: int, kept: Sequence[Mapping], start: str, head: str
                    ) -> tuple[int, str]:
-    """Make a restart durable without ever leaving the batch without its results file.
+    """Make a restart durable without ever leaving the batch without its results file, and
+    without ever leaving a swapped file whose archive the log does not name.
 
     Order: open the restart log (an unwritable log stops everything before a byte changes),
-    archive a copy of the partial file, stage the header plus the kept rows in a temp file under
-    `_evidence/`, atomically replace the active results file with it, then write the log line.
-    A failure before the replace leaves the active file exactly as it was, so the same
-    `--full --restart` can be run again; that retry reuses an archive a failed attempt left
-    behind (same bytes, not named in the log). Returns (n, archive file name)."""
+    archive a copy of the partial file, stage the header plus the kept rows under `_evidence/`,
+    write a pending record (the log line to come, with the hashes of the original and the staged
+    file), atomically replace the active results file, write the log line, delete the pending
+    record. A failure before the replace leaves the active file exactly as it was; the retry
+    reuses the archive that attempt left behind. A failure after the replace leaves the kept
+    rows active and the pending record on disk; the retry finishes that same log entry, so the
+    archive holding the discarded rows is always the one the log names. Returns (n, archive)."""
     EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
+    pending_path = EVIDENCE_DIR / PENDING_NAME
     data = RESULTS_CSV.read_bytes()
     with RESTART_LOG.open("a+", encoding="utf-8") as lf:
         lf.seek(0)
         logged = lf.read()
+        pending = _read_pending(pending_path)
+        if pending and _sha(data) == pending["staged_sha256"]:
+            # The swap of an earlier attempt went through; only its log entry is owed.
+            if pending["line"] not in logged:
+                _log_restart(lf, pending["line"])
+            pending_path.unlink()
+            return int(pending["n"]), str(pending["archive"])
+        if pending and _sha(data) != pending["original_sha256"]:
+            raise OSError(f"{PENDING_NAME} matches neither the partial file nor its kept rows; "
+                          "inspect _evidence/ before restarting")
+        pending_path.unlink(missing_ok=True)  # written before a swap that never happened
         n = 1
         while (EVIDENCE_DIR / f"a1_partial_{n}.csv").exists():
             n += 1
@@ -428,11 +468,18 @@ def commit_restart(n_partial: int, kept: Sequence[Mapping], start: str, head: st
             writer.writerows(kept)
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(staged, RESULTS_CSV)
         stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        lf.seek(0, os.SEEK_END)
-        lf.write(f"{stamp} head={head} partial_rows={n_partial} kept_rows={len(kept)} "
-                 f"replayed_stage={start} partial_file={archive.name} n={n}\n")
+        line = (f"{stamp} head={head} partial_rows={n_partial} kept_rows={len(kept)} "
+                f"replayed_stage={start} partial_file={archive.name} n={n}\n")
+        with pending_path.open("w", encoding="utf-8") as pf:
+            json.dump({"line": line, "n": n, "archive": archive.name,
+                       "original_sha256": _sha(data),
+                       "staged_sha256": _sha(staged.read_bytes())}, pf)
+            pf.flush()
+            os.fsync(pf.fileno())
+        os.replace(staged, RESULTS_CSV)
+        _log_restart(lf, line)
+        pending_path.unlink()
     return n, archive.name
 
 
@@ -878,6 +925,12 @@ def full(restart: bool = False) -> int:
     if why:
         print(f"REFUSED: {why}")
         return 2
+    if RESULTS_CSV.exists() and not RESULTS_CSV.read_bytes().strip():
+        # A run that stopped before it wrote the header left a file with no games in it.
+        print(f"note: {RESULTS_CSV.name} is empty (a run stopped before its header); "
+              "starting the batch from C1.")
+        RESULTS_CSV.unlink()
+        restart = False  # nothing to keep, archive or log
     if restart and not RESULTS_CSV.exists():
         print(f"REFUSED: --restart needs a partial {RESULTS_CSV.name}; there is none.")
         return 2
