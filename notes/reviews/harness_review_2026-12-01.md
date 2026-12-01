@@ -335,3 +335,25 @@ of them in those fixes.
 
 Gate after the fourth round (2026-12-01): ruff, pytest (160 tests), style and records all passing,
 4/4. B0 `--quick` was run again in the WSL venv on CPU only and passed.
+
+## Fixes, fifth round: third review, and the design decisions (2026-12-01, same branch)
+
+The third review confirmed the fourth-round fixes and held the merge for one more A1 recovery
+defect, with a second, nonblocking one beside it.
+
+| Corrects | Defect found | Fix | Tests |
+|---|---|---|---|
+| H11, round 4 | Any error reading the pending record was treated as "no record". A transient permission error on an intact record made the retry delete it and log a new archive of the five kept rows, losing the link to the seven original rows. | Only a missing file, or one whose JSON is incomplete (the write before the swap was interrupted), counts as absence. Any other read error stops the restart and leaves the record alone. | A locked read after the swap, then a clean retry that logs archive 1 and seven rows once. |
+| H11, round 4 | A log write that got part of the entry onto disk before failing left a torn line; the retry appended the full line to it. | The pending record stores where in the log the entry starts. The retry cuts the log back to that point and writes the whole entry. The log is now written as bytes. | A prefix written before the error; the log ends as the earlier entry plus exactly the saved line. |
+
+**Design decisions.** Owen's review decided the three proposals in
+[design_proposals_2026-12-01.md](design_proposals_2026-12-01.md), which records each decision and
+what was applied: per-map reporting in A1 (approved; registration paragraph, `per_map_table` and
+`format_per_map`), a decision rule for B0 (revised so that the sign of D picks the trainer, only
+when the pipeline is fit; registration section "What the result decides", `decide` in the
+summary), and the A2 and B1 direction (approved; TODO reworded). The B0 case the review built,
+where MAPPO has a probability of improvement of 0.80 and a mean win rate 13 points below IPPO's,
+is a test.
+
+Gate after the fifth round (2026-12-01): ruff, pytest (166 tests), style and records all passing,
+4/4. A1 `--quick` passes; B0 `--quick` was run again in the WSL venv on CPU only and passed.

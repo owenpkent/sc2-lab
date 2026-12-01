@@ -247,6 +247,53 @@ def test_registered_effect_size_and_reading():
     assert abs(s["d_mappo_minus_ippo"][0]) < 0.05
 
 
+def _rows_by(wins_for):
+    """A full, valid results file where wins_for(method, seed) gives wins out of 1,024."""
+    rows = []
+    for r in L.run_plan():
+        wins = wins_for(r["method"], r["training_seed"])
+        rows.append(_row(method=r["method"], scenario=r["scenario"],
+                         training_seed=r["training_seed"], evaluation_key=r["evaluation_key"],
+                         win_rate=wins / 1024, wins=wins, losses=1024 - wins, draws=0,
+                         timeouts=0))
+    for r in L.c1_plan():
+        rows.append(_row(method="random", scenario=r["scenario"], training_seed=-1,
+                         evaluation_key=r["evaluation_key"], win_rate=0.0, wins=0, losses=1024,
+                         draws=0, timeouts=0))
+    return rows
+
+
+def test_trainer_is_chosen_by_d_when_poi_points_the_other_way():
+    # Every IPPO seed wins 707 of 1,024. Eight MAPPO seeds win 717 and two win none: MAPPO beats
+    # IPPO in most pairings and is far worse on average.
+    rows = _rows_by(lambda m, seed: 707 if m == "ippo" else (717 if seed < 8 else 0))
+    assert all(L.validate_row(r) == [] for r in rows)
+    s = L.summarise(rows)
+    assert not s["K1_triggered"] and not s["K2_triggered"]
+    assert s["reading"] == "meaningful_difference"
+    assert s["poi_mappo_over_ippo"][0] == pytest.approx(0.80)
+    assert s["d_mappo_minus_ippo"][0] == pytest.approx(-0.130, abs=0.001)
+    d = s["decision"]
+    assert d["pipeline_fit"] and d["default_trainer"] == "ippo"
+    assert d["poi_favours"] == "mappo" and d["d_favours"] == "ippo"
+    assert not d["directions_agree"]
+    assert s["below_half"] == {"ippo": [], "mappo": []}  # means 0.69 and 0.56
+
+
+def test_decision_rule():
+    fit = dict(k1=False, k2=False, above_floor=True)
+    assert L.decide("meaningful_difference", 0.2, 0.9, **fit)["default_trainer"] == "mappo"
+    assert L.decide("meaningful_difference", -0.2, 0.1, **fit)["default_trainer"] == "ippo"
+    assert L.decide("practically_equivalent", 0.01, 0.6, **fit)["default_trainer"] == "ippo"
+    assert L.decide("small_or_uncertain", 0.04, 0.7, **fit)["default_trainer"] == "ippo"
+    # No trainer is named unless the pipeline is fit.
+    for broken in (dict(k1=True, k2=False, above_floor=True),
+                   dict(k1=False, k2=True, above_floor=False),
+                   dict(k1=False, k2=False, above_floor=False)):
+        out = L.decide("meaningful_difference", 0.2, 0.9, **broken)
+        assert not out["pipeline_fit"] and out["default_trainer"] is None
+
+
 def test_k2_fails_closed_without_2s3z_control_row():
     rows = [r for r in _full_rows() if not (r["method"] == "random" and r["scenario"] == "2s3z")]
     with pytest.raises(ValueError, match="2s3z"):

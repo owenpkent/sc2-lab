@@ -70,6 +70,33 @@ Our own practical margin (not taken from a source) is 0.05, i.e. 5 points of win
   says.
 - Otherwise: a small or uncertain difference, reported as such.
 
+## What the result decides
+
+B0 decides two things for track B and nothing about the full-game bot's macro (production,
+attack timing), which SMAX does not contain.
+
+1. Whether our SMAX pipeline is fit to judge a new method. It is if K1 and K2 stay clear and
+   both methods' mean win rates on 2s3z are above the random floor. If not, no new method is
+   tried on SMAX until the cause is found, and no trainer is chosen under point 2. Scenarios
+   where a method's mean win rate is below 0.5 are listed beside this verdict: Rutherford et al.
+   2023 state that 50 per cent is in principle always achievable against the SMAX heuristic and
+   anything below it is a failure to learn
+   ([smac-testbeds](../../docs/research/smac-testbeds.md)). The list is descriptive.
+2. Which reference trainer later SMAX experiments start from, only once point 1 holds:
+   - Meaningful difference: the method with the higher mean win rate, that is the sign of D, is
+     the default baseline. The baseline is chosen on expected win rate, so D decides and the
+     probability of improvement does not. The two can point in opposite directions (a method
+     can win most pairings and still be worse on average); when they do, the report's first
+     paragraph says so and gives both numbers.
+   - Practically equivalent: IPPO is the default, as the simpler of the two (no world-state
+     critic, one optimiser). No further IPPO against MAPPO comparison is run on SMAX.
+   - Small or uncertain: IPPO is the default for the same reason, and the result is recorded as
+     not separating the two at this design. The registered follow-up (both methods on a shared
+     config) is run only if a later experiment needs the answer.
+
+The 280-run batch is run only after Owen has seen the pilot's wall-clock estimate and accepted
+it.
+
 ## Methods under test
 
 - IPPO: `ippo_rnn_smax.py` with `ippo_rnn_smax.yaml`, every hyperparameter as in the source commit

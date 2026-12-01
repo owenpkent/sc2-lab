@@ -399,6 +399,7 @@ def restart_count(log_text: str | None) -> int:
 
 
 PENDING_NAME = "a1_restart_pending.json"
+PENDING_KEYS = {"line", "n", "archive", "original_sha256", "staged_sha256", "log_offset"}
 
 
 def _sha(data: bytes) -> str:
@@ -406,20 +407,30 @@ def _sha(data: bytes) -> str:
 
 
 def _read_pending(path: Path) -> dict | None:
-    """The pending restart record, or None if absent or unreadable (it is written once, before
-    the swap, so an unreadable one means that write was interrupted and nothing was swapped)."""
+    """The pending restart record, or None when there is none. A file that is not there is
+    absence. A file whose JSON is incomplete is also absence: the record is written once, before
+    the swap, so an incomplete one means that write was interrupted and nothing was swapped.
+    Any other read error (a locked file, a permission error) is raised: the record may be
+    intact, and it is the only link from the log to the archive holding the discarded rows."""
     try:
-        rec = json.loads(path.read_text(encoding="utf-8"))
-        return rec if {"line", "n", "archive", "original_sha256", "staged_sha256"} <= set(rec) \
-            else None
-    except (OSError, ValueError, TypeError):
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
         return None
+    try:
+        rec = json.loads(text)
+    except ValueError:
+        return None
+    return rec if isinstance(rec, dict) and PENDING_KEYS <= set(rec) else None
 
 
-def _log_restart(lf, line: str) -> None:
+def _log_restart(lf, line: bytes, offset: int) -> None:
+    """Write one complete entry at `offset`, the end of the log before this restart. Cutting
+    back to the offset first removes what an interrupted write of the same entry left."""
+    lf.truncate(offset)
     lf.seek(0, os.SEEK_END)
     lf.write(line)
     lf.flush()
+    os.fsync(lf.fileno())
 
 
 def commit_restart(n_partial: int, kept: Sequence[Mapping], start: str, head: str
@@ -429,23 +440,27 @@ def commit_restart(n_partial: int, kept: Sequence[Mapping], start: str, head: st
 
     Order: open the restart log (an unwritable log stops everything before a byte changes),
     archive a copy of the partial file, stage the header plus the kept rows under `_evidence/`,
-    write a pending record (the log line to come, with the hashes of the original and the staged
-    file), atomically replace the active results file, write the log line, delete the pending
-    record. A failure before the replace leaves the active file exactly as it was; the retry
-    reuses the archive that attempt left behind. A failure after the replace leaves the kept
-    rows active and the pending record on disk; the retry finishes that same log entry, so the
-    archive holding the discarded rows is always the one the log names. Returns (n, archive)."""
+    write a pending record (the log line to come, where in the log it goes, and the hashes of the
+    original and the staged file), atomically replace the active results file, write the log
+    line, delete the pending record. A failure before the replace leaves the active file exactly
+    as it was; the retry reuses the archive that attempt left behind. A failure after the
+    replace leaves the kept rows active and the pending record on disk; the retry writes that
+    same log entry (whole, even if part of it was written before), so the archive holding the
+    discarded rows is always the one the log names. Returns (n, archive)."""
     EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
     pending_path = EVIDENCE_DIR / PENDING_NAME
     data = RESULTS_CSV.read_bytes()
-    with RESTART_LOG.open("a+", encoding="utf-8") as lf:
+    with RESTART_LOG.open("ab+") as lf:
         lf.seek(0)
-        logged = lf.read()
+        log_bytes = lf.read()
+        logged = log_bytes.decode("utf-8", errors="replace")
         pending = _read_pending(pending_path)
         if pending and _sha(data) == pending["staged_sha256"]:
             # The swap of an earlier attempt went through; only its log entry is owed.
-            if pending["line"] not in logged:
-                _log_restart(lf, pending["line"])
+            line = str(pending["line"]).encode("utf-8")
+            offset = min(int(pending["log_offset"]), len(log_bytes))
+            if log_bytes[offset:] != line:
+                _log_restart(lf, line, offset)
             pending_path.unlink()
             return int(pending["n"]), str(pending["archive"])
         if pending and _sha(data) != pending["original_sha256"]:
@@ -474,13 +489,57 @@ def commit_restart(n_partial: int, kept: Sequence[Mapping], start: str, head: st
         with pending_path.open("w", encoding="utf-8") as pf:
             json.dump({"line": line, "n": n, "archive": archive.name,
                        "original_sha256": _sha(data),
-                       "staged_sha256": _sha(staged.read_bytes())}, pf)
+                       "staged_sha256": _sha(staged.read_bytes()),
+                       "log_offset": len(log_bytes)}, pf)
             pf.flush()
             os.fsync(pf.fileno())
         os.replace(staged, RESULTS_CSV)
-        _log_restart(lf, line)
+        _log_restart(lf, line.encode("utf-8"), len(log_bytes))
         pending_path.unlink()
     return n, archive.name
+
+
+def per_map_table(rows: Sequence[Mapping]) -> list[dict]:
+    """Registered secondary reporting. For each level with evaluation games: pooled wins, games
+    and Wilson interval, the same for each map, and `map_dependent`, True when the two per-map
+    intervals do not overlap. Descriptive: it changes no pass, fail or kill criterion."""
+
+    def cell(sub: Sequence[Mapping]) -> dict:
+        outs = [r["result"] for r in sub]
+        lo, hi = level_interval(outs) if outs else (0.0, 1.0)
+        return {"wins": sum(o == WIN for o in outs), "games": len(outs), "lo": lo, "hi": hi}
+
+    table = []
+    for level in LEVELS:
+        evals = [r for r in rows if r["kind"] == "eval" and int(r["level"]) == level]
+        if not evals:
+            continue
+        maps = {m: cell([r for r in evals if r["map"] == m]) for m in MAPS}
+        a, b = (maps[m] for m in MAPS)
+        apart = bool(a["games"] and b["games"]) and (a["lo"] > b["hi"] or b["lo"] > a["hi"])
+        table.append({"level": level, "pooled": cell(evals), "maps": maps,
+                      "map_dependent": apart})
+    return table
+
+
+def format_per_map(table: Sequence[Mapping], lstar: int) -> list[str]:
+    """One line per level: pooled and per-map wins/games with Wilson intervals to three
+    decimals (a pooled lower bound of 0.501 has to read as a pass), then the levels L* rests on
+    that are map-dependent."""
+
+    def show(name: str, c: Mapping) -> str:
+        return f"{name} {c['wins']}/{c['games']} [{c['lo']:.3f}, {c['hi']:.3f}]"
+
+    lines = []
+    for t in table:
+        parts = [show("pooled", t["pooled"])] + [show(m, t["maps"][m]) for m in MAPS]
+        lines.append(f"level {t['level']}: " + "; ".join(parts)
+                     + ("; MAP-DEPENDENT" if t["map_dependent"] else ""))
+    flagged = [t["level"] for t in table if t["map_dependent"] and t["level"] <= lstar]
+    if flagged:
+        lines.append(f"L* = {lstar} rests on map-dependent levels {flagged}: look at the weaker "
+                     "map's losses first.")
+    return lines
 
 
 # ------------------------------------------------------------- offline checks
@@ -666,6 +725,17 @@ def quick() -> int:
         and split([{**d8[0], "sc2_ping_build": "8"}] + d8[1:])[2]
         and split([{**r, "bot_commit": "d" * 40} for r in d8])[2]
         and not split([{**r, "bot_commit": "d" * 40} for r in d8], lambda a, b: True)[2],
+    )
+    split = [{"kind": "eval", "level": 1, "map": m, "result": WIN if k < w else LOSS}
+             for m, w in zip(MAPS, (25, 7)) for k in range(GAMES_PER_MAP)]
+    t1 = per_map_table(split)[0]
+    check(
+        "per-map table shows a split the pooled level hides",
+        (t1["pooled"]["wins"], t1["pooled"]["games"]) == (32, 50)
+        and t1["pooled"]["lo"] > LSTAR_LOWER
+        and t1["maps"][MAPS[1]]["wins"] == 7
+        and t1["map_dependent"]
+        and "MAP-DEPENDENT" in format_per_map([t1], 1)[0],
     )
     print(f"quick: {'FAIL' if fails else 'ok'} ({len(fails)} failed)")
     return 1 if fails else 0
@@ -1013,6 +1083,8 @@ def full(restart: bool = False) -> int:
     print(f"L* = {l_star(by_level)}; K1 {'FIRED' if kill_k1(all_out) else 'clear'}; "
           f"restarts: {restart_count(log_text)}")
     print(f"C3 audit sample seeds: {sample_c3_wins(wins)}")
+    for line in format_per_map(per_map_table(rows), l_star(by_level)):
+        print(line)
     return 0
 
 

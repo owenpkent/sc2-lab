@@ -105,6 +105,13 @@ a crash. Higher is better.
 Secondary (descriptive, not tested): win rate per level per map, median game length, wins within 15
 minutes, and the win-condition mix from the replay audit.
 
+The per-map split is reported beside every pooled level: wins and games per map with a Wilson
+interval each, to three decimals. A level whose two per-map intervals do not overlap is flagged
+"map-dependent", and L* is then reported with that flag on every level it rests on. The flag is
+descriptive: it changes no pass or fail and no kill criterion. A flagged level is where losses
+are looked at first before any change to the bot. (A level passes pooled at 32 of 50, which can
+be 25 of 25 on one map and 7 of 25 on the other.)
+
 ## Stopping rule
 
 Fixed N per level. Order: D0, then C1 and C1b, then the levels in ascending order, all 50 games of a

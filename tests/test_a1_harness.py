@@ -433,11 +433,11 @@ def test_restart_log_failure_after_the_swap_keeps_the_archive_in_the_audit_trail
     before = (tmp_path / "r.csv").read_bytes()
     real_log, calls = h._log_restart, []
 
-    def flaky(lf, line):
+    def flaky(lf, line, offset):
         calls.append(line)
         if len(calls) == 1:
             raise OSError("disk full")
-        return real_log(lf, line)
+        return real_log(lf, line, offset)
 
     monkeypatch.setattr(h, "_log_restart", flaky)
     assert h.full(restart=True) == 2
@@ -457,6 +457,99 @@ def test_restart_log_failure_after_the_swap_keeps_the_archive_in_the_audit_trail
     assert played[0] == ("C1b", 1355) and len(_rows(tmp_path / "r.csv")) == 5 + 3 + 50
 
 
+def _fail_log_after_swap(monkeypatch, write_prefix=False):
+    """Make the first restart-log write fail, after the results file has been swapped."""
+    real_log, calls = h._log_restart, []
+
+    def flaky(lf, line, offset):
+        calls.append(line)
+        if len(calls) == 1:
+            if write_prefix:  # part of the entry reaches the disk before the error
+                lf.write(line[:25])
+                lf.flush()
+            raise OSError("disk full")
+        return real_log(lf, line, offset)
+
+    monkeypatch.setattr(h, "_log_restart", flaky)
+    return calls
+
+
+def test_pending_record_survives_a_transient_read_error(tmp_path, monkeypatch, capsys):
+    played = _restartable(tmp_path, monkeypatch)
+    before = (tmp_path / "r.csv").read_bytes()
+    _fail_log_after_swap(monkeypatch)
+    assert h.full(restart=True) == 2  # swapped, log entry owed, pending record on disk
+    pending = tmp_path / "ev" / h.PENDING_NAME
+    saved = pending.read_bytes()
+    real_read, reads = Path.read_text, []
+
+    def locked_once(self, *a, **k):
+        if self.name == h.PENDING_NAME:
+            reads.append(self)
+            if len(reads) == 1:
+                raise PermissionError("locked by another process")
+        return real_read(self, *a, **k)
+
+    monkeypatch.setattr(Path, "read_text", locked_once)
+    capsys.readouterr()
+    assert h.full(restart=True) == 2 and "could not be recorded" in capsys.readouterr().out
+    # The record was not readable, so it was left alone: nothing archived, logged or played.
+    assert pending.read_bytes() == saved and played == []
+    assert (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8") == ""
+    assert [p.name for p in (tmp_path / "ev").glob("a1_partial_*.csv")] == ["a1_partial_1.csv"]
+    assert h.full(restart=True) == 0
+    log = (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8").splitlines()
+    assert len(log) == 1 and "partial_file=a1_partial_1.csv" in log[0]
+    assert "partial_rows=7" in log[0]  # the archive with all seven original rows, once
+    assert (tmp_path / "ev" / "a1_partial_1.csv").read_bytes() == before
+    assert not (tmp_path / "ev" / "a1_partial_2.csv").exists() and not pending.exists()
+
+
+def test_partly_written_log_entry_is_repaired_on_retry(tmp_path, monkeypatch):
+    import json
+
+    _restartable(tmp_path, monkeypatch)
+    (tmp_path / "ev").mkdir()
+    (tmp_path / "ev" / "log.txt").write_bytes(b"an earlier restart entry\n")
+    _fail_log_after_swap(monkeypatch, write_prefix=True)
+    assert h.full(restart=True) == 2
+    saved = json.loads((tmp_path / "ev" / h.PENDING_NAME).read_text(encoding="utf-8"))["line"]
+    torn = (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8")
+    assert torn.startswith("an earlier restart entry\n") and not torn.endswith("\n")
+    assert h.full(restart=True) == 0
+    log = (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8")
+    # Exactly the earlier entry and the saved line: one timestamp, one head=, no torn prefix.
+    assert log == "an earlier restart entry\n" + saved
+    assert log.count("head=") == 1 and h.restart_count(log) == 2
+
+
+def test_missing_and_incomplete_pending_records_are_absence(tmp_path):
+    assert h._read_pending(tmp_path / "nope.json") is None
+    (tmp_path / "half.json").write_text('{"line": "x', encoding="utf-8")
+    assert h._read_pending(tmp_path / "half.json") is None
+    (tmp_path / "short.json").write_text('{"line": "x"}', encoding="utf-8")
+    assert h._read_pending(tmp_path / "short.json") is None
+
+
+def test_per_map_table_shows_a_split_the_pooled_level_hides():
+    rows = [{"kind": "eval", "level": "1", "map": m, "result": h.WIN if k < w else h.LOSS}
+            for m, w in zip(h.MAPS, (25, 7)) for k in range(25)]
+    rows += [{"kind": "eval", "level": 2, "map": m, "result": h.WIN if k < w else h.LOSS}
+             for m, w in zip(h.MAPS, (20, 17)) for k in range(25)]
+    rows += [{"kind": "C1", "level": 1, "map": "Simple64", "result": h.LOSS}]
+    t1, t2 = h.per_map_table(rows)
+    assert (t1["pooled"]["wins"], t1["pooled"]["games"]) == (32, 50)
+    assert t1["pooled"]["lo"] > h.LSTAR_LOWER  # the level passes pooled
+    assert t1["maps"]["AcropolisLE"]["wins"] == 7 and t1["maps"]["AcropolisLE"]["hi"] < 0.5
+    assert t1["map_dependent"] and not t2["map_dependent"]
+    lines = h.format_per_map([t1, t2], lstar=2)
+    assert "pooled 32/50 [0.501, 0.759]" in lines[0] and "AcropolisLE 7/25" in lines[0]
+    assert lines[0].endswith("MAP-DEPENDENT") and "MAP-DEPENDENT" not in lines[1]
+    assert "rests on map-dependent levels [1]" in lines[2]
+    assert len(h.format_per_map([t2], lstar=2)) == 1  # nothing flagged, no extra line
+    assert h.per_map_table([]) == []
+
+
 def test_pending_record_that_matches_nothing_refuses(tmp_path, monkeypatch, capsys):
     import json
 
@@ -464,7 +557,8 @@ def test_pending_record_that_matches_nothing_refuses(tmp_path, monkeypatch, caps
     (tmp_path / "ev").mkdir()
     (tmp_path / "ev" / h.PENDING_NAME).write_text(json.dumps({
         "line": "x\n", "n": 1, "archive": "a1_partial_1.csv",
-        "original_sha256": "0" * 64, "staged_sha256": "1" * 64}), encoding="utf-8")
+        "original_sha256": "0" * 64, "staged_sha256": "1" * 64, "log_offset": 0}),
+        encoding="utf-8")
     before = (tmp_path / "r.csv").read_bytes()
     assert h.full(restart=True) == 2 and "matches neither" in capsys.readouterr().out
     assert (tmp_path / "r.csv").read_bytes() == before and played == []

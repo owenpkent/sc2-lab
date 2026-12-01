@@ -330,6 +330,26 @@ def score_matrix(rows: Sequence[Mapping], method: str) -> np.ndarray:
     return mat
 
 
+def decide(reading: str, d_point: float, poi_point: float, k1: bool, k2: bool,
+           above_floor: bool) -> dict:
+    """The registered decision ("What the result decides"). The pipeline is fit when K1 and K2
+    are clear and both methods beat the random floor on the K2 scenario. Only then is a default
+    trainer named: by the sign of D for a meaningful difference (the baseline is chosen on
+    expected win rate), IPPO otherwise. PoI can point the other way; that is reported, not
+    used."""
+    fit = not k1 and not k2 and above_floor
+    d_favours = "mappo" if d_point > 0 else "ippo" if d_point < 0 else None
+    poi_favours = "mappo" if poi_point > 0.5 else "ippo" if poi_point < 0.5 else None
+    if not fit:
+        trainer = None
+    elif reading == "meaningful_difference":
+        trainer = d_favours
+    else:
+        trainer = "ippo"
+    return {"pipeline_fit": fit, "default_trainer": trainer, "d_favours": d_favours,
+            "poi_favours": poi_favours, "directions_agree": d_favours == poi_favours}
+
+
 def control_measured(row: Mapping) -> bool:
     """True when a C1 row is a measured baseline: flag ok and the registered episode count."""
     try:
@@ -375,13 +395,22 @@ def summarise(rows: Sequence[Mapping]) -> dict:
                          f"or not {EVAL_EPISODES} episodes): K2 cannot be judged")
     h1 = not (poi[1] <= 0.5 <= poi[2])
     d = boot_mean_difference(mappo, ippo)
+    reading = effect_reading(h1, d[1], d[2])
     k2_floor = c1[K2_SCENARIO]
     k2_idx = SCENARIOS.index(K2_SCENARIO)
+    k1 = bool(planned) and bad / len(planned) > 0.05
+    k2 = bool(mi[k2_idx] <= k2_floor and mm[k2_idx] <= k2_floor)
+    above_floor = bool(mi[k2_idx] > k2_floor and mm[k2_idx] > k2_floor)
     return {
         "poi_mappo_over_ippo": poi,
         "h1_supported": h1,
         "d_mappo_minus_ippo": d,  # the registered effect size, read against MARGIN
-        "reading": effect_reading(h1, d[1], d[2]),
+        "reading": reading,
+        "decision": decide(reading, d[0], poi[0], k1, k2, above_floor),
+        "below_half": {  # descriptive: below 50 per cent is a failure to learn on SMAX
+            "ippo": [s for s, v in zip(SCENARIOS, mi) if v < 0.5],
+            "mappo": [s for s, v in zip(SCENARIOS, mm) if v < 0.5],
+        },
         "iqm": {"ippo": boot_iqm(ippo), "mappo": boot_iqm(mappo)},
         "scenario_means": {"ippo": boot_scenario_means(ippo),
                            "mappo": boot_scenario_means(mappo)},
@@ -389,9 +418,9 @@ def summarise(rows: Sequence[Mapping]) -> dict:
         "c1_failed": c1_failed,
         "flagged_not_above_random": not_above,
         "crash_nan_share": bad / len(planned) if planned else 0.0,
-        "K1_triggered": bool(planned) and bad / len(planned) > 0.05,
+        "K1_triggered": k1,
         # Registered K2: neither method beats the random policy on 2s3z (mean over training seeds).
-        "K2_triggered": bool(mi[k2_idx] <= k2_floor and mm[k2_idx] <= k2_floor),
+        "K2_triggered": k2,
     }
 
 

@@ -1,4 +1,17 @@
-# Design proposals, 2026-12-01 (drafts, nothing applied)
+# Design proposals, 2026-12-01
+
+**Status: decided and applied (2026-12-01).** The drafts below are kept as written. Owen's
+decisions, from his review of pull request 2:
+
+| Proposal | Decision | What was applied |
+|---|---|---|
+| P1, A1 per-map reporting | Approved | The paragraph is in the A1 registration under "Primary metric", with intervals to three decimals as asked. The harness prints the table after L* (`per_map_table`, `format_per_map`), with tests for the 25 and 7 case. |
+| P2, B0 decision rule | Revised | The review showed a valid result where MAPPO has an 80 per cent probability of improvement and a mean win rate 13 points lower than IPPO's, so "the better method" was ambiguous. As revised: the trainer is chosen by the sign of D for a meaningful difference, only when the pipeline is fit; IPPO stays the default otherwise; a disagreement with PoI is reported in the first paragraph. The section is in the B0 registration as "What the result decides", and `summarise` returns the decision. The 280-run batch still waits on the pilot estimate and Owen's go. |
+| P3, A2 and B1 direction | Approved | The A2 and B1 lines in TODO are reworded. B1 must state the smallest worthwhile gain and how games are paired before it freezes, and reports the unseen map separately. |
+
+Not adopted: the alternative under P1 (each map must pass alone) and the smaller B0 under P2.
+
+## The drafts as proposed
 
 Three changes suggested by a review of the research design, drafted for Owen to approve, change or
 drop. Nothing here is applied: the registrations, the harnesses and TODO are as they were. Both
