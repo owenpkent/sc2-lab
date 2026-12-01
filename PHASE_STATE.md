@@ -10,23 +10,24 @@ KEEP TO ROUGHLY ONE SCREEN. Amend "Current state" in place; rotate superseded pa
 (`bots/protoss_macro.py`), local runner, AI Arena ladder entry, tests. AlphaStar claims in
 [docs/prior-art.md](docs/prior-art.md) are verified against the author manuscript. A research pipeline
 adapted from Owen's synapse repo ([research/README.md](research/README.md)) makes claim-checked pages;
-first question `alphastar-league` ran through all rounds (52 checked claims,
-[page](docs/research/alphastar-league.md)). An existing-work sweep is in
+two questions have run through all rounds: [alphastar-league](docs/research/alphastar-league.md)
+(52 claims) and [smac-testbeds](docs/research/smac-testbeds.md) (51 claims). Together they point to
+SMAX on the GPU as the first MARL testbed. An existing-work sweep is in
 [notes/sweeps/](notes/sweeps/existing_work_2026-11-30.md). Lecture audio and transcripts are held
 locally, untracked.
 
 StarCraft II and WSL 2 are not installed, no game has been played, no frame is registered, LEARNINGS
 is empty. Owen is not ready to install WSL yet (2026-11-30).
 
-**Frameless-window guard in force.** Second question `smac-testbeds` ran too
-([page](docs/research/smac-testbeds.md), 51 claims). Next decisions (Owen): WSL 2 for SMAX on the
-GPU, or install StarCraft II ([SETUP.md](SETUP.md)) and register the first
-frame (baseline pre-registration for the macro bot vs built-in difficulties). A Semantic Scholar key
+**Frameless-window guard in force.** Next decisions (Owen): WSL 2 for SMAX on the GPU, or install
+StarCraft II ([SETUP.md](SETUP.md)) and register the first frame (baseline pre-registration for the
+macro bot vs built-in difficulties). A Semantic Scholar key
 is requested; when it arrives, re-fetch `alphastar-league`.
 
 ## Last verified state
 
-- Tests: `uv run python tools/run_all_checks.py` (2026-11-30): ruff, pytest, style gate all passing.
+- Tests: `uv run python tools/run_all_checks.py` (2026-11-30): ruff, pytest (29 tests), style gate
+  all passing.
 - Last LEARNINGS: none yet (next is #1).
 - Git: `main`, public at github.com/owenpkent/sc2-lab.
 

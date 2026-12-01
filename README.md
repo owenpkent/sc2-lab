@@ -15,8 +15,11 @@ process files ([CLAUDE.md](CLAUDE.md), [PHASE_STATE.md](PHASE_STATE.md), [TODO.m
 Literature questions run through a claim-checked research pipeline adapted from the author's synapse
 repo ([research/README.md](research/README.md)): sources from arXiv, OpenAlex, Crossref and Semantic
 Scholar are cached, every claim carries a verbatim quote that is checked mechanically, a second agent
-judges whether the quote supports the claim, and the page in `docs/research/` is generated. Verified
-AlphaStar notes are in [docs/prior-art.md](docs/prior-art.md).
+judges whether the quote supports the claim, and the page in `docs/research/` is generated. Pages so
+far: [AlphaStar league training](docs/research/alphastar-league.md) and
+[SMAC, SMACv2 and SMAX](docs/research/smac-testbeds.md). Verified AlphaStar notes are in
+[docs/prior-art.md](docs/prior-art.md), and a catalog of existing code, data and courses is in
+[notes/sweeps/existing_work_2026-11-30.md](notes/sweeps/existing_work_2026-11-30.md).
 
 ## Run
 
