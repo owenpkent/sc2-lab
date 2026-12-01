@@ -26,7 +26,7 @@ place (`.env`, 2026-12-01) and both questions were re-fetched with it.
 
 ## Last verified state
 
-- Tests: `uv run python tools/run_all_checks.py` (2026-11-30): ruff, pytest (29 tests), style gate
+- Tests: `uv run python tools/run_all_checks.py` (2026-12-01): ruff, pytest (30 tests), style gate
   all passing.
 - Last LEARNINGS: none yet (next is #1).
 - Git: `main`, public at github.com/owenpkent/sc2-lab.

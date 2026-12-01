@@ -34,6 +34,10 @@ uv run python tools/check_style.py       # style gate (no em dash, links)
 uv run python tools/run_all_checks.py    # all three
 ```
 
+Optional, for the research pipeline: copy `.env.example` to `.env` (gitignored) and fill in
+`S2_API_KEY`, a free Semantic Scholar key. Without it, Semantic Scholar seeds mostly fail with HTTP
+429. See [research/README.md](research/README.md#semantic-scholar-key).
+
 ## 4. Play a game (needs StarCraft II)
 
 ```
