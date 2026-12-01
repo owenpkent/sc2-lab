@@ -30,6 +30,26 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
   art is summarised in [docs/prior-art.md](docs/prior-art.md#b1-summary-interface-and-first-learned-policy-2026-12-01):
   macro actions or a hierarchy were needed in every published win against the built-in AI.
 
+## Open: harness review (2026-12-01)
+
+From [notes/reviews/harness_review_2026-12-01.md](notes/reviews/harness_review_2026-12-01.md);
+ids H1 to H14 are defined there. Both registrations are drafts, so none of this needs an amendment.
+
+- [ ] **H1 (blocks the B0 freeze):** pilot writes `C3_repeat`, the freeze gate parses only `C3`.
+- [ ] **H2:** B0 K2 in code (more than half of 14 scenarios) differs from the registration (2s3z).
+- [ ] **H3:** A1 `--full` accepts a determinism file that records a failed check.
+- [ ] **H4:** neither freeze gate detects an edit to the registration text after the freeze.
+- [ ] **H5:** entailment verdict not tied to the claim text; `render` trusts a stored `verified`.
+- [ ] **H6:** cache not pinned to a tracked manifest (13 of 31 cited docs differ from the run
+  record, 2 are absent from it); arXiv PDFs fetched without a version.
+- [ ] **H7:** `tiers_allowed` not enforced; `sc2-full-game-builtin` renders 3 grey claims.
+- [ ] **H8:** surveyor agent has no Bash, so it cannot run the research pipeline.
+- [ ] **H9:** no mechanical check for gate 11 (LEARNINGS needs an adversary PASS) or for
+  hand-edited rendered pages.
+- [ ] **H10 (Owen):** frameless-window guard vs the work done: register a setup frame or reword it.
+- [ ] **H11 to H14:** A1 restart path, B0 provenance checked for format only, B0 `restarts`
+  column and row commit, B0 C3 not gating.
+
 ## Open: literature
 
 - [x] Fill [docs/prior-art.md](docs/prior-art.md) (Nature paper, AlphaStar presentation, MARL book,

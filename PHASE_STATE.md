@@ -35,7 +35,9 @@ applied), not yet frozen:
 
 **Frameless-window guard in force.** Next decisions (Owen): install StarCraft II ([SETUP.md](SETUP.md)) to
 freeze A1; say when the GPU is free (UE5 is using it) to run the B0 pilot. Before either freeze, a
-short adversary re-check of the fixes (CPU only).
+short adversary re-check of the fixes (CPU only), and the freeze items of the
+[harness review](notes/reviews/harness_review_2026-12-01.md) (H1 to H4; H1 would make `--full`
+refuse real B0 pilot output). The review is documented, not yet acted on.
 
 ## Last verified state
 

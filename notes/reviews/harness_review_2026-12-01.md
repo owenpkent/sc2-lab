@@ -1,0 +1,211 @@
+# Harness review, 2026-12-01
+
+A read-only review of the research harness at commit `854fe39`: the literature pipeline, the gate
+tools and CI, the agent definitions, the process documents, and the A1 and B0 experiment harnesses.
+No code was changed and no game, GPU job or network fetch was run. Open items are tracked in
+[TODO.md](../../TODO.md#open-harness-review-2026-12-01).
+
+**Result.** One bug blocks the B0 freeze (H1). Three more sit in front of the A1 and B0 freezes
+(H2 to H4). Three gaps weaken the `[VERIFIED-AT-SOURCE]` guarantee of the literature pipeline (H5 to
+H7). Three are process gaps (H8 to H10). Four lower-ranked items were reported by a subagent and
+checked against the code (H11 to H14). Both registrations are still drafts, so every item can be
+fixed before a freeze without an amendment.
+
+## Process
+
+How the review was done, so it can be repeated or audited.
+
+1. **Scope.** Everything that enforces or records a discipline gate: `pipeline/research/`,
+   `tools/`, `.github/workflows/ci.yml`, `.pre-commit-config.yaml`, `.claude/agents/`,
+   [OPERATIONS.md](../../OPERATIONS.md), [research/README.md](../../research/README.md), the
+   experiment templates, and the A1 and B0 harnesses with their registrations and tests.
+2. **Main loop read.** The pipeline (`fetch.py`, `verify.py`, `render.py`, `run.py`), both gate
+   tools, CI, pre-commit, the four agent definitions and the process documents were read in full.
+3. **Subagent read.** One Sonnet subagent read the A1 and B0 harnesses against the hard discipline
+   gates, with the two pre-run adversary reports as the list of what not to repeat. It was asked
+   for at most 8 findings, each with file, line and a verbatim quote. It ran nothing.
+4. **Confirmation.** Every subagent finding kept here was checked by opening the cited lines in
+   the main loop. H1 to H4 and H11 to H14 are confirmed on that basis. Nothing was confirmed by
+   running the harness: H1 in particular is read from the code, not observed on pilot output,
+   because no pilot has run.
+5. **Audit script.** The pipeline findings H6 and H7 were measured with a read-only script,
+   [harness_review_2026-12-01_audit.py](_evidence/harness_review_2026-12-01_audit.py); its output
+   is [harness_review_2026-12-01_audit.txt](_evidence/harness_review_2026-12-01_audit.txt). It
+   compares each claims file with the local cache, the latest tracked run record, the question
+   file and the rendered page.
+6. **Not done.** The test suite was not run as part of the review itself (the gate was run after
+   this note was written, see the end). No adversary pass was made on this note. The two
+   registrations and `tests/test_a1_harness.py` were read only at the cited lines. The vendored
+   JaxMARL trainers, the bots and the runner scripts were not reviewed.
+
+## Findings: experiment harnesses
+
+### H1. B0 pilot evidence can never pass the freeze gate (blocks the freeze)
+
+`pilot_plan` gives the repeat run the role `C3_repeat`
+([b0_logic.py:108](../../experiments/b/b0_logic.py#L108)) and `pilot` writes that role as the
+first token of the evidence line
+([b0_smax_ippo_vs_mappo.py:425](../../experiments/b/b0_smax_ippo_vs_mappo.py#L425)). `parse_pilot`
+only accepts lines starting `P0` or `C3` ([b0_logic.py:453](../../experiments/b/b0_logic.py#L453)),
+so `pilot_problems` would report "does not have exactly 1 C3 line" on real pilot output. The test
+passes because its fixture writes a `C3` line by hand
+([test_b0_logic.py:213](../../tests/test_b0_logic.py#L213)). The gate fails closed, so no false
+result can come of it, but `--full` would refuse a genuine pilot, and the tempting workaround is a
+hand edit of the evidence file.
+
+Fix: one role name in both places, and a test that feeds `pilot_line` output for every
+`pilot_plan` role into `pilot_problems`.
+
+### H2. B0 kill criterion K2 in code differs from the registration
+
+The registration says K2 fires when neither method beats the random policy on 2s3z
+([b0_smax_ippo_vs_mappo.md:178](../../experiments/b/b0_smax_ippo_vs_mappo.md)). The code fires
+when both methods are at or below random on more than half of the 14 scenarios
+([b0_logic.py:321](../../experiments/b/b0_logic.py#L321)). The registration is the authority, so
+the code should change, unless the 14-scenario rule is preferred, in which case the draft is
+reworded before freeze.
+
+### H3. A1 `--full` accepts a failed determinism check
+
+`full` only tests that the determinism file exists
+([a1_macro_vs_builtin.py:604](../../experiments/a/a1_macro_vs_builtin.py#L604)). `determinism`
+writes that file before it returns exit code 4 for a run that did not reproduce
+([line 594](../../experiments/a/a1_macro_vs_builtin.py#L594)). The file is not read back and its
+commit is not checked, so a failed or stale D0 satisfies the gate.
+
+Fix: read the file, require `reproducible: True`, and require it to name the freeze commit.
+
+### H4. Neither freeze gate protects the registration text
+
+B0 treats every `.md` change since the freeze commit as ignorable
+([b0_logic.py:390](../../experiments/b/b0_logic.py#L390)). A1 diffs only `bots/` and the harness
+file ([a1_macro_vs_builtin.py:414](../../experiments/a/a1_macro_vs_builtin.py#L414)). Kill
+criteria, margins or the pools could be edited after the freeze and the harness would run against
+the new text. The dossier does have to change after the freeze (the freeze line itself, status,
+results), so a blanket diff cannot work.
+
+Fix: hash the registered sections (question through kill criteria) at freeze, record the hash on
+the freeze line, and have `--full` recompute it. Dated amendments go below a marker outside the
+hashed span.
+
+## Findings: literature pipeline
+
+### H5. An entailment verdict is not tied to the claim it judged
+
+`verify` carries a stored `entailed` value forward unchanged
+([verify.py:97](../../pipeline/research/verify.py#L97)), and `render` trusts the stored `verified`
+flag instead of recomputing it ([render.py:83](../../pipeline/research/render.py#L83)). If a claim
+or quote is edited after the check and the agent forgets to set `entailed: unchecked`, the old
+"yes" still renders. If `render` runs without a fresh `verify`, a stale `verified: true` renders
+too. Both rules exist only as instructions in the repair brief.
+
+Fix: stamp each verdict with a hash of (claim, value, unit, doc id, quote); `verify` resets a
+verdict whose hash no longer matches; `render` recomputes the local checks (doc, quote, tier)
+itself.
+
+### H6. The cache is not pinned to anything tracked
+
+`data/research.sqlite` is gitignored, and `add` and `supp:` change documents without writing a
+run record. Measured: of 31 cited documents, 13 have a cache sha256 that differs from the latest
+tracked run record and 2 are absent from it
+([audit output](_evidence/harness_review_2026-12-01_audit.txt)). The cause is benign: 12 were
+recorded as abstracts and later upgraded to full text with `add`, and one is the Nature paper
+after its supplement was appended. Every verified quote still matches the current cache. But
+`[VERIFIED-AT-SOURCE]` can only be reproduced on this machine, CI cannot check a single quote,
+and arXiv PDFs are fetched without a version
+([fetch.py:652](../../pipeline/research/fetch.py#L652)), so a re-fetch after a lost cache may
+return different text.
+
+Fix: `add`, `supp:` and `verify` write a tracked manifest per slug (doc id, sha256, text kind,
+tier, arXiv version, fetch time); `verify` stamps each claim with the sha256 it matched against
+and fails when the cache no longer matches the manifest.
+
+### H7. `tiers_allowed` is printed but never enforced
+
+The field appears only in the rendered header
+([render.py:111](../../pipeline/research/render.py#L111)); `verify` never loads the question
+file. Live case: [sc2-full-game-builtin](../../docs/research/sc2-full-game-builtin.md) states
+"Tiers allowed: primary, book, preprint" and renders three claims (c51, c52, c53) from a grey web
+source. The claims themselves follow the grey rule ("reported by"); the page header is what is
+wrong.
+
+Fix: `verify` fails a claim whose doc tier is not in `tiers_allowed`, and the question file for
+`sc2-full-game-builtin` gets `grey` added as a dated amendment (or the three claims go).
+
+## Findings: process
+
+### H8. The surveyor agent cannot run the pipeline
+
+The surveyor's tools are Read, Grep, Glob, Write, Edit, WebFetch and WebSearch
+([surveyor.md](../../.claude/agents/surveyor.md)): no Bash. Its first task is to follow
+[research/README.md](../../research/README.md), which is entirely CLI commands. It does have
+WebFetch, the route the pipeline exists to replace. The four questions so far were run by
+general-purpose agents.
+
+Fix: give the surveyor Bash, and say in its brief that WebFetch is for sweeps of code and
+releases, not for literature claims.
+
+### H9. Two gates have no mechanical check
+
+- Gate 11 (adversary before banking): nothing checks that a LEARNINGS entry links an adversary
+  report with a PASS verdict. LEARNINGS is empty, so the check is cheap to add before entry #1.
+- "Never hand-edit a rendered page": nothing compares a page with its claims file. All four
+  pages match today (page claim ids equal the renderable set in every case). A cache-free
+  comparison of claim ids and counts could run in CI.
+
+### H10. The frameless-window guard contradicts the work done
+
+[OPERATIONS.md](../../OPERATIONS.md) says only standing lanes run when no frame is registered.
+[PHASE_STATE.md](../../PHASE_STATE.md) says the guard is in force and [TODO.md](../../TODO.md)
+lists A1 and B0 as candidate frames, not registered, yet four literature questions and two
+harnesses were built. Either a setup frame is registered (Owen's call) or the guard is reworded
+to allow sweeps and pre-registration drafting.
+
+## Lower-ranked items (subagent, lines checked in the main loop)
+
+- **H11. A1 has no harness path for the registered restart.** The registration says a restart
+  replays the affected level in full with the same seeds, as a manual, logged step
+  ([a1_macro_vs_builtin.md:116](../../experiments/a/a1_macro_vs_builtin.md)). The harness has
+  only `--quick`, `--full` and `--determinism`, and `--full` refuses when the results file exists
+  ([line 607](../../experiments/a/a1_macro_vs_builtin.py#L607)), so the only restart it can do is
+  the whole batch. The number of restarts is not bounded or recorded by code.
+- **H12. B0 frozen provenance is checked for format only.** `FROZEN_FIELDS`
+  ([b0_logic.py:364](../../experiments/b/b0_logic.py#L364)) requires a 64-hex pip freeze hash and
+  a date, but nothing computes the hash or compares it with the live environment. `gpu_gate`
+  accepts any `--mem-fraction` in (0, 1]
+  ([b0_smax_ippo_vs_mappo.py:394](../../experiments/b/b0_smax_ippo_vs_mappo.py#L394)), not the
+  frozen value.
+- **H13. B0 result rows differ from the registration.** The registration lists a `restarts`
+  column ([line 200](../../experiments/b/b0_smax_ippo_vs_mappo.md)); `RESULT_COLUMNS` has none
+  ([b0_logic.py:61](../../experiments/b/b0_logic.py#L61)), and restarts go only to the restart
+  log. `full` writes the freeze commit into every row
+  ([line 490](../../experiments/b/b0_smax_ippo_vs_mappo.py#L490)), not the HEAD that ran, so
+  `resume_problems` cannot see a changed HEAD.
+- **H14. B0 determinism (C3) gates nothing.** The repeat comparison is appended to the evidence
+  line as `repeats=exactly` or `approximately`
+  ([line 441](../../experiments/b/b0_smax_ippo_vs_mappo.py#L441)) and `pilot_problems` does not
+  read it. The registration only asks for it to be reported, so this is a weak gate, not a
+  violation.
+
+## Checked and clean
+
+- Crash and draw accounting: A1 `tally` and `level_interval`, and B0 `score_matrix` and
+  `validate_row`, keep crashes in the denominator (subagent read, not rechecked).
+- Wilson interval, stratified bootstrap and IQM (subagent read, not rechecked).
+- Quote matching fails closed: a missing doc, a quote not in the cached text, or a DOI that does
+  not resolve all fail the claim ([verify.py:68](../../pipeline/research/verify.py#L68)).
+- No cited doc is missing from the cache, no verified quote has drifted from it, and no claims
+  file has duplicate ids ([audit output](_evidence/harness_review_2026-12-01_audit.txt)).
+- The style gate reads tracked and untracked files and CI runs the same three jobs as the local
+  gate.
+
+## Limits of this review
+
+It is one reviewer's read plus one subagent, with no independent adversary pass, and nothing was
+executed except the audit script. The experiment findings are static readings of code that has
+never run against a game or a GPU. Treat H1 to H4 as confirmed defects in the code as written,
+and the suggested fixes as proposals.
+
+Gate after writing this note (`uv run python tools/run_all_checks.py`, 2026-12-01): ruff, pytest
+and style all passing, 3/3. The note, the audit script and the TODO and PHASE_STATE entries are
+the only changes.
