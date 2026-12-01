@@ -28,7 +28,7 @@ Only these documents may be cited. Read with `show <doc_id> --find TERM`.
 | arxiv:2112.11701 | primary | abstract | 2023 | Maximum Entropy Population-Based Training for Zero-Shot Human-AI Coordination |
 | doi:10.1109/csce60160.2023.00053 | primary | metadata | 2023 | Multi-Agent Reinforcement Learning System Using Value-Decomposition Network Algorithm in StarCraft Environment |
 | doi:10.52202/075280-2060 | primary | fulltext | 2023 | A Robust and Opponent-Aware League Training Method for StarCraft II |
-| arxiv:2209.11553 | primary | abstract | 2022 | On Efficient Reinforcement Learning for Full-length Game of StarCraft II |
+| arxiv:2209.11553 | primary | fulltext | 2022 | On Efficient Reinforcement Learning for Full-length Game of StarCraft II |
 | arxiv:2106.00897 | primary | abstract | 2021 | Solving Large-Scale Extensive-Form Network Security Games via Neural Fictitious Self-Play |
 | openalex:W3160366202 | primary | abstract | 2021 | Learning Macromanagement in Starcraft by Deep Reinforcement Learning |
 | arxiv:2012.13169 | primary | fulltext | 2020 | SCC: an efficient deep reinforcement learning agent mastering the game of StarCraft II |

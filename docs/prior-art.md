@@ -10,7 +10,7 @@ Page numbers are PDF pages of that manuscript, and quotes come from a text
 extraction, spot-checked by a second read.
 
 For league training, z, interface limits and the follow-up literature, see the claim-checked page
-[research/alphastar-league.md](research/alphastar-league.md) (66 claims, each tied to a quote and an
+[research/alphastar-league.md](research/alphastar-league.md) (83 claims, each tied to a quote and an
 independent entailment check). Full-game agents against the built-in AI and their interfaces are in
 [research/sc2-full-game-builtin.md](research/sc2-full-game-builtin.md); evaluation and reporting
 standards are in [research/marl-evaluation.md](research/marl-evaluation.md).

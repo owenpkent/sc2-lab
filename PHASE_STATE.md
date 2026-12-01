@@ -11,7 +11,7 @@ KEEP TO ROUGHLY ONE SCREEN. Amend "Current state" in place; rotate superseded pa
 [docs/prior-art.md](docs/prior-art.md) are verified against the author manuscript. A research pipeline
 adapted from Owen's synapse repo ([research/README.md](research/README.md)) makes claim-checked pages;
 four questions have run through all rounds: [alphastar-league](docs/research/alphastar-league.md)
-(66 claims), [smac-testbeds](docs/research/smac-testbeds.md) (92 claims),
+(83 claims), [smac-testbeds](docs/research/smac-testbeds.md) (92 claims),
 [sc2-full-game-builtin](docs/research/sc2-full-game-builtin.md) (45 claims) and
 [marl-evaluation](docs/research/marl-evaluation.md) (35 claims). They point to SMAX on the GPU as the
 first MARL testbed, show full-game agents beating the built-in AI up to level 10 with scripted macro

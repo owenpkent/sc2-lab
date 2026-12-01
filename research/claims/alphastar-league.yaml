@@ -13,8 +13,11 @@ open_questions:
   unconditional training) outside the Nature paper's own Fig. 3E.
 - Whether the mini-AlphaStar reimplementation (Liu et al. 2021) reaches any stated win rate or Elo is
   not established by the cached text.
-- The exact PFSP weighting exponent p and the Supplementary pseudocode are not in the cached Nature text,
-  so the exploiter reset schedule in hours is not sourced.
+- The pseudocode (c67-c84) gives weightings, thresholds and step counts, but it is not a log of the training
+  run, so the exploiter reset schedule in hours and the weighting actually used by trained agents are
+  not sourced.
+- The pseudocode's main-agent matchmaking probabilities (0.5 PFSP, 0.15 verification, remainder self-play)
+  differ in form from the Methods text (35% SP, 50% PFSP, 15% forgotten or exploiters); this is not reconciled.
 - How the APM caps compare numerically with human players (Nature Extended Data Fig. 1) is only in figure
   text and is not carried as a claim.
 - The Nature camera-view ablation (Fig. 3H) and the human-data ablation (Fig. 3E) give numbers only in
@@ -24,6 +27,12 @@ open_questions:
 - Czempin and Gleave (2022) study population-based robustness (exploitability versus population size)
   in Laser Tag, not AlphaStar-style league training with exploiters, so that result is out of scope here
   and was removed.
+- The AlphaStar pseudocode quotes for the get_match method of MainPlayer, the _selfplay_branch method
+  and the two ready_to_checkpoint methods (MainExploiter and MainPlayer) start at the def line, not the
+  class line, because the class line is too far above to quote contiguously; the claims therefore do not
+  assert which class each method belongs to.
+- The old claim that get_match picks a random main agent and tries the verification branch when coin_toss
+  < 0.5 + 0.15 was merged into the widened get_match claim (c69); c70 was deleted as a duplicate.
 claims:
 - id: c1
   section: League structure
@@ -1107,6 +1116,331 @@ claims:
   quote: We calculate the win rate in the worst case and average case that two 10-day MA models defend
     against all models in two leagues. Results are shown in Table 3 that ROA-Star significantly outperforms
     AlphaStar in the MA's robustness.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c67
+  section: Opponent selection (PFSP)
+  claim: 'In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), the pfsp function
+    defines four weighting functions of the win rate x: variance x*(1-x), linear 1-x, linear_capped min(0.5,
+    1-x), and squared (1-x)**2.'
+  doc_id: doi:10.1038/s41586-019-1724-z
+  quote: 'def pfsp(win_rates, weighting="linear"): weightings = { "variance": lambda x: x * (1 - x), "linear":
+    lambda x: 1 - x, "linear_capped": lambda x: np.minimum(0.5, 1 - x), "squared": lambda x: (1 - x)**2,
+    }'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c68
+  section: Opponent selection (PFSP)
+  claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), the MainPlayer
+    class has a _pfsp_branch method that samples a Historical opponent with the pfsp function using weighting="squared",
+    that is, (1 - win rate) squared.
+  doc_id: doi:10.1038/s41586-019-1724-z
+  quote: 'class MainPlayer(Player): def __init__(self, race, agent, payoff): self.agent = Agent(race,
+    agent.get_weights()) self._payoff = payoff self._race = agent.race self._checkpoint_step = 0 def _pfsp_branch(self):
+    historical = [ player for player in self._payoff.players if isinstance(player, Historical) ] win_rates
+    = self._payoff[self, historical] return np.random.choice( historical, p=pfsp(win_rates, weighting="squared")),
+    True'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c69
+  section: Opponent selection (PFSP)
+  claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), a get_match method
+    draws coin_toss = np.random.random(); if coin_toss < 0.5 it returns self._pfsp_branch(); otherwise
+    it picks a random MainPlayer as opponent, and if coin_toss < 0.5 + 0.15 it calls self._verification_branch(opponent)
+    and returns that request when it is not None, else it returns self._selfplay_branch(opponent).
+  doc_id: doi:10.1038/s41586-019-1724-z
+  quote: 'def get_match(self): coin_toss = np.random.random() # Make sure you can beat the League if coin_toss
+    < 0.5: return self._pfsp_branch() main_agents = [ player for player in self._payoff.players if isinstance(player,
+    MainPlayer) ] opponent = np.random.choice(main_agents) # Verify if there are some rare players we
+    omitted if coin_toss < 0.5 + 0.15: request = self._verification_branch(opponent) if request is not
+    None: return request return self._selfplay_branch(opponent)'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c71
+  section: Opponent selection (PFSP)
+  claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), the _selfplay_branch
+    method (commented "Play self-play match") returns the opponent directly, with False, if self._payoff[self,
+    opponent] > 0.3; otherwise it samples among Historical players whose parent is that opponent, with
+    pfsp weighting="variance".
+  doc_id: doi:10.1038/s41586-019-1724-z
+  quote: 'def _selfplay_branch(self, opponent): # Play self-play match if self._payoff[self, opponent]
+    > 0.3: return opponent, False # If opponent is too strong, look for a checkpoint # as curriculum historical
+    = [ player for player in self._payoff.players if isinstance(player, Historical) and player.parent
+    == opponent ] win_rates = self._payoff[self, historical] return np.random.choice( historical, p=pfsp(win_rates,
+    weighting="variance")), True'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c72
+  section: Opponent selection (PFSP)
+  claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), the _verification_branch
+    method, under the comment "Check exploitation", samples among Historical players whose parent is a
+    MainExploiter with pfsp weighting="squared" if the minimum win rate against them is below 0.3.
+  doc_id: doi:10.1038/s41586-019-1724-z
+  quote: 'def _verification_branch(self, opponent): # Check exploitation exploiters = set([ player for
+    player in self._payoff.players if isinstance(player, MainExploiter) ]) exp_historical = [ player for
+    player in self._payoff.players if isinstance(player, Historical) and player.parent in exploiters ]
+    win_rates = self._payoff[self, exp_historical] if len(win_rates) and win_rates.min() < 0.3: return
+    np.random.choice( exp_historical, p=pfsp(win_rates, weighting="squared")), True'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c73
+  section: Opponent selection (PFSP)
+  claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), the _verification_branch
+    method, under the comment "Check forgetting", applies remove_monotonic_suffix to the win rates against
+    Historical players whose parent is the opponent, and if the minimum remaining win rate is below 0.7
+    samples among them with pfsp weighting="squared".
+  doc_id: doi:10.1038/s41586-019-1724-z
+  quote: 'def _verification_branch(self, opponent): # Check exploitation exploiters = set([ player for
+    player in self._payoff.players if isinstance(player, MainExploiter) ]) exp_historical = [ player for
+    player in self._payoff.players if isinstance(player, Historical) and player.parent in exploiters ]
+    win_rates = self._payoff[self, exp_historical] if len(win_rates) and win_rates.min() < 0.3: return
+    np.random.choice( exp_historical, p=pfsp(win_rates, weighting="squared")), True # Check forgetting
+    historical = [ player for player in self._payoff.players if isinstance(player, Historical) and player.parent
+    == opponent ] win_rates = self._payoff[self, historical] win_rates, historical = remove_monotonic_suffix(win_rates,
+    historical) if len(win_rates) and win_rates.min() < 0.7: return np.random.choice( historical, p=pfsp(win_rates,
+    weighting="squared")), True'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c74
+  section: Opponent selection (PFSP)
+  claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), the MainExploiter
+    class has a get_match method that picks a random MainPlayer as opponent and returns it if the payoff
+    against it is above 0.1, and otherwise samples among that opponent's Historical checkpoints with pfsp
+    weighting="variance".
+  doc_id: doi:10.1038/s41586-019-1724-z
+  quote: 'class MainExploiter(Player): def __init__(self, race, agent, payoff): self.agent = Agent(race,
+    agent.get_weights()) self._initial_weights = agent.get_weights() self._payoff = payoff self._race
+    = agent.race self._checkpoint_step = 0 def get_match(self): main_agents = [ player for player in self._payoff.players
+    if isinstance(player, MainPlayer) ] opponent = np.random.choice(main_agents) if self._payoff[self,
+    opponent] > 0.1: return opponent, True historical = [ player for player in self._payoff.players if
+    isinstance(player, Historical) and player.parent == opponent ] win_rates = self._payoff[self, historical]
+    return np.random.choice( historical, p=pfsp(win_rates, weighting="variance")), True'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c75
+  section: Opponent selection (PFSP)
+  claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), the LeagueExploiter
+    class has a get_match method that samples among all Historical players with the pfsp function using
+    weighting="linear_capped".
+  doc_id: doi:10.1038/s41586-019-1724-z
+  quote: 'class LeagueExploiter(Player): def __init__(self, race, agent, payoff): self.agent = Agent(race,
+    agent.get_weights()) self._initial_weights = agent.get_weights() self._payoff = payoff self._race
+    = agent.race self._checkpoint_step = 0 def get_match(self): historical = [ player for player in self._payoff.players
+    if isinstance(player, Historical) ] win_rates = self._payoff[self, historical] return np.random.choice(
+    historical, p=pfsp(win_rates, weighting="linear_capped")), True'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c76
+  section: League structure
+  claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), the MainExploiter
+    class has a checkpoint method that sets the agent weights back to _initial_weights before creating
+    the checkpoint.
+  doc_id: doi:10.1038/s41586-019-1724-z
+  quote: 'class MainExploiter(Player): def __init__(self, race, agent, payoff): self.agent = Agent(race,
+    agent.get_weights()) self._initial_weights = agent.get_weights() self._payoff = payoff self._race
+    = agent.race self._checkpoint_step = 0 def get_match(self): main_agents = [ player for player in self._payoff.players
+    if isinstance(player, MainPlayer) ] opponent = np.random.choice(main_agents) if self._payoff[self,
+    opponent] > 0.1: return opponent, True historical = [ player for player in self._payoff.players if
+    isinstance(player, Historical) and player.parent == opponent ] win_rates = self._payoff[self, historical]
+    return np.random.choice( historical, p=pfsp(win_rates, weighting="variance")), True def checkpoint(self):
+    self.agent.set_weights(self._initial_weights) self._checkpoint_step = self.agent.get_steps() return
+    self._create_checkpoint()'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c77
+  section: League structure
+  claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), the LeagueExploiter
+    class has a checkpoint method that resets the agent to _initial_weights only when np.random.random()
+    < 0.25.
+  doc_id: doi:10.1038/s41586-019-1724-z
+  quote: 'class LeagueExploiter(Player): def __init__(self, race, agent, payoff): self.agent = Agent(race,
+    agent.get_weights()) self._initial_weights = agent.get_weights() self._payoff = payoff self._race
+    = agent.race self._checkpoint_step = 0 def get_match(self): historical = [ player for player in self._payoff.players
+    if isinstance(player, Historical) ] win_rates = self._payoff[self, historical] return np.random.choice(
+    historical, p=pfsp(win_rates, weighting="linear_capped")), True def checkpoint(self): if np.random.random()
+    < 0.25: self.agent.set_weights(self._initial_weights) self._checkpoint_step = self.agent.get_steps()
+    return self._create_checkpoint()'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c78
+  section: League structure
+  claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), a ready_to_checkpoint
+    method returns False before 2e9 steps have passed since self._checkpoint_step, and afterwards returns
+    True when the minimum win rate against the MainPlayer players exceeds 0.7 or steps_passed exceeds
+    4e9.
+  doc_id: doi:10.1038/s41586-019-1724-z
+  quote: 'def ready_to_checkpoint(self): steps_passed = self.agent.get_steps() - self._checkpoint_step
+    if steps_passed < 2e9: return False main_agents = [ player for player in self._payoff.players if isinstance(player,
+    MainPlayer) ] win_rates = self._payoff[self, main_agents] return win_rates.min() > 0.7 or steps_passed
+    > 4e9'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c79
+  section: League structure
+  claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), a ready_to_checkpoint
+    method returns False before 2e9 steps have passed since self._checkpoint_step, and afterwards returns
+    True when the minimum win rate against all Historical players exceeds 0.7 or steps_passed exceeds
+    4e9.
+  doc_id: doi:10.1038/s41586-019-1724-z
+  quote: 'def ready_to_checkpoint(self): steps_passed = self.agent.get_steps() - self._checkpoint_step
+    if steps_passed < 2e9: return False historical = [ player for player in self._payoff.players if isinstance(player,
+    Historical) ] win_rates = self._payoff[self, historical] return win_rates.min() > 0.7 or steps_passed
+    > 4e9'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c80
+  section: League structure
+  claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary multiagent.py), the League class
+    constructor __init__ has default arguments main_agents=1, main_exploiters=1 and league_exploiters=2.
+  doc_id: doi:10.1038/s41586-019-1724-z
+  quote: 'class League(object): def __init__(self, initial_agents, main_agents=1, main_exploiters=1, league_exploiters=2):'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c81
+  section: League structure
+  claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary alphastar.py), the main function
+    creates the League with initial agents from get_supervised_agent(race) for Protoss, Zerg and Terran,
+    then for each of 12 players creates a Learner and extends the actors list with 16000 ActorLoop actors.
+  doc_id: doi:10.1038/s41586-019-1724-z
+  quote: 'def main(): """Trains the AlphaStar league.""" league = League( initial_agents={ race: get_supervised_agent(race)
+    for race in ("Protoss", "Zerg", "Terran") }) coordinator = Coordinator(league) learners = [] actors
+    = [] for idx in range(12): player = league.get_player(idx) learner = Learner(player) actors.extend([ActorLoop(player,
+    coordinator) for _ in range(16000)])'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c82
+  section: Strategy statistic z
+  claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary rl.py), the loss_function comment
+    states that there is one actor-critic loss for the winloss baseline and one for each pseudo-reward
+    associated with following the human strategy statistic z.
+  doc_id: doi:10.1038/s41586-019-1724-z
+  quote: 'def loss_function(agent, trajectories): """Computes the loss of trajectories given weights."""
+    # All ALL_CAPS variables are constants. target_logits, baselines = agent.unroll(trajectories) loss_actor_critic
+    = 0. # We use a number of actor-critic losses - one for the winloss baseline, which # outputs the
+    probability of victory, and one for each pseudo-reward # associated with following the human strategy
+    statistic z. # See the paper methods and detailed_architecture.txt for more details.'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c83
+  section: Training pipeline
+  claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary rl.py), loss_function returns
+    the sum of loss_actor_critic, a UPGO loss weighted by UPGO_WEIGHT on the winloss baseline, a human-policy
+    KL loss with KL_COST and ACTION_TYPE_KL_COST, and an entropy loss scaled by ENT_WEIGHT.
+  doc_id: doi:10.1038/s41586-019-1724-z
+  quote: 'def loss_function(agent, trajectories): """Computes the loss of trajectories given weights."""
+    # All ALL_CAPS variables are constants. target_logits, baselines = agent.unroll(trajectories) loss_actor_critic
+    = 0. # We use a number of actor-critic losses - one for the winloss baseline, which # outputs the
+    probability of victory, and one for each pseudo-reward # associated with following the human strategy
+    statistic z. # See the paper methods and detailed_architecture.txt for more details. for baseline,
+    costs_and_rewards in zip(baselines, BASELINE_COSTS_AND_REWARDS): pg_cost, baseline_cost, reward_name
+    = costs_and_rewards rewards = compute_pseudoreward(trajectories, reward_name) loss_actor_critic +=
+    ( baseline_cost * td_lambda_loss(baseline, rewards, trajectories)) loss_actor_critic += ( pg_cost
+    * split_vtrace_pg_loss(target_logits, baseline, rewards, trajectories)) loss_upgo = UPGO_WEIGHT *
+    split_upgo_loss( target_logits, baselines.winloss_baseline, trajectories) loss_he = human_policy_kl_loss(trajectories,
+    KL_COST, ACTION_TYPE_KL_COST) loss_ent = entropy_loss(trajectories.behavior_logits, trajectories.masks)
+    loss_ent = loss_ent * ENT_WEIGHT return loss_actor_critic + loss_upgo + loss_he + loss_ent'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c84
+  section: Training pipeline
+  claim: In the AlphaStar pseudocode (Vinyals et al. 2019 supplementary rl.py), loss_function loops over
+    the baselines and adds to loss_actor_critic each baseline's TD(lambda) loss weighted by baseline_cost
+    and its split V-trace policy-gradient loss weighted by pg_cost.
+  doc_id: doi:10.1038/s41586-019-1724-z
+  quote: 'def loss_function(agent, trajectories): """Computes the loss of trajectories given weights."""
+    # All ALL_CAPS variables are constants. target_logits, baselines = agent.unroll(trajectories) loss_actor_critic
+    = 0. # We use a number of actor-critic losses - one for the winloss baseline, which # outputs the
+    probability of victory, and one for each pseudo-reward # associated with following the human strategy
+    statistic z. # See the paper methods and detailed_architecture.txt for more details. for baseline,
+    costs_and_rewards in zip(baselines, BASELINE_COSTS_AND_REWARDS): pg_cost, baseline_cost, reward_name
+    = costs_and_rewards rewards = compute_pseudoreward(trajectories, reward_name) loss_actor_critic +=
+    ( baseline_cost * td_lambda_loss(baseline, rewards, trajectories)) loss_actor_critic += ( pg_cost
+    * split_vtrace_pg_loss(target_logits, baseline, rewards, trajectories))'
   entailed: 'yes'
   checks:
     doc: ok

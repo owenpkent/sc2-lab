@@ -78,6 +78,15 @@ were deleted and recorded as open questions. 92, 45 and 35 claims render. The ch
 `marl-evaluation` passed 36 of 37 on first pass, and the re-check still found two faults, so a high
 first-pass rate is a reason to audit more, not less.
 
+**AlphaStar pseudocode (2026-12-01).** The Nature Supplementary Data ZIP was unpacked in a scratch
+folder; its four pseudocode files and the detailed architecture text were appended to the Nature doc
+with the new `supp:` source, and the replays were discarded. 18 claims; the checker failed 17, all
+for one fault: a class or function named in the claim (MainPlayer, MainExploiter, loss_function)
+that the mid-function quote did not show. Repair widened 11 quotes to start at the class or def line,
+narrowed 4 claims to the method the quote names, and merged one duplicate. The re-check passed all
+16. 83 claims render. For code, brief the extractor to start every quote at the enclosing def or
+class line.
+
 **smac-testbeds (2026-11-30).** 23 documents cached (5 full text). 52 claims; 9 failed entailment
 on first pass (17 per cent), again mostly unstated specifics and quotes missing their antecedent.
 The orchestrator sent five borderline passes back too. All 14 were repaired by widening or

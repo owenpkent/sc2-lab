@@ -26,7 +26,7 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
 - [x] Fill [docs/prior-art.md](docs/prior-art.md) (Nature paper, AlphaStar presentation, MARL book,
   Zeta process). AlphaStar claims verified against the author manuscript 2026-11-30.
 - [x] Research pipeline ported from synapse ([research/README.md](research/README.md)).
-- [x] Ran `alphastar-league` through all rounds: [66 checked claims](docs/research/alphastar-league.md).
+- [x] Ran `alphastar-league` through all rounds: [83 checked claims](docs/research/alphastar-league.md).
 - [x] Semantic Scholar key in `.env` (2026-12-01); both questions re-fetched with it and new
   sources added to the claims.
 - [x] Full text of Huang et al. 2023 (NeurIPS, opponent-aware league) and Li and Liu 2025
@@ -39,8 +39,9 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
   SC2LE, TStarBots, Pang 2018, Liu 2022, TStarBot-X and SCC against the built-in AI.
 - [x] Ran `marl-evaluation`: [35 checked claims](docs/research/marl-evaluation.md) from Agarwal 2021,
   Gorsane 2022 and Singh 2023.
-- [ ] AlphaStar Nature supplementary (PFSP exponent, pseudocode): not on arXiv; needs Owen's OK to
-  download.
+- [x] AlphaStar Nature supplementary pseudocode and architecture text appended to the Nature doc
+  with `supp:` (Owen's OK, 2026-12-01); 17 pseudocode claims on matchmaking, checkpoints and losses.
+  The replays in the supplement were not kept.
 - [ ] No cached source covers python-sc2 (burnysc2) as an interface; its docs are grey sources only.
 - [x] First sweep note: [existing code and materials](notes/sweeps/existing_work_2026-11-30.md).
 - [ ] Decide on ares-sc2 (MIT, but requires GPL-3.0 cython-extensions-sc2) before any bot upload.

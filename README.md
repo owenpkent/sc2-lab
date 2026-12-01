@@ -16,7 +16,7 @@ Literature questions run through a claim-checked research pipeline adapted from 
 repo ([research/README.md](research/README.md)): sources from arXiv, OpenAlex, Crossref and Semantic
 Scholar are cached, every claim carries a verbatim quote that is checked mechanically, a second agent
 judges whether the quote supports the claim, and the page in `docs/research/` is generated. Pages so
-far: [AlphaStar league training](docs/research/alphastar-league.md) (66 claims) and
+far: [AlphaStar league training](docs/research/alphastar-league.md) (83 claims) and
 [SMAC, SMACv2 and SMAX](docs/research/smac-testbeds.md) (92 claims),
 [full-game agents against the built-in AI](docs/research/sc2-full-game-builtin.md) (45 claims) and
 [evaluation protocols for RL and MARL](docs/research/marl-evaluation.md) (35 claims). Semantic Scholar needs a free
