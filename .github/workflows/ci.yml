@@ -19,5 +19,5 @@ jobs:
       - name: Sync
         run: uv sync --locked
 
-      - name: Ruff, pytest, style gate (no StarCraft II needed)
+      - name: Ruff, pytest, style and records gate (no StarCraft II needed)
         run: uv run python tools/run_all_checks.py

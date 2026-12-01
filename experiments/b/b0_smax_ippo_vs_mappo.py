@@ -8,6 +8,9 @@ Spec: experiments/b/b0_smax_ippo_vs_mappo.md (the pre-registration). Modes:
   --full       C1 (14 random evaluations) first, then the 280 registered runs. Refuses unless
                frozen, vendored trainers verified, pilot evidence ok, git state clean, and the
                GPU is confirmed free. Prints run index and ok/crash flag only.
+  --registration-hash  print the sha256 of the registered text (for the freeze step) and exit.
+  --env-hash   print the environment hash (for the freeze step; run in the WSL venv) and exit.
+               --full refuses unless the live hash equals the frozen one.
   --hook-validate  CPU known-positive check of the evaluation hook (scripted policy).
   --cpu-smoke  tiny CPU-only end to end check of the edited trainers (not a result). Refuses
                unless JAX_PLATFORMS=cpu.
@@ -47,7 +50,7 @@ TRAINERS = {
     "ippo": ("ippo_rnn_smax.py", "ippo_rnn_smax.orig.yaml"),
     "mappo": ("mappo_rnn_smax.py", "mappo_homogenous_rnn_smax.orig.yaml"),
 }
-MAX_RESTARTS = 2  # registered rule is "a crash restarts that run with the same seed"; cap is ours
+MAX_RESTARTS = L.MAX_RESTARTS  # registered: a crash restarts that run, at most twice
 # Tolerances for the rliable cross-check (C2). Points are deterministic; CIs are Monte Carlo.
 POINT_TOL = 1e-9
 CI_TOL = 0.003
@@ -121,17 +124,30 @@ def quick() -> int:
     good = {
         "method": "ippo", "scenario": "3m", "training_seed": 0, "evaluation_key": 10000,
         "win_rate": 0.5, "episodes": 1024, "wins": 512, "losses": 400, "draws": 12,
-        "timeouts": 100, "mean_episode_length": 40.0, "crash_nan_flag": "ok", "wallclock_s": 1.0,
+        "timeouts": 100, "mean_episode_length": 40.0, "crash_nan_flag": "ok", "restarts": 0,
+        "wallclock_s": 1.0,
         "train_win_rate_last": 0.4, "backend": "gpu", "device_name": "x", "driver": "x",
         "mem_fraction": "0.5", "jax_version": "x", "jaxlib_version": "x",
         "jaxmarl_version": "x", "flax_version": "x", "optax_version": "x",
         "distrax_version": "x", "numpy_version": "x", "trainer_sha256": "x",
-        "config_sha256": "x", "commit": "x",
+        "config_sha256": "x", "commit": "x", "head_commit": "x",
     }
+    if set(good) != set(L.RESULT_COLUMNS):
+        problems.append("the synthetic row does not have exactly the result columns")
     if L.validate_row(good):
         problems.append(f"a good row was rejected: {L.validate_row(good)}")
     if not L.validate_row({**good, "evaluation_key": 10001}):
         problems.append("a row with a wrong evaluation key was accepted")
+    if not L.validate_row({**good, "restarts": 3}) or not L.validate_row({**good, "restarts": ""}):
+        problems.append("a row with restarts outside 0..2 was accepted")
+    if not L.validate_row({**good, "head_commit": ""}):
+        problems.append("a row without a head commit was accepted")
+    reps = [L.repeat_verdict(0.0, True), L.repeat_verdict(1e-6, True), L.repeat_verdict(None, True)]
+    if reps != ["exactly", "approximately", "not_compared"]:
+        problems.append(f"C3 repeat verdicts wrong: {reps}")
+    if L.env_hash([("A_b", "1")]) != L.env_hash([("a-b", "1")]) \
+            or L.env_hash([("a", "1")]) == L.env_hash([("a", "2")]):
+        problems.append("environment hash normalisation or sensitivity is wrong")
 
     # Freeze gate and vendor state, reported (the gate itself is unit tested).
     v = L.check_vendor(VENDOR)
@@ -165,6 +181,13 @@ def versions() -> dict:
             "jaxmarl_version": v("jaxmarl"), "flax_version": v("flax"),
             "optax_version": v("optax"), "distrax_version": v("distrax"),
             "numpy_version": v("numpy")}
+
+
+def live_env_hash() -> str:
+    """Environment hash of the interpreter this process runs in (see L.env_hash)."""
+    pairs = [(d.metadata["Name"], d.version) for d in md.distributions()
+             if d.metadata["Name"]]
+    return L.env_hash(pairs)
 
 
 def driver_version() -> str:
@@ -320,7 +343,7 @@ def run_one(method: str, scenario: str, seed: int, eval_key: int, episodes: int,
         "crash_nan_flag": flag, "wallclock_s": round(time.time() - t0, 2),
         "train_win_rate_last": stub.win_rates[-1] if stub.win_rates else "",
         **info, **versions(), "trainer_sha256": tsha, "config_sha256": csha,
-        "commit": commit or git_commit(), "_params": params,
+        "commit": commit or git_commit(), "head_commit": git_commit(), "_params": params,
         "_eval_s": round(time.time() - t_eval, 2), "_episodes": res["episode_arrays"],
     }
 
@@ -331,7 +354,7 @@ def run_with_restarts(**kw) -> dict:
     ImportError or a non-GPU backend (EnvironmentAbort) aborts the batch."""
     for attempt in range(MAX_RESTARTS + 1):
         try:
-            return run_one(**kw)
+            return {**run_one(**kw), "restarts": attempt}
         except (RuntimeError, ArithmeticError):
             EVIDENCE.mkdir(exist_ok=True)
             with RESTART_LOG.open("a", encoding="utf-8") as f:
@@ -344,10 +367,11 @@ def run_with_restarts(**kw) -> dict:
         "scenario": kw["scenario"], "training_seed": kw["seed"],
         "evaluation_key": kw["eval_key"], "win_rate": 0.0, "episodes": 0,
         "wins": 0, "losses": 0, "draws": 0, "timeouts": 0, "mean_episode_length": 0.0,
-        "crash_nan_flag": "crash", "wallclock_s": 0, "train_win_rate_last": "",
+        "crash_nan_flag": "crash", "restarts": MAX_RESTARTS, "wallclock_s": 0,
+        "train_win_rate_last": "",
         **backend_info(kw.get("require_gpu", True)), **versions(), "trainer_sha256": tsha,
-        "config_sha256": csha, "commit": kw.get("commit") or git_commit(), "_params": None,
-        "_eval_s": 0.0, "_episodes": None,
+        "config_sha256": csha, "commit": kw.get("commit") or git_commit(),
+        "head_commit": git_commit(), "_params": None, "_eval_s": 0.0, "_episodes": None,
     }
 
 
@@ -392,7 +416,8 @@ def gpu_gate(args) -> str | None:
         return ("the GPU is only used when Owen says it is free; pass --gpu-free-confirmed "
                 "after he has said so.")
     if args.mem_fraction is None or not 0.0 < args.mem_fraction <= 1.0:
-        return "pass --mem-fraction F (0 < F <= 1); the registered value is set at freeze."
+        return ("pass --mem-fraction F (0 < F <= 1); it limits memory, not results, and the "
+                "value used is recorded in every row.")
     return None
 
 
@@ -434,12 +459,15 @@ def pilot(args) -> int:
     import jax
     import numpy as np
     first, repeat = rows[0][1], rows[-1][1]
+    max_diff = None
     if first["_params"] is not None and repeat["_params"] is not None:
         diffs = [float(np.max(np.abs(a - b))) for a, b in zip(
             jax.tree.leaves(first["_params"]), jax.tree.leaves(repeat["_params"]))]
-        exact = max(diffs) == 0.0 and first["win_rate"] == repeat["win_rate"]
-        lines[-1] += (f" c3_max_abs_param_diff={max(diffs):.3e} "
-                      f"repeats={'exactly' if exact else 'approximately'}")
+        max_diff = max(diffs) if diffs else None
+    verdict = L.repeat_verdict(max_diff, first["win_rate"] == repeat["win_rate"])
+    if max_diff is not None:
+        lines[-1] += f" c3_max_abs_param_diff={max_diff:.3e}"
+    lines[-1] += f" repeats={verdict}"  # always written; pilot_problems refuses not_compared
     p0 = [rw for role, rw in rows if role == "P0" and rw["crash_nan_flag"] == "ok"]
     if p0:
         est = L.batch_estimate([rw["wallclock_s"] for rw in p0], [rw["_eval_s"] for rw in p0])
@@ -450,12 +478,19 @@ def pilot(args) -> int:
     ts = {m: L.file_hashes(VENDOR, m) for m in L.METHODS}
     lines.append("HASHES " + " ".join(
         f"{m}_trainer={t} {m}_config={c}" for m, (t, c) in ts.items()))
-    PILOT_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print("\n".join(lines))
+    text = "\n".join(lines) + "\n"
+    PILOT_FILE.write_text(text, encoding="utf-8")
+    print(text, end="")
+    status = 0
     if hook_bad:
         print("HOOK CHECK FAILED (P0 fails closed): " + "; ".join(hook_bad))
-        return 1
-    return 0
+        status = 1
+    # The freeze gate will read this file with the same validator: say so now, not at --full.
+    bad = L.pilot_problems(text)
+    if bad:
+        print("PILOT FAILED (this evidence would not pass the freeze gate): " + "; ".join(bad))
+        status = 1
+    return status
 
 
 def full(args) -> int:
@@ -463,6 +498,8 @@ def full(args) -> int:
     text = PREREG.read_text(encoding="utf-8")
     frozen = L.frozen_value(text, 0)
     if not problems:
+        problems += [m for m in [L.env_problem(L.frozen_value(text, L.ENV_FIELD),
+                                               live_env_hash())] if m]
         problems += code_problems(frozen)
         problems += code_problems(L.pilot_commit(PILOT_FILE.read_text(encoding="utf-8")),
                                   check_dirty=False)
@@ -482,6 +519,13 @@ def full(args) -> int:
                                     random_control=True, commit=frozen)
             append_row(row)
             print(f"C1 {i + 1}/{len(L.SCENARIOS)} {row['crash_nan_flag']}")
+    # K2 is judged against the 2s3z control. If that control measured nothing, no amount of
+    # training can make the batch interpretable: stop here, on a fresh run and on a resume.
+    why = L.k2_control_problem(read_rows())
+    if why:
+        return refuse(f"{why}: K2 cannot be judged, so no training run is started. The saved "
+                      "rows are kept; the registration has no rule for repeating a control, so "
+                      "this needs a dated amendment or a new freeze.", 3)
     for r in L.run_plan():
         if (r["method"], r["scenario"], r["training_seed"]) in done:
             continue
@@ -585,6 +629,13 @@ def main(argv=None) -> int:
     g.add_argument("--full", action="store_true")
     g.add_argument("--cpu-smoke", action="store_true")
     g.add_argument("--hook-validate", action="store_true")
+    g.add_argument("--registration-hash", action="store_true",
+                   help="print the sha256 of the registered text and exit (paste it on the "
+                        "'Registration sha256:' header line at the freeze)")
+    g.add_argument("--env-hash", action="store_true",
+                   help="print the environment hash (sha256 of the sorted name==version list of "
+                        "every installed distribution) and exit; run it in the WSL venv at the "
+                        "freeze")
     ap.add_argument("--gpu-free-confirmed", action="store_true")
     ap.add_argument("--mem-fraction", type=float, default=None)
     ap.add_argument("--smoke-episodes", type=int, default=8)
@@ -592,6 +643,12 @@ def main(argv=None) -> int:
     ap.add_argument("--validate-scenario", default="3m")
     ap.add_argument("--validate-episodes", type=int, default=256)
     args = ap.parse_args(argv)
+    if args.registration_hash:
+        print(L.registration_hash(PREREG.read_text(encoding="utf-8")))
+        return 0
+    if args.env_hash:
+        print(live_env_hash())
+        return 0
     if args.quick:
         return quick()
     if args.pilot:

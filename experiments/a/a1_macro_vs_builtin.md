@@ -4,8 +4,11 @@ Status: PLANNED. Drafted 2026-12-01, before StarCraft II is installed. Revised 2
 pre-run adversary pass ([_a1_macro_vs_builtin_preRun_adversary.md](_a1_macro_vs_builtin_preRun_adversary.md)).
 To freeze: fill every placeholder value under "Frozen values", change the title line to exactly
 `# A1: macro_vs_builtin. PRE-REGISTRATION (FROZEN YYYY-MM-DD)`, and commit, before the first
-evaluation game. The harness refuses to play while any placeholder remains or the title does not
-match. After freezing, changes are dated amendments only.
+evaluation game. The harness refuses to play while any placeholder remains, the title does not
+match, or the registered text no longer matches the hash below. After freezing, changes are dated
+amendments under "Post-freeze record" only.
+
+Registration sha256: TBD-AT-FREEZE
 
 ## Frozen values
 
@@ -102,6 +105,13 @@ a crash. Higher is better.
 Secondary (descriptive, not tested): win rate per level per map, median game length, wins within 15
 minutes, and the win-condition mix from the replay audit.
 
+The per-map split is reported beside every pooled level: wins and games per map with a Wilson
+interval each, to three decimals. A level whose two per-map intervals do not overlap is flagged
+"map-dependent", and L* is then reported with that flag on every level it rests on. The flag is
+descriptive: it changes no pass or fail and no kill criterion. A flagged level is where losses
+are looked at first before any change to the bot. (A level passes pooled at 32 of 50, which can
+be 25 of 25 on one map and 7 of 25 on the other.)
+
 ## Stopping rule
 
 Fixed N per level. Order: D0, then C1 and C1b, then the levels in ascending order, all 50 games of a
@@ -113,9 +123,16 @@ rate does not rise with difficulty; the report states the assumption. Early stop
 a level with at most 4 wins already fails the 32-win bar, so L* is fixed below it. No other look at
 results changes what is played.
 
-A harness failure (not a result) may stop the batch; a restart replays the affected level in full with
-the same seeds. The harness refuses to overwrite an existing results file, so a restart is a manual,
-logged step: the partial file is moved to `_evidence/` and named in the report.
+A harness failure (not a result) may stop the batch; a restart replays the affected stage in full with
+the same seeds. The harness refuses to overwrite an existing results file, so a restart is an
+explicit, logged step: `--full --restart` keeps the completed stages, replays the affected stage (a
+control set or a level) in full with the same seeds, archives the partial file in `_evidence/`, and logs
+each restart; the report names every partial file and gives the restart count. A results file
+with no bytes in it (a run that stopped before its header) holds no games and is treated as a
+batch that has not started. There is no cap on
+restarts. A restart is refused when a kept control stage is void, a kept level already triggers the
+early stop, every stage is complete, a row does not match the plan, or the kept rows disagree with
+the current run on game version, python-sc2 version or code.
 
 ## Controls
 
@@ -164,12 +181,20 @@ are not resolved. A larger follow-up is justified only to place L* more precisel
   `a1_macro_vs_builtin_results.csv`, one row per game: kind (eval, C1 or C1b), seed, map, level,
   opponent, start positions, result, game length, crash flag, StarCraft II game version, python-sc2
   version and bot commit (gate 5).
+- `--full --restart`: continues a partial batch as described under "Stopping rule"; it runs every
+  `--full` gate first.
 
 Both game modes refuse to run unless StarCraft II and both maps are present with the frozen hashes,
-no placeholder remains, and the freeze-commit check passes; `--full` also requires the FROZEN title
-and the D0 evidence file.
+no placeholder remains, and the freeze-commit check passes; `--full` also requires the FROZEN title,
+a matching registration hash and the D0 evidence file.
 
-## Freeze sequence
+## Post-freeze record
+
+Everything above this heading, from the first section heading, is covered by the registration
+hash and is not edited after the freeze. Below it: the freeze checklist, then dated amendments,
+status and results.
+
+### Freeze sequence
 
 Done:
 - Harness written: [a1_macro_vs_builtin.py](a1_macro_vs_builtin.py), revised for the adversary fixes.
@@ -179,6 +204,13 @@ To do, in this order:
 1. Install StarCraft II and the two map packs ([SETUP.md](../../SETUP.md)).
 2. A short adversary re-check of the fixes.
 3. Fill "Frozen values": "Commit at freeze" is HEAD at this point (bots and harness final), plus the
-   game version, map packs and hashes. Commit with the title still DRAFT.
-4. Run D0 (`--determinism`) and commit `_evidence/a1_determinism.txt`.
-5. Set the title to `(FROZEN YYYY-MM-DD)` and commit. Only then run `--full`.
+   game version, map packs and hashes. Run
+   `uv run python experiments/a/a1_macro_vs_builtin.py --registration-hash`, paste the printed hash
+   on the `Registration sha256:` header line, and commit with the title still DRAFT.
+4. Run D0 (`--determinism`) and commit `_evidence/a1_determinism.txt`. `--full` reads it back and
+   refuses unless both D0 games finished and the file was recorded at a commit whose `bots/` and
+   harness file equal the freeze commit's. A D0 that finished but differs does not refuse: it is
+   reported as in control D0.
+5. Set the title to `(FROZEN YYYY-MM-DD)` and commit. Only then run `--full`, which also refuses if
+   the registered text (from the first section heading down to "Post-freeze record") no longer
+   matches the recorded hash. Tick these steps off here; this checklist is outside the hash.

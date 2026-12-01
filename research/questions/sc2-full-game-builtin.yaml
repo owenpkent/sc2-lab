@@ -18,10 +18,11 @@ scope:
     - StarCraft Brood War agents, except as a direct comparison
     - language-model agents, except where evaluated against the built-in AI at a stated difficulty
 created: 2026-12-01
-tiers_allowed: [primary, book, preprint]
+tiers_allowed: [primary, book, preprint, grey]
 exclusions:
   - grey sources (blogs, docs pages, READMEs) support text claims only, and the claim must say "reported by"
   - documents without retrievable text are not cited
+  - "amended 2026-12-01: grey added to tiers_allowed. Claims c51 to c53 cite the python-sc2 README (grey, reported by) and the list did not allow it; verify now enforces the list (harness review H7)"
 seeds:
   - source: arxiv
     query: ti:"StarCraft II" AND ti:"New Challenge"

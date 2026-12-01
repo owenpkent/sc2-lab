@@ -378,3 +378,6 @@ Sources and queries:
 - Full baseline set compared in Samvelyan 2019 Figure 3 (beyond IQL, VDN, QMIX, COMA) and the scope of Rutherford 2023 Figure 4 (aggregated over SMAX, MPE and Overcooked) are not carried by one quote.
 - EPO expands to Extended Partial Observability in Ellis 2023 (appendix C.4), outside the quoted span.
 - Hardware for the 31x SMAX speedup in Rutherford 2023 is stated in a separate passage, not in the speedup quote.
+
+<!-- claims sha256: 7df56cb42d75264daed82c7426968f47d8b758948b7eb1072e853454b42002ca -->
+<!-- page sha256: 1cd29749ed895b4577d0abf1c1241493cee8782ae6da6d37e6bd2f448f218e02 -->

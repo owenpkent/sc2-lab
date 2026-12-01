@@ -35,12 +35,23 @@ applied), not yet frozen:
 
 **Frameless-window guard in force.** Next decisions (Owen): install StarCraft II ([SETUP.md](SETUP.md)) to
 freeze A1; say when the GPU is free (UE5 is using it) to run the B0 pilot. Before either freeze, a
-short adversary re-check of the fixes (CPU only).
+short adversary re-check of the fixes (CPU only), which now also covers the
+[harness review](notes/reviews/harness_review_2026-12-01.md) fixes: all but H10 are fixed on branch
+`harness-review-fixes` (freeze gates hash the registered text, A1 has a logged restart path, B0
+checks its environment hash, pipeline verdicts are tied to their claims, a records check joined the
+gate), and so are the seventeen defects three reviews of pull request 2 found in those fixes. Three
+design decisions from those reviews are applied: A1 reports the per-map split beside each pooled
+level, B0 registers what its result decides (the sign of D picks the trainer, only when the
+pipeline is fit), and A2 and B1 are reworded as one question about attack timing. Still Owen's
+call: H10, the frameless-window guard, and the go or no-go on the B0 batch after the pilot
+([TODO.md](TODO.md)).
 
 ## Last verified state
 
-- Tests: `uv run python tools/run_all_checks.py` (2026-12-01): ruff, pytest (91 tests), style gate
-  all passing. B0 `--quick` (WSL, CPU) passes against `rliable`.
+- Tests: `uv run python tools/run_all_checks.py` (2026-12-01): ruff, pytest (166 tests), style
+  and records gates all passing. B0 `--quick` (WSL venv, CPU only) re-run after the
+  harness-review fixes: all checks passed, output identical to
+  [b0_quick.txt](experiments/b/_evidence/b0_quick.txt).
 - Last LEARNINGS: none yet (next is #1).
 - Git: `main`, public at github.com/owenpkent/sc2-lab.
 

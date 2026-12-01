@@ -55,6 +55,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 58f869b97a5b3e74
 - id: c2
   section: SMAC design
   claim: Samvelyan 2019 state that SMAC features 14 combat scenarios.
@@ -70,6 +71,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 22d692bdd77b1d58
 - id: c3
   section: SMAC design
   claim: In SMAC, Samvelyan 2019 set the sight range to nine for all agents.
@@ -84,6 +86,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: e9e099207211dbcc
 - id: c4
   section: SMAC design
   claim: In SMAC, Samvelyan 2019 state that agents can only observe other agents that are alive and within
@@ -99,6 +102,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: c25e595963fbbc93
 - id: c5
   section: SMAC design
   claim: Samvelyan 2019 state that the maximum number of discrete actions an agent can take in SMAC ranges
@@ -116,6 +120,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 2acf7b4eb9c7a594
 - id: c6
   section: SMAC design
   claim: Samvelyan 2019 make a shaped reward the default in SMAC, based on hit-point damage dealt and
@@ -130,6 +135,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 18c2233fe4faa5cd
 - id: c7
   section: SMAC design
   claim: Samvelyan 2019 also provide a sparse reward option in SMAC that gives +1 for winning and -1 for
@@ -144,6 +150,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 6ecae6f908544977
 - id: c8
   section: SMAC design
   claim: In the experiments of Samvelyan 2019 with the default shaped reward, kills and wins carry fixed
@@ -162,6 +169,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 7a6f857235fd5c5a
 - id: c9
   section: SMAC design
   claim: Samvelyan 2019 recommend using the median instead of the mean, to avoid the effect of outliers,
@@ -178,6 +186,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 3ba57d3e3a11db86
 - id: c10
   section: SMAC weaknesses
   claim: Ellis 2023 report that an open-loop policy conditioned only on the timestep achieves non-trivial
@@ -192,6 +201,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: cd0839af1b615d09
 - id: c11
   section: SMAC weaknesses
   claim: Ellis 2023 find, in their open-loop experiments, only four SMAC maps on which the open-loop approach
@@ -208,6 +218,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 255048e03ae8afa2
 - id: c12
   section: SMAC weaknesses
   claim: Ellis 2023 report that, for MAPPO, the SMAC scenarios bane_vs_bane, 3s5z, 1c3s5z and 2s3z achieve
@@ -222,6 +233,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: d6289edb84f87c47
 - id: c13
   section: SMAC weaknesses
   claim: Ellis 2023 report that the MAPPO open-loop policy does not learn at all on the SMAC scenarios
@@ -236,6 +248,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: f9d47d45da82f9dc
 - id: c14
   section: SMAC weaknesses
   claim: Ellis 2023 conclude from their open-loop results that stochasticity is either not evaluated or
@@ -254,6 +267,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 642c6d04f8b818de
 - id: c15
   section: SMAC weaknesses
   claim: Ellis 2023 report, in the Q-value regression loss for each mask against steps in the RL episode
@@ -270,6 +284,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 7c2bd8aafbf83f21
 - id: c16
   section: SMAC weaknesses
   claim: Ellis 2023 state that, after years of sustained improvement on SMAC, algorithms now achieve near-perfect
@@ -283,6 +298,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 3f86ca60cbd0cc1d
 - id: c17
   section: SMAC weaknesses
   claim: Rutherford 2023 state that SMAC relies on StarCraft II as a simulator, that running an entire
@@ -300,6 +316,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: abdabe914c9cd74a
 - id: c18
   section: SMACv2 design
   claim: Ellis 2023 propose three major changes in SMACv2, namely random team compositions, random start
@@ -314,6 +331,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 253da272600567c7
 - id: c19
   section: SMACv2 design
   claim: In SMACv2, Ellis 2023 use three unit types for each race, the same unit types that were present
@@ -328,6 +346,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 7424113d384b5b1d
 - id: c20
   section: SMACv2 design
   claim: In the reflect start positions of SMACv2, Ellis 2023 spawn allied units uniformly at random on
@@ -342,6 +361,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 477253b0eb522af3
 - id: c21
   section: SMACv2 design
   claim: In the surround start positions of SMACv2, Ellis 2023 spawn allied units at the centre, surrounded
@@ -356,6 +376,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: c77beac088de00c6
 - id: c22
   section: SMACv2 design
   claim: SMACv2 (Ellis 2023) replaces SMAC's fixed sight and attack ranges with StarCraft II values, but
@@ -377,6 +398,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: b7cd2155dcdb314b
 - id: c23
   section: SMACv2 design
   claim: SMACv2 (Ellis 2023) has 5 unit, 10 unit and 20 unit symmetric scenarios, and 10 vs 11 and 20
@@ -391,6 +413,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 89c8649f689dce0e
 - id: c24
   section: SMACv2 design
   claim: Ellis 2023 report that the EPO setting in SMACv2 has 3 maps, one per race, with 6 allies and
@@ -405,6 +428,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 64e56ea5f1be7e5f
 - id: c25
   section: SMACv2 design
   claim: Ellis 2023 report that in a comparison of the everything and nothing feature masks, the lowest
@@ -426,6 +450,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 2e19af9a49cefb78
 - id: c26
   section: SMACv2 design
   claim: Ellis 2023 report in an SMACv2 ablation that varying the unit sight and attack ranges increases
@@ -442,6 +467,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: f7bbab5c00946e16
 - id: c27
   section: SMAX and JaxMARL
   claim: Rutherford 2023 describe SMAX as a JAX-based approximate reimplementation of SMAC that removes
@@ -456,6 +482,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 13d62f5727af13f5
 - id: c28
   section: SMAX and JaxMARL
   claim: Rutherford 2023 state that SMAX incorporates the original SMAC scenarios and scenarios similar
@@ -470,6 +497,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 941b15d70aa8efbe
 - id: c29
   section: SMAX and JaxMARL
   claim: In SMAX (Rutherford 2023), units are discs in a continuous 2D space, and all SMAC(v1) scenarios
@@ -484,6 +512,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: a6bb6b40b3a2252b
 - id: c30
   section: SMAX and JaxMARL
   claim: In SMAX (Rutherford 2023), each agent observes the health, previous action, position, weapon
@@ -498,6 +527,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 8b1a6240a1a213a7
 - id: c31
   section: SMAX and JaxMARL
   claim: Rutherford 2023 state that SMAX steps consist of eight time ticks, as in SMAC, and that its discrete
@@ -513,6 +543,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: c65a1cb15a3b0f2b
 - id: c32
   section: SMAX and JaxMARL
   claim: Rutherford 2023 report that SMAC's reward for depleting enemy health scales with the number of
@@ -531,6 +562,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 72e7792a92fec530
 - id: c33
   section: SMAX and JaxMARL
   claim: Rutherford 2023 state that SMAX has no medivac, colossus or baneling units, leaving out their
@@ -546,6 +578,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 934352264c47f470
 - id: c34
   section: SMAX and JaxMARL
   claim: Rutherford 2023 state that SMAX and SMAC are different environments, with different opponent
@@ -559,6 +592,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: d73002b7457f0b5a
 - id: c35
   section: SMAX and JaxMARL
   claim: Rutherford 2023 report, comparing SMAX algorithms with MAPPO on SMAC, that some maps are significantly
@@ -574,6 +608,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 3aa91802573abf9f
 - id: c36
   section: SMAX and JaxMARL
   claim: Rutherford 2023 state that the SMAX heuristic AI is decentralised, so a 50% win rate is in principle
@@ -592,6 +627,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 2b7ad0a9e28fee1c
 - id: c37
   section: SMAX and JaxMARL
   claim: Rutherford 2023 state that some SMAX actions are simultaneous, unlike StarCraft II, so draws
@@ -606,6 +642,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: dc8613df3624dd87
 - id: c38
   section: Speed and hardware
   claim: Rutherford 2023 report that SMAX training is 40,000x faster than the equivalent SMAC implementation
@@ -622,6 +659,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: c54c6ce347ae4183
 - id: c39
   section: Speed and hardware
   claim: Rutherford 2023 report, in Figure 5c, a speedup of up to 31x for training with SMAX using JaxMARL's
@@ -640,6 +678,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: a889243e0991fc6f
 - id: c40
   section: Speed and hardware
   claim: Rutherford 2023 ran the Figure 3 and Figure 5(c) speed comparisons on a system with two RTX 4090s
@@ -655,6 +694,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: efc282fd82771ecc
 - id: c41
   section: Speed and hardware
   claim: Rutherford 2023 report environment steps per second averaged over the entire RL training process,
@@ -669,6 +709,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 853def808600bc96
 - id: c42
   section: Speed and hardware
   claim: Rutherford 2023 collected the Table 3 environment speed results on a single NVIDIA A100 GPU and
@@ -683,6 +724,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 41746b7da2ae3ceb
 - id: c43
   section: Speed and hardware
   claim: Samvelyan 2019 report that each independent SMAC training run takes between 8 and 16 hours depending
@@ -697,6 +739,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 2ed3882f3fdd4962
 - id: c44
   section: Speed and hardware
   claim: Ellis 2023 state that QMIX is memory-intensive because of its large replay buffer, requiring
@@ -711,6 +754,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 02cc401321548605
 - id: c45
   section: Baselines and reported results
   claim: Samvelyan 2019 report that on SMAC, QMIX achieves the highest test win percentage overall and
@@ -727,6 +771,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 079b01d8e7d280e4
 - id: c46
   section: Baselines and reported results
   claim: Rashid 2020 report that on SMAC, QMIX outperforms IQL, VDN and COMA in both absolute performance
@@ -741,6 +786,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: d6f1c060bc0a8692
 - id: c47
   section: Baselines and reported results
   claim: de Witt 2020 report that IPPO substantially outperforms MAPPO on a variety of hard SMAC maps
@@ -757,6 +803,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 76abf727623f2703
 - id: c48
   section: Baselines and reported results
   claim: de Witt 2020 report that replacing IPPO's local critics with parameter-sharing critics conditioning
@@ -773,6 +820,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 9b2e046706b3ab96
 - id: c49
   section: Baselines and reported results
   claim: Ellis 2023 report that on SMACv2 the open-loop policy cannot learn a good policy on any map,
@@ -787,6 +835,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: a6befd9058916fbe
 - id: c50
   section: Baselines and reported results
   claim: Ellis 2023 report, for the EPO challenge, that the p = 0 setting struggles to attain even modest
@@ -802,6 +851,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: d58ad28d97394183
 - id: c52
   section: Baselines and reported results
   claim: Rutherford 2023 report, from the mean training time of a single run in their Table 2, that PPO
@@ -819,6 +869,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 2262cb03ff4ab78e
 - id: c53
   section: Baselines and reported results
   claim: Li 2025, in a meta-analysis of SMAC studies covering the five original SMAC algorithms (IQL,
@@ -841,6 +892,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: b523eda8f43367bb
 - id: c54
   section: Baselines and reported results
   claim: Li 2025, in their meta-analysis of SMAC studies, report that in moderator analyses publication
@@ -856,6 +908,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 738e8615d0a04d8e
 - id: c55
   section: Baselines and reported results
   claim: Li 2025, in their meta-analysis of SMAC studies, report that prediction intervals are broad across
@@ -871,6 +924,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: fc3a6241a41a2d34
 - id: c56
   section: Baselines and reported results
   claim: Li and Liu (2025), in a SMAC meta-analysis, report an evidence base of 25 algorithm-by-map cells
@@ -885,6 +939,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 6ae1d6d8bf704f10
 - id: c57
   section: Baselines and reported results
   claim: Li and Liu (2025) report that the five SMAC maps in their meta-analysis (1c3s5z, MMM2, 2c_vs_64zg,
@@ -900,6 +955,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 6f501de76d3589d4
 - id: c58
   section: Baselines and reported results
   claim: Li and Liu (2025), in their SMAC meta-analysis, limited scope to studies that benchmark at least
@@ -915,6 +971,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: c72a82efe1fa3a6c
 - id: c59
   section: Baselines and reported results
   claim: Li and Liu (2025) report that their effect sizes were digitized from plotted ribbons at the 2M-step
@@ -929,6 +986,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: c0c9f892f3fc3cea
 - id: c60
   section: Baselines and reported results
   claim: Li and Liu (2025) report that, in their SMAC meta-analysis, no attempts were made to contact
@@ -943,6 +1001,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 32258ef572ee147d
 - id: c61
   section: Baselines and reported results
   claim: Li and Liu (2025) report that in moderator analysis of SMAC win rates, adding publication year
@@ -961,6 +1020,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 75d62b39149278ca
 - id: c62
   section: Baselines and reported results
   claim: Li and Liu (2025) report that their coarse measures of reporting quality and versioning offered
@@ -979,6 +1039,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 8727255c0564cfb4
 - id: c63
   section: Baselines and reported results
   claim: Li and Liu (2025) report that on the harder SMAC maps 2c_vs_64zg and MMM2 the intervals (PIs)
@@ -998,6 +1059,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 417f37a5a7663c9a
 - id: c64
   section: Baselines and reported results
   claim: Li and Liu (2025) explain that in low-mean SMAC cells where nearly all studies report failure,
@@ -1014,6 +1076,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 4fd32407df6e07ec
 - id: c65
   section: Baselines and reported results
   claim: Li and Liu (2025) recommend that authors of SMAC studies explicitly state the StarCraft II runtime
@@ -1030,6 +1093,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 6a71bd95991989a7
 - id: c66
   section: Baselines and reported results
   claim: Li and Liu (2025) recommend map-set preregistration and retention of the 2M-step evaluation anchor
@@ -1045,6 +1109,7 @@ claims:
     doi: ok
     tier: ok
   verified: true
+  entailed_for: 90e49bdc0ca559ba
 - id: c67
   section: 'SMAClite: environment and cost'
   claim: Michalski et al. (2023) introduce SMAClite as a challenge based on SMAC that is decoupled from
@@ -1060,6 +1125,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 227d3816eeeea959
 - id: c68
   section: 'SMAClite: environment and cost'
   claim: Michalski et al. (2023) state that SMAC requires a download of about 3.7 GB and a complicated
@@ -1076,6 +1142,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 3ffa9a12b493570d
 - id: c69
   section: 'SMAClite: environment and cost'
   claim: Michalski et al. (2023) measured RAM use of about 600 MB for SMAC and about 100 MB for SMAClite
@@ -1091,6 +1158,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: b7a8dab66ff40cbd
 - id: c70
   section: 'SMAClite: environment and cost'
   claim: In the environment-step benchmark of Michalski et al. (2023), run 20 times per scenario with
@@ -1110,6 +1178,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 14f6d808cf2609d9
 - id: c71
   section: 'SMAClite: environment and cost'
   claim: Michalski et al. (2023) report average seconds per timestep (random agents, 20 runs per scenario)
@@ -1128,6 +1197,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: e0e74dae8789c6c2
 - id: c72
   section: 'SMAClite: fidelity to SMAC'
   claim: Michalski et al. (2023) conclude that SMAClite presents a challenge equivalent to SMAC, based
@@ -1144,6 +1214,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 56ca6c818ad08141
 - id: c73
   section: 'SMAClite: fidelity to SMAC'
   claim: Michalski et al. (2023) report that on 2s_vs_1sc many algorithms easily reach the maximum reward
@@ -1163,6 +1234,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 72b018dda41b9572
 - id: c74
   section: 'SMAClite: fidelity to SMAC'
   claim: Michalski et al. (2023) state that SMAClite intentionally differs from SC2 in not simulating
@@ -1180,6 +1252,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 5b8abd16b925cf79
 - id: c75
   section: 'SMAClite: fidelity to SMAC'
   claim: Michalski et al. (2023) state that SMAClite units move in a straight line to their destination,
@@ -1197,6 +1270,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 163aa8ff4a85bf6b
 - id: c76
   section: SMAC opponent behaviour
   claim: Michalski et al. (2023) tested MMM2, 2c_vs_64zg and corridor in SMAC and found that changing
@@ -1222,6 +1296,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 1f19a7b861ec2dfb
 - id: c77
   section: PPO on SMAC (Yu 2021)
   claim: Yu et al. (2021) report that on SMAC, with median win rates over six seeds and training until
@@ -1242,6 +1317,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: dfde2b34f008a605
 - id: c78
   section: PPO on SMAC (Yu 2021)
   claim: Yu et al. (2021) report that MAPPO matched or beat RODE in 10 of 14 SMAC maps with the same number
@@ -1258,6 +1334,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 04b8e46daddf57b8
 - id: c79
   section: PPO on SMAC (Yu 2021)
   claim: Yu et al. (2021) conclude that MAPPO's effectiveness in nearly every SMAC map suggests that simple
@@ -1272,6 +1349,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 13e3bff18247dc8c
 - id: c80
   section: PPO on SMAC (Yu 2021)
   claim: Yu et al. (2021) evaluate SMAC by computing the win rate over 32 evaluation games after each
@@ -1288,6 +1366,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: e393e3d2257f1813
 - id: c81
   section: PPO on SMAC (Yu 2021)
   claim: Yu et al. (2021) report that MAPPO did not converge within 10M environment steps on the SMAC
@@ -1302,6 +1381,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 99ca6db566d8a2ce
 - id: c82
   section: PPO on SMAC (Yu 2021)
   claim: Yu et al. (2021) report that on SMAC, training MAPPO with 15 epochs consistently learned a suboptimal
@@ -1317,6 +1397,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: ff36ba96155c3203
 - id: c83
   section: PPO on SMAC (Yu 2021)
   claim: Yu et al. (2021) report that value normalization has positive impacts on several SMAC maps, either
@@ -1331,6 +1412,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: db55fa022cf9f3b9
 - id: c84
   section: PPO on SMAC (Yu 2021)
   claim: Yu et al. (2021) report that in SMAC, the EP global state achieved stronger performance than
@@ -1350,6 +1432,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 9163b16ba368a484
 - id: c85
   section: PPO on SMAC (Yu 2021)
   claim: Yu et al. (2021) state that SMAC is the only benchmark considered in their study that provides
@@ -1364,6 +1447,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 3ab787ccc6774a3d
 - id: c86
   section: SMAC variants compared with SMAC
   claim: Kim et al. (2022) say SMAC is mainly concerned with cooperatively eliminating approaching adversaries
@@ -1382,6 +1466,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 946e1e5b26aeb845
 - id: c87
   section: SMAC variants compared with SMAC
   claim: Kim et al. (2022) report that under SMAC+ recent MARL approaches work well in settings similar
@@ -1399,6 +1484,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: b79f135f7feafbf7
 - id: c88
   section: SMAC variants compared with SMAC
   claim: Kim et al. (2022) state that, as in SMAC, both defensive and offensive scenarios in SMAC+ use
@@ -1413,6 +1499,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: eab808b12daec4aa
 - id: c89
   section: SMAC variants compared with SMAC
   claim: Hong et al. (2025) say existing benchmarks like SMAC focus primarily on micromanagement, limiting
@@ -1430,6 +1517,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 6838a598e24ba6d9
 - id: c90
   section: SMAC variants compared with SMAC
   claim: Hong et al. (2025) evaluated 21 MARL algorithms from open-source repositories with default parameters
@@ -1445,6 +1533,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 0548543fc77afa80
 - id: c91
   section: SMAC variants compared with SMAC
   claim: 'Hong et al. (2025) report on HLSMAC that win rate alone can mislead: RIIT achieved a 93% win
@@ -1460,6 +1549,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 7c49f780706affc4
 - id: c92
   section: SMAC variants compared with SMAC
   claim: Li et al. (2025) say SMAC opponents are practically controlled in a fixed built-in AI mode, which
@@ -1478,6 +1568,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: 7c2ce1256e6a8c52
 - id: c93
   section: SMAC variants compared with SMAC
   claim: Li et al. (2025) argue that pre-set rules of AI bots may result in insufficient diversity for
@@ -1496,3 +1587,4 @@ claims:
     doi: n/a
     tier: ok
   verified: true
+  entailed_for: ab1ec6ad7b6e4178

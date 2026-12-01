@@ -331,3 +331,6 @@ Sources and queries:
 - Czempin and Gleave (2022) study population-based robustness (exploitability versus population size) in Laser Tag, not AlphaStar-style league training with exploiters, so that result is out of scope here and was removed.
 - The AlphaStar pseudocode quotes for the get_match method of MainPlayer, the _selfplay_branch method and the two ready_to_checkpoint methods (MainExploiter and MainPlayer) start at the def line, not the class line, because the class line is too far above to quote contiguously; the claims therefore do not assert which class each method belongs to.
 - The old claim that get_match picks a random main agent and tries the verification branch when coin_toss < 0.5 + 0.15 was merged into the widened get_match claim (c69); c70 was deleted as a duplicate.
+
+<!-- claims sha256: 30a6bf85689639d40e179139b8b15012bce394f9711bdca1e21fed0daa77b267 -->
+<!-- page sha256: 3f4444f918388e6ae1ec58ae83361dc8124a0bef528d2677c01c27b0aedc6924 -->

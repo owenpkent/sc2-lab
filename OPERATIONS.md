@@ -48,7 +48,7 @@ a successor frame is registered (frameless-window guard).
 
 | Lane | Cadence | Output |
 |---|---|---|
-| Gate (`tools/run_all_checks.py`) | after every change | `N/N passed` |
+| Gate (`tools/run_all_checks.py`: ruff, pytest, style, records) | after every change | `N/N passed` |
 | Version pin check (burnysc2, SC2 build) | before each evaluation batch | note in the dossier |
 | WATCH sweep (new SC2 AI papers, python-sc2 releases) | about every 14 days | `notes/sweeps/watch_sweep_<date>.md` |
 | TODO compaction | when TODO.md passes about 300 lines | checked items rotated |

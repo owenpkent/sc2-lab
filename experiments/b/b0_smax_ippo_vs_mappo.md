@@ -4,8 +4,10 @@ Status: PLANNED. Drafted 2026-12-01; revised 2026-12-01 after the pre-run advers
 ([_b0_smax_ippo_vs_mappo_preRun_adversary.md](_b0_smax_ippo_vs_mappo_preRun_adversary.md)). A calibration experiment for track B: it checks that our SMAX
 pipeline trains, evaluates and reports learned policies to the registered standard before any new
 method is tried. Not frozen: fill every placeholder under "Frozen values", set the title to
-`(FROZEN YYYY-MM-DD)` and commit before the first evaluation-seed training run. Afterwards, dated
-amendments only.
+`(FROZEN YYYY-MM-DD)`, paste the registration hash on the line below and commit before the first
+evaluation-seed training run. Afterwards, dated amendments under "Post-freeze record" only.
+
+Registration sha256: TBD-AT-FREEZE
 
 ## Frozen values
 
@@ -16,7 +18,8 @@ amendments only.
   `config/mappo_homogenous_rnn_smax.yaml`)
 - Python packages (WSL venv `~/venvs/marl`): jax and jaxlib 0.12.1, jaxmarl 0.2.0, flax 0.12.12;
   plus rliable, distrax, hydra-core, omegaconf, wandb, and pandas pinned at 2.3.3 (rliable's
-  dependency arch does not import on pandas 3); full `uv pip freeze` hash TBD-AT-FREEZE
+  dependency arch does not import on pandas 3); environment hash (printed by `--env-hash`: sha256
+  of the sorted `name==version` list of every installed distribution) TBD-AT-FREEZE
 - GPU and driver: NVIDIA GeForce RTX 5090, driver 621.14 (WSL 2); confirmed TBD-AT-FREEZE
 - Pilot wall-clock per run (from P0): TBD-AT-FREEZE
 
@@ -66,6 +69,33 @@ Our own practical margin (not taken from a source) is 0.05, i.e. 5 points of win
 - Practically equivalent: the interval for D lies wholly inside [-0.05, 0.05], whatever the PoI test
   says.
 - Otherwise: a small or uncertain difference, reported as such.
+
+## What the result decides
+
+B0 decides two things for track B and nothing about the full-game bot's macro (production,
+attack timing), which SMAX does not contain.
+
+1. Whether our SMAX pipeline is fit to judge a new method. It is if K1 and K2 stay clear and
+   both methods' mean win rates on 2s3z are above the random floor. If not, no new method is
+   tried on SMAX until the cause is found, and no trainer is chosen under point 2. Scenarios
+   where a method's mean win rate is below 0.5 are listed beside this verdict: Rutherford et al.
+   2023 state that 50 per cent is in principle always achievable against the SMAX heuristic and
+   anything below it is a failure to learn
+   ([smac-testbeds](../../docs/research/smac-testbeds.md)). The list is descriptive.
+2. Which reference trainer later SMAX experiments start from, only once point 1 holds:
+   - Meaningful difference: the method with the higher mean win rate, that is the sign of D, is
+     the default baseline. The baseline is chosen on expected win rate, so D decides and the
+     probability of improvement does not. The two can point in opposite directions (a method
+     can win most pairings and still be worse on average); when they do, the report's first
+     paragraph says so and gives both numbers.
+   - Practically equivalent: IPPO is the default, as the simpler of the two (no world-state
+     critic, one optimiser). No further IPPO against MAPPO comparison is run on SMAX.
+   - Small or uncertain: IPPO is the default for the same reason, and the result is recorded as
+     not separating the two at this design. The registered follow-up (both methods on a shared
+     config) is run only if a later experiment needs the answer.
+
+The 280-run batch is run only after Owen has seen the pilot's wall-clock estimate and accepted
+it.
 
 ## Methods under test
 
@@ -191,16 +221,31 @@ shared config), not to rescue H1.
 ## Modes
 
 - `--quick`: offline checks (C2), no GPU.
-- `--pilot`: hook validation, P0 and C3.
-- `--full`: C1 (rows with method `random`) and the 280 registered runs. Refuses unless the title is
-  FROZEN, no placeholder remains and each frozen value has its registered form, the vendored upstream
+- `--pilot`: hook validation, P0 and C3; it exits nonzero unless its evidence would pass the
+  freeze gate. The C3 evidence line records `repeats=exactly` or
+  `repeats=approximately`; an exact repeat is not required, but a comparison that did not run
+  (`repeats=not_compared`) fails the pilot.
+- `--env-hash`: prints the environment hash and exits; `--full` refuses unless the live hash equals
+  the frozen one.
+- `--full`: C1 (rows with method `random`) and the 280 registered runs. If the 2s3z control
+  measured nothing (crashed after its restarts, or not 1,024 episodes), K2 cannot be judged: the
+  harness stops after C1, before any training run, on a fresh run and on a resume. Refuses unless the title is
+  FROZEN, no placeholder remains and each frozen value has its registered form, the registration
+  hash matches the registered text, the vendored upstream
   and edited trainer files match their pinned sha256, the pilot evidence is complete and passed, the
   freeze-commit check passes, and the backend is the GPU. Writes `b0_smax_ippo_vs_mappo_results.csv`,
   one row per run: method, scenario, training seed, evaluation key, final win rate, wins, losses,
   draws, timeouts, mean episode length, crash or NaN flag, restarts, wall-clock, backend, device,
-  driver, memory fraction, package versions, trainer and config hashes, commit.
+  driver, memory fraction, package versions, trainer and config hashes, the freeze commit and the
+  HEAD commit that ran.
 
-## Freeze sequence
+## Post-freeze record
+
+Everything above this heading, from the first section heading, is covered by the registration
+hash and is not edited after the freeze. Below it: the freeze checklist, then dated amendments,
+status and results.
+
+### Freeze sequence
 
 Done (2026-12-01): trainers vendored and harness written; pre-run adversary pass (PASS_WITH_FIXES),
 fixes applied in this revision and the harness.
@@ -208,5 +253,11 @@ fixes applied in this revision and the harness.
 To do, in this order:
 1. A short adversary re-check of the fixes.
 2. When Owen says the GPU is free: `--pilot` (hook validation, P0, C3); commit the evidence.
-3. Fill "Frozen values" ("Commit at freeze" is HEAD at that point), set the FROZEN title, commit.
-   Only then run `--full`.
+3. Fill "Frozen values" ("Commit at freeze" is HEAD at that point). In the WSL venv run
+   `python experiments/b/b0_smax_ippo_vs_mappo.py --env-hash` and paste the printed environment
+   hash into "Frozen values". Then run
+   `uv run python experiments/b/b0_smax_ippo_vs_mappo.py --registration-hash`, paste the printed hash
+   on the `Registration sha256:` header line, set the FROZEN title, commit. Only then run `--full`,
+   which refuses if the registered text (from the first section heading down to "Post-freeze
+   record") no longer matches that hash. Tick these steps off here; this checklist is outside the
+   hash.

@@ -22,7 +22,7 @@ def status(slug):
     docs = fetch.slug_docs(con, slug)
     kinds = {k: sum(d[3] == k for d in docs) for k in sorted({d[3] for d in docs})}
     print(f"docs: {len(docs)} {kinds}")
-    runs = sorted((fetch.RUNS / slug).glob("*.json")) if (fetch.RUNS / slug).exists() else []
+    runs = sorted((fetch.RUNS / slug).glob("2*.json"))  # dated run records, not cited-docs.json
     if runs:
         rec = json.loads(runs[-1].read_text(encoding="utf-8"))
         done = len(rec.get("seeds", []))

@@ -28,6 +28,8 @@ EVAL_EPISODES = 1024
 BOOT_REPS = 10000
 BOOT_SEED = 7
 ALPHA = 0.05
+MARGIN = 0.05  # registered practical margin for D: 5 points of win rate
+K2_SCENARIO = "2s3z"  # K2 is judged on this scenario only (registration, kill criteria)
 CONTROL_METHOD = "random"  # C1 rows share the results file; they are not a trained method
 
 TITLE_RE = re.compile(r"^# B0: .* \(FROZEN \d{4}-\d{2}-\d{2}\)$")
@@ -61,11 +63,13 @@ TOTAL_RUNS = 280
 RESULT_COLUMNS = (
     "method", "scenario", "training_seed", "evaluation_key", "win_rate", "episodes",
     "wins", "losses", "draws", "timeouts", "mean_episode_length",
-    "crash_nan_flag", "wallclock_s", "train_win_rate_last", "backend", "device_name", "driver",
-    "mem_fraction", "jax_version", "jaxlib_version", "jaxmarl_version", "flax_version",
+    "crash_nan_flag", "restarts", "wallclock_s", "train_win_rate_last", "backend", "device_name",
+    "driver", "mem_fraction", "jax_version", "jaxlib_version", "jaxmarl_version", "flax_version",
     "optax_version", "distrax_version", "numpy_version", "trainer_sha256", "config_sha256",
-    "commit",
+    "commit", "head_commit",
 )
+MAX_RESTARTS = 2  # registered: a crash restarts that run with the same seed, at most twice
+C3_REPEATS_OK = ("exactly", "approximately")  # the C3 comparison must have happened
 COUNT_COLUMNS = ("wins", "losses", "draws", "timeouts")
 FLAGS = ("ok", "crash", "nan")
 
@@ -105,7 +109,7 @@ def pilot_plan() -> list[dict]:
             plan.append({"method": method, "scenario": PILOT_SCENARIO, "training_seed": seed,
                          "evaluation_key": PILOT_KEY_BASE + len(plan), "role": "P0"})
     first = dict(plan[0])
-    first["role"] = "C3_repeat"
+    first["role"] = "C3"
     plan.append(first)
     return plan
 
@@ -194,6 +198,34 @@ def boot_prob_improvement(x, y, reps: int = BOOT_REPS, seed: int = BOOT_SEED):
     return prob_improvement(x, y), lo, hi
 
 
+def mean_difference(x, y) -> float:
+    """D: the mean over scenarios of (X mean win rate minus Y mean win rate)."""
+    x, y = _as_matrix(x), _as_matrix(y)
+    return float(np.mean(x.mean(axis=0) - y.mean(axis=0)))
+
+
+def boot_mean_difference(x, y, reps: int = BOOT_REPS, seed: int = BOOT_SEED):
+    """(point, lo, hi) for D, the registered effect size: stratified percentile bootstrap, runs
+    resampled within scenario, independently for X and Y."""
+    x, y = _as_matrix(x), _as_matrix(y)
+    rng = np.random.default_rng(seed)
+    bx, by = _resample(x, rng, reps), _resample(y, rng, reps)
+    per_rep = (bx.mean(axis=1) - by.mean(axis=1)).mean(axis=1)
+    lo, hi = _ci(per_rep)
+    return mean_difference(x, y), lo, hi
+
+
+def effect_reading(h1_supported: bool, d_lo: float, d_hi: float, margin: float = MARGIN) -> str:
+    """The registered reading of a result. `practically_equivalent`: the interval for D lies
+    wholly inside [-margin, margin], whatever the PoI test says. `meaningful_difference`: H1
+    holds and the interval lies wholly outside it. Otherwise `small_or_uncertain`."""
+    if -margin <= d_lo and d_hi <= margin:
+        return "practically_equivalent"
+    if h1_supported and (d_lo > margin or d_hi < -margin):
+        return "meaningful_difference"
+    return "small_or_uncertain"
+
+
 def boot_iqm(scores, reps: int = BOOT_REPS, seed: int = BOOT_SEED):
     """(point, lo, hi) for the IQM, stratified percentile bootstrap."""
     scores = _as_matrix(scores)
@@ -231,6 +263,10 @@ def validate_row(row: Mapping) -> list[str]:
         bad.append(f"unknown scenario {scen!r}")
     if row["crash_nan_flag"] not in FLAGS:
         bad.append(f"bad crash_nan_flag {row['crash_nan_flag']!r}")
+    if str(row["restarts"]).strip() not in {str(i) for i in range(MAX_RESTARTS + 1)}:
+        bad.append(f"restarts is not an integer in 0..{MAX_RESTARTS}")
+    if not str(row["head_commit"]).strip():
+        bad.append("head_commit is empty")
     try:
         wr = float(row["win_rate"])
         if not 0.0 <= wr <= 1.0:
@@ -294,6 +330,49 @@ def score_matrix(rows: Sequence[Mapping], method: str) -> np.ndarray:
     return mat
 
 
+def decide(reading: str, d_point: float, poi_point: float, k1: bool, k2: bool,
+           above_floor: bool) -> dict:
+    """The registered decision ("What the result decides"). The pipeline is fit when K1 and K2
+    are clear and both methods beat the random floor on the K2 scenario. Only then is a default
+    trainer named: by the sign of D for a meaningful difference (the baseline is chosen on
+    expected win rate), IPPO otherwise. PoI can point the other way; that is reported, not
+    used."""
+    fit = not k1 and not k2 and above_floor
+    d_favours = "mappo" if d_point > 0 else "ippo" if d_point < 0 else None
+    poi_favours = "mappo" if poi_point > 0.5 else "ippo" if poi_point < 0.5 else None
+    if not fit:
+        trainer = None
+    elif reading == "meaningful_difference":
+        trainer = d_favours
+    else:
+        trainer = "ippo"
+    return {"pipeline_fit": fit, "default_trainer": trainer, "d_favours": d_favours,
+            "poi_favours": poi_favours, "directions_agree": d_favours == poi_favours}
+
+
+def control_measured(row: Mapping) -> bool:
+    """True when a C1 row is a measured baseline: flag ok and the registered episode count."""
+    try:
+        return row["crash_nan_flag"] == "ok" and int(float(row["episodes"])) == EVAL_EPISODES
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def k2_control_problem(rows: Sequence[Mapping]) -> str | None:
+    """None when the saved C1 control for the K2 scenario is a measured baseline. Checked right
+    after C1, before any training run: without it K2 cannot be judged, and `summarise` would
+    refuse only after the whole batch had been trained."""
+    mine = [r for r in rows if r["method"] == CONTROL_METHOD and r["scenario"] == K2_SCENARIO]
+    if not mine:
+        return f"the C1 random control for {K2_SCENARIO} is missing"
+    if not all(control_measured(r) for r in mine):
+        r = mine[0]
+        return (f"the C1 random control for {K2_SCENARIO} measured nothing (flag "
+                f"{r.get('crash_nan_flag')!r}, {r.get('episodes')} of {EVAL_EPISODES} episodes, "
+                f"after its registered restarts)")
+    return None
+
+
 def summarise(rows: Sequence[Mapping]) -> dict:
     """Registered primary and descriptive quantities from a complete results file, plus the kill
     criteria K1 and K2 (K3 needs the replay audit). Call once, after the last run."""
@@ -301,24 +380,47 @@ def summarise(rows: Sequence[Mapping]) -> dict:
     poi = boot_prob_improvement(mappo, ippo)
     planned = [r for r in rows if r["method"] in METHODS]
     bad = sum(1 for r in planned if r["crash_nan_flag"] != "ok")
-    c1 = {r["scenario"]: float(r["win_rate"]) for r in rows if r["method"] == CONTROL_METHOD}
+    # A control that crashed, or did not play the registered episodes, measured nothing: its
+    # zero win rate is not a baseline.
+    controls = [r for r in rows if r["method"] == CONTROL_METHOD]
+    c1 = {r["scenario"]: float(r["win_rate"]) for r in controls if control_measured(r)}
+    c1_failed = sorted(r["scenario"] for r in controls if not control_measured(r))
     mi, mm = ippo.mean(axis=0), mappo.mean(axis=0)
     not_above = {  # per scenario: flagged when the trained mean is not above random
         "ippo": [s for s, v in zip(SCENARIOS, mi) if s in c1 and v <= c1[s]],
         "mappo": [s for s, v in zip(SCENARIOS, mm) if s in c1 and v <= c1[s]],
     }
-    half = len(SCENARIOS) / 2
+    if K2_SCENARIO not in c1:
+        raise ValueError(f"no measured C1 random control for {K2_SCENARIO} (row missing, crashed, "
+                         f"or not {EVAL_EPISODES} episodes): K2 cannot be judged")
+    h1 = not (poi[1] <= 0.5 <= poi[2])
+    d = boot_mean_difference(mappo, ippo)
+    reading = effect_reading(h1, d[1], d[2])
+    k2_floor = c1[K2_SCENARIO]
+    k2_idx = SCENARIOS.index(K2_SCENARIO)
+    k1 = bool(planned) and bad / len(planned) > 0.05
+    k2 = bool(mi[k2_idx] <= k2_floor and mm[k2_idx] <= k2_floor)
+    above_floor = bool(mi[k2_idx] > k2_floor and mm[k2_idx] > k2_floor)
     return {
         "poi_mappo_over_ippo": poi,
-        "h1_supported": not (poi[1] <= 0.5 <= poi[2]),
+        "h1_supported": h1,
+        "d_mappo_minus_ippo": d,  # the registered effect size, read against MARGIN
+        "reading": reading,
+        "decision": decide(reading, d[0], poi[0], k1, k2, above_floor),
+        "below_half": {  # descriptive: below 50 per cent is a failure to learn on SMAX
+            "ippo": [s for s, v in zip(SCENARIOS, mi) if v < 0.5],
+            "mappo": [s for s, v in zip(SCENARIOS, mm) if v < 0.5],
+        },
         "iqm": {"ippo": boot_iqm(ippo), "mappo": boot_iqm(mappo)},
         "scenario_means": {"ippo": boot_scenario_means(ippo),
                            "mappo": boot_scenario_means(mappo)},
         "c1_random": c1,
+        "c1_failed": c1_failed,
         "flagged_not_above_random": not_above,
         "crash_nan_share": bad / len(planned) if planned else 0.0,
-        "K1_triggered": bool(planned) and bad / len(planned) > 0.05,
-        "K2_triggered": all(len(v) > half for v in not_above.values()) and bool(c1),
+        "K1_triggered": k1,
+        # Registered K2: neither method beats the random policy on 2s3z (mean over training seeds).
+        "K2_triggered": k2,
     }
 
 
@@ -363,7 +465,8 @@ DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # (regex capturing the value, pattern the value must match, description)
 FROZEN_FIELDS = (
     (r"Commit at freeze:\s*(\S+)", HEX40, "Commit at freeze (40 hex)"),
-    (r"`uv pip freeze` hash\s+(\S+)", HEX64, "pip freeze hash (64 hex)"),
+    (r"environment hash\s+\(printed by [^)]*\)\s+(\S+)", HEX64,
+     "environment hash (64 hex, from --env-hash)"),
     (r"driver [^\n]*?confirmed\s+(\S+)", DATE, "GPU confirmation date (YYYY-MM-DD)"),
     (r"Pilot wall-clock per run \(from P0\):\s*(\S+)", NUMBER, "pilot wall-clock (a number)"),
 )
@@ -374,9 +477,69 @@ def frozen_value(text: str, field: int) -> str | None:
     return m.group(1).rstrip(".,;") if m else None
 
 
+ENV_FIELD = 1  # index of the environment hash in FROZEN_FIELDS
+
+
+def env_hash(pairs: Sequence[tuple[str, str]]) -> str:
+    """sha256 of the sorted, newline-joined `name==version` lines of the installed distributions.
+    Names are lowercased and runs of `-`, `_` and `.` become one `-`; identical lines are listed
+    once, so the same environment gives the same hash however it was found on sys.path."""
+    lines = sorted({f"{re.sub(r'[-_.]+', '-', str(n).lower())}=={v}" for n, v in pairs})
+    return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+
+
+def env_problem(frozen: str | None, live: str) -> str | None:
+    """None when the live environment hash equals the frozen one."""
+    if not frozen or HEX64.match(frozen) is None:
+        return f"no valid frozen environment hash to compare with ({frozen!r})"
+    if frozen != live:
+        return (f"the live environment hash {live[:12]} differs from the frozen {frozen[:12]}: "
+                "the installed packages changed since the freeze")
+    return None
+
+
+POST_FREEZE_HEADING = "## Post-freeze record"
+HASH_LINE = re.compile(r"^Registration sha256:[ \t]*(\S*)[ \t]*$", re.MULTILINE)
+
+
+def registered_span(text: str) -> str:
+    """The registered text: from the first line starting with `## ` up to (not including) the
+    line that is exactly `## Post-freeze record`, or to the end. Line endings are normalised to
+    LF and trailing whitespace is stripped per line and from the end of the span."""
+    lines = [ln.rstrip() for ln in text.replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+    start = next((i for i, ln in enumerate(lines) if ln.startswith("## ")), None)
+    if start is None:
+        return ""
+    end = next((i for i in range(start, len(lines)) if lines[i] == POST_FREEZE_HEADING),
+               len(lines))
+    return "\n".join(lines[start:end]).rstrip()
+
+
+def registration_hash(text: str) -> str:
+    return hashlib.sha256(registered_span(text).encode("utf-8")).hexdigest()
+
+
+def registration_hash_problem(text: str) -> str | None:
+    """None when the recorded `Registration sha256:` header line matches the registered span."""
+    head = text.replace("\r\n", "\n").split("\n## ", 1)[0]
+    found = HASH_LINE.findall(head)
+    if len(found) != 1 or not found[0]:
+        return "Registration sha256 line is missing from the header (run --registration-hash)"
+    if HEX64.match(found[0]) is None:
+        return f"Registration sha256 is not 64 lowercase hex: {found[0]!r}"
+    if found[0] != registration_hash(text):
+        return ("the registered text differs from its recorded Registration sha256 "
+                "(edited after the freeze)")
+    return None
+
+
 def frozen_values_problems(text: str) -> list[str]:
-    """Every registered frozen value must be present and match its pattern (no junk)."""
+    """Every registered frozen value must be present and match its pattern (no junk), and the
+    registered span must match the recorded registration hash."""
     bad = []
+    why = registration_hash_problem(text)
+    if why:
+        bad.append(why)
     for i, (_, pat, what) in enumerate(FROZEN_FIELDS):
         v = frozen_value(text, i)
         if v is None:
@@ -457,9 +620,18 @@ def parse_pilot(text: str) -> list[dict]:
     return out
 
 
+def repeat_verdict(max_abs_param_diff: float | None, same_win_rate: bool) -> str:
+    """C3 verdict: `exactly` (parameters and win rate identical), `approximately` (compared,
+    not identical; descriptive only), or `not_compared` (a run had no parameters)."""
+    if max_abs_param_diff is None:
+        return "not_compared"
+    return "exactly" if max_abs_param_diff == 0.0 and same_win_rate else "approximately"
+
+
 def pilot_problems(text: str) -> list[str]:
     """The pilot file must hold 4 P0 lines and one C3 line, each with flag ok and a 40-hex
-    commit, all at one commit."""
+    commit, all at one commit. The C3 line must say `repeats=exactly` or `repeats=approximately`
+    (the comparison happened; it need not be exact)."""
     lines = parse_pilot(text)
     bad = []
     if sum(1 for d in lines if d["role"] == "P0") != 4:
@@ -471,6 +643,9 @@ def pilot_problems(text: str) -> list[str]:
             bad.append(f"pilot {d['role']} line is flagged {d.get('flag')!r}, not ok")
         if HEX40.match(d.get("commit", "")) is None:
             bad.append(f"pilot {d['role']} line has no 40-hex commit")
+        if d["role"] == "C3" and d.get("repeats") not in C3_REPEATS_OK:
+            bad.append(f"pilot C3 line has repeats={d.get('repeats')!r}: the determinism "
+                       f"comparison must have run (one of {C3_REPEATS_OK})")
     if len({d.get("commit") for d in lines}) > 1:
         bad.append("pilot lines are from different commits")
     return bad

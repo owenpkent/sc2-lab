@@ -1,4 +1,4 @@
-"""Run the full gate: ruff, pytest, style. Usage: uv run python tools/run_all_checks.py"""
+"""Run the full gate: ruff, pytest, style, records. Usage: uv run python tools/run_all_checks.py"""
 import subprocess
 import sys
 from pathlib import Path
@@ -8,6 +8,7 @@ JOBS = [
     ("ruff", [sys.executable, "-m", "ruff", "check", "."]),
     ("pytest", [sys.executable, "-m", "pytest", "-q"]),
     ("style", [sys.executable, "tools/check_style.py"]),
+    ("records", [sys.executable, "tools/check_records.py"]),
 ]
 
 

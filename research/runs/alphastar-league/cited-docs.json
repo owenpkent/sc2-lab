@@ -1,0 +1,51 @@
+{
+ "arxiv:1711.00832": {
+  "sha256": "b84298f8e90e2014b4c2c77cc5b87574f4dfa7de424a0879c06b6c586333bb6c",
+  "text_kind": "fulltext",
+  "tier": "preprint",
+  "fetched_at": "2026-12-01T03:56:48+00:00",
+  "url": "https://arxiv.org/abs/1711.00832"
+ },
+ "arxiv:2011.13729": {
+  "sha256": "36bd275cb38b9400eaab2b426e0637ba07f791db7f4ca2178d3865b296bad793",
+  "text_kind": "fulltext",
+  "tier": "preprint",
+  "fetched_at": "2026-12-01T03:56:42+00:00",
+  "url": "https://arxiv.org/abs/2011.13729"
+ },
+ "arxiv:2012.13169": {
+  "sha256": "142f011cb1ad415918716e72fe0ad4c6df578285392d4298dfa6a88313e37b0b",
+  "text_kind": "fulltext",
+  "tier": "primary",
+  "fetched_at": "2026-12-01T03:56:45+00:00",
+  "url": "https://arxiv.org/abs/2012.13169"
+ },
+ "arxiv:2104.06890": {
+  "sha256": "1ef4866d71afe3e707248c4b2c359be5283d3108c06ad28a87860019c0f67b66",
+  "text_kind": "fulltext",
+  "tier": "preprint",
+  "fetched_at": "2026-12-01T03:56:43+00:00",
+  "url": "https://arxiv.org/abs/2104.06890"
+ },
+ "arxiv:2308.03526": {
+  "sha256": "fdaea9acb2cece338dcf326711dceccb25aa629dceab08d59fc211469484bdb5",
+  "text_kind": "fulltext",
+  "tier": "preprint",
+  "fetched_at": "2026-12-01T03:56:40+00:00",
+  "url": "https://arxiv.org/abs/2308.03526"
+ },
+ "doi:10.1038/s41586-019-1724-z": {
+  "sha256": "0064c2d8c2848a5328cf9578e07ee897da86a154bcb03a5571ff7b44b5890e61",
+  "text_kind": "fulltext",
+  "tier": "primary",
+  "fetched_at": "2026-12-01T03:56:10+00:00",
+  "url": "https://doi.org/10.1038/s41586-019-1724-z"
+ },
+ "doi:10.52202/075280-2060": {
+  "sha256": "5afd5861006316c05adcb20a61922689e7709441d214d9b62f555d3381f86538",
+  "text_kind": "fulltext",
+  "tier": "primary",
+  "fetched_at": "2026-12-01T19:29:04+00:00",
+  "url": "https://doi.org/10.52202/075280-2060"
+ }
+}

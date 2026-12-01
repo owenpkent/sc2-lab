@@ -1,0 +1,59 @@
+docs in cache: 86
+
+== alphastar-league
+claims: 83, renderable: 83, on the page: 83
+page claim ids equal the renderable set: True
+latest run record: 2026-12-01, complete: True
+cited docs: 7
+cited docs missing from the cache: []
+cited docs absent from the latest run record: ['doi:10.52202/075280-2060']
+cited docs whose cache sha256 differs from the run record: ['doi:10.1038/s41586-019-1724-z']
+text kind of those docs, run record -> cache: ['fulltext -> fulltext']
+verified claims whose quote is no longer in the cache: []
+duplicate claim ids: []
+tiers_allowed: ['book', 'preprint', 'primary']
+rendered claims from a doc outside tiers_allowed: []
+
+== marl-evaluation
+claims: 35, renderable: 35, on the page: 35
+page claim ids equal the renderable set: True
+latest run record: 2026-12-01, complete: True
+cited docs: 3
+cited docs missing from the cache: []
+cited docs absent from the latest run record: []
+cited docs whose cache sha256 differs from the run record: ['arxiv:2108.13264', 'arxiv:2209.10485', 'arxiv:2312.08463']
+text kind of those docs, run record -> cache: ['abstract -> fulltext']
+verified claims whose quote is no longer in the cache: []
+duplicate claim ids: []
+tiers_allowed: ['book', 'preprint', 'primary']
+rendered claims from a doc outside tiers_allowed: []
+
+== sc2-full-game-builtin
+claims: 48, renderable: 48, on the page: 48
+page claim ids equal the renderable set: True
+latest run record: 2026-12-01, complete: True
+cited docs: 10
+cited docs missing from the cache: []
+cited docs absent from the latest run record: ['web:8bd36d6456e7']
+cited docs whose cache sha256 differs from the run record: ['arxiv:1708.04782', 'arxiv:1809.07193', 'arxiv:1809.09095', 'arxiv:2209.11553']
+text kind of those docs, run record -> cache: ['abstract -> fulltext']
+verified claims whose quote is no longer in the cache: []
+duplicate claim ids: []
+tiers_allowed: ['book', 'preprint', 'primary']
+rendered claims from a doc outside tiers_allowed: [('c51', 'web:8bd36d6456e7', 'grey'), ('c52', 'web:8bd36d6456e7', 'grey'), ('c53', 'web:8bd36d6456e7', 'grey')]
+
+== smac-testbeds
+claims: 92, renderable: 92, on the page: 92
+page claim ids equal the renderable set: True
+latest run record: 2026-12-01, complete: True
+cited docs: 11
+cited docs missing from the cache: []
+cited docs absent from the latest run record: []
+cited docs whose cache sha256 differs from the run record: ['arxiv:2103.01955', 'arxiv:2207.02007', 'arxiv:2305.05566', 'arxiv:2509.12927', 'arxiv:2512.16444']
+text kind of those docs, run record -> cache: ['abstract -> fulltext']
+verified claims whose quote is no longer in the cache: []
+duplicate claim ids: []
+tiers_allowed: ['book', 'preprint', 'primary']
+rendered claims from a doc outside tiers_allowed: []
+
+total cited docs: 31, absent from run record: 2, sha256 differs from run record: 13

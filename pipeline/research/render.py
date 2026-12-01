@@ -1,6 +1,8 @@
 """Render docs/research/<slug>.md from a question file, the latest run record and the claims."""
 
+import hashlib
 import json
+import re
 
 import yaml
 
@@ -12,6 +14,61 @@ TIER_LABEL = {
     "preprint": "PREPRINT, not peer reviewed",
     "grey": "grey literature (blog, web page, slides or talk)",
 }
+
+
+FOOTER = re.compile(r"<!-- page sha256: ([0-9a-f]{64}) -->")
+DIGEST = re.compile(r"<!-- claims sha256: ([0-9a-f]{64}) -->")
+
+
+def claims_digest(facts):
+    """sha256 over the id and verdict fingerprint of every claim a page shows. The page records
+    it; tools/check_records.py recomputes it from the claims file, so a claim corrected and
+    approved again under the same id fails the gate until the page is rendered again."""
+    lines = sorted(f"{c['id']} {c.get('entailed_for')}" for c in facts)
+    return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+
+
+def page_digest(body):
+    """The claims digest recorded on the last line of a page body, or None."""
+    lines = body.rstrip("\n").splitlines()
+    m = DIGEST.fullmatch(lines[-1]) if lines else None
+    return m.group(1) if m else None
+
+
+def page_hash(body):
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()
+
+
+def split_page(page):
+    """(body, recorded sha256 or None). The last line of a rendered page records the sha256 of
+    everything above it, so a hand edit shows up as a mismatch (tools/check_records.py)."""
+    body, _, last = page.rstrip("\n").rpartition("\n")
+    m = FOOTER.fullmatch(last)
+    return (body + "\n", m.group(1)) if m else (page, None)
+
+
+def stale_claims(claims, docs, allowed, manifest):
+    """Ids of claims marked verified and entailed whose marks no longer hold: the claim or quote
+    was edited after the verdict, the quote is not in the cached text, the tier rule fails, or
+    the cached text or tier is not the one the last `verify` recorded (a fetch for another
+    question can lift a shared document from preprint to primary without changing its text,
+    which changes how this page would cite it)."""
+    stale = []
+    for c in claims:
+        if not (c.get("verified") and c.get("entailed") == "yes"):
+            continue
+        doc = docs[c["doc_id"]]
+        pin = manifest.get(c["doc_id"]) or {}
+        ok = (
+            doc
+            and all(v == "ok" for v in verify.local_checks(c, doc, allowed).values())
+            and c.get("entailed_for") == verify.claim_hash(c)
+            and pin.get("sha256") == doc["sha256"]
+            and pin.get("tier") == doc["tier"]
+        )
+        if not ok:
+            stale.append(c["id"])
+    return stale
 
 
 def text(s):
@@ -80,9 +137,14 @@ def render(slug):
     run = latest_run(slug)
     claims = data.get("claims", [])
     docs = {c["doc_id"]: fetch.get_doc(c["doc_id"]) for c in claims}
-    facts = [
-        c for c in claims if c.get("verified") and c.get("entailed") == "yes" and docs[c["doc_id"]]
-    ]
+    stale = stale_claims(claims, docs, verify.allowed_tiers(slug, q), verify.load_manifest(slug))
+    if stale:
+        raise SystemExit(
+            f"research/claims/{slug}.yaml: {len(stale)} claims are marked verified and entailed "
+            f"but changed since the last verify (claim, quote, cached text or tier): "
+            f"{', '.join(stale)}. Run `verify {slug}` first; nothing rendered."
+        )
+    facts = [c for c in claims if c.get("verified") and c.get("entailed") == "yes"]
     excluded = len(claims) - len(facts)
     cached = fetch.slug_docs(fetch.connect(), slug)  # current cache, including later `add`s
     kinds = {k: sum(d[3] == k for d in cached) for k in {d[3] for d in cached}}
@@ -152,5 +214,6 @@ def render(slug):
 
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"{slug}.md"
-    path.write_text("\n".join(L) + "\n", encoding="utf-8")
+    body = "\n".join(L) + f"\n\n<!-- claims sha256: {claims_digest(facts)} -->\n"
+    path.write_text(f"{body}<!-- page sha256: {page_hash(body)} -->\n", encoding="utf-8")
     print(f"wrote {path.relative_to(ROOT)} ({len(facts)} facts, {excluded} excluded)")

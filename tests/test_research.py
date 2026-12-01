@@ -167,6 +167,7 @@ def test_store_upgrades_tier_on_dup(env):
 
 def test_verify_pass_and_fail(env, monkeypatch):
     put()
+    write_question(env)
     write_claims(
         env,
         [
@@ -188,6 +189,7 @@ def test_verify_pass_and_fail(env, monkeypatch):
 
 def test_verify_quote_matches_after_normalisation(env):
     put(text="Self\u2011play\nworks \u201cwell\u201d")
+    write_question(env)
     write_claims(env, [claim(quote='self-play WORKS "well"')])
     assert verify.verify("q") == 0
 
@@ -195,6 +197,7 @@ def test_verify_quote_matches_after_normalisation(env):
 def test_verify_value_tier_rule(env):
     put("arxiv:1.1", tier="preprint", arxiv="1.1")
     put("web:abc", tier="grey", url="https://example.com/a", arxiv=None)
+    write_question(env, tiers_allowed=["primary", "preprint", "grey"])
     write_claims(
         env,
         [
@@ -219,8 +222,139 @@ def test_verify_doi_check(env, monkeypatch):
                                 "issued": {"date-parts": [[2019]]}}}
 
     monkeypatch.setattr(fetch, "get", lambda *a, **k: R())
+    write_question(env)
     write_claims(env, [claim(doc_id="doi:10.1/x")])
     assert verify.verify("q") == 0
+
+
+def test_verify_enforces_tiers_allowed(env):
+    put("web:abc", tier="grey", url="https://example.com/a", arxiv=None)
+    write_claims(env, [claim(doc_id="web:abc", claim="Reported by a blog: three agent types.")])
+    write_question(env)  # primary and preprint only
+    assert verify.verify("q") == 1
+    assert verify.load_claims("q")[1]["claims"][0]["checks"]["tier"] == "fail"
+    write_question(env, tiers_allowed=["primary", "grey"])
+    assert verify.verify("q") == 0
+
+
+def test_verify_fails_closed_without_question_or_tiers(env):
+    put()
+    write_claims(env, [claim()])
+    with pytest.raises(SystemExit, match="is missing"):
+        verify.verify("q")
+    write_question(env, tiers_allowed=[])
+    with pytest.raises(SystemExit, match="tiers_allowed"):
+        verify.verify("q")
+    assert "checks" not in verify.load_claims("q")[1]["claims"][0]  # nothing was written
+
+
+def test_verdict_is_tied_to_the_claim_it_judged(env, capsys):
+    put()
+    write_question(env)
+    write_claims(env, [claim("c1"), claim("c2", entailed="no"), claim("c3", entailed="unchecked")])
+    verify.verify("q")
+    path, data = verify.load_claims("q")
+    c1, c2, c3 = data["claims"]
+    assert c1["entailed_for"] == verify.claim_hash(c1) and c2["entailed_for"]
+    assert "entailed_for" not in c3
+    # Re-wrapping the quote is not an edit; changing the claim or the quote is.
+    c1["quote"] = c1["quote"].replace(" ", "\n  ")
+    c2["claim"] = "The league has exactly three agent types."
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    capsys.readouterr()
+    verify.verify("q")
+    out = capsys.readouterr().out
+    c1, c2, _ = verify.load_claims("q")[1]["claims"]
+    assert c1["entailed"] == "yes"
+    assert c2["entailed"] == "unchecked" and "entailed_for" not in c2
+    assert "RESET" in out and "c2" in out.split("RESET")[1]
+
+
+def test_verify_writes_manifest_of_cited_docs(env, capsys):
+    doc = put()
+    put("arxiv:2002.00002", arxiv="2002.00002", text="Never cited\nbody")
+    write_question(env)
+    write_claims(env, [claim("c1"), claim("c2", doc_id="arxiv:0000.00000")])
+    verify.verify("q")
+    manifest = verify.load_manifest("q")
+    assert set(manifest) == {"arxiv:1901.00001"}  # cited and cached; not the uncited doc
+    assert manifest["arxiv:1901.00001"]["sha256"] == doc["sha256"]
+    assert manifest["arxiv:1901.00001"]["text_kind"] == "fulltext"
+    # The cached text changes (a supplement, an upgrade): the next verify says so and re-pins.
+    con = fetch.connect()
+    con.execute("UPDATE research_docs SET text = text || 'more', sha256 = 'f00d'")
+    con.commit()
+    capsys.readouterr()
+    verify.verify("q")
+    assert "NOTE cached text of arxiv:1901.00001 changed" in capsys.readouterr().out
+    assert verify.load_manifest("q")["arxiv:1901.00001"]["sha256"] == "f00d"
+
+
+def test_verify_without_the_cache_keeps_the_recorded_pins(env, capsys):
+    doc = put()
+    write_question(env)
+    write_claims(env, [claim("c1")])
+    assert verify.verify("q") == 0
+    pins = verify.load_manifest("q")
+    assert pins["arxiv:1901.00001"]["sha256"] == doc["sha256"]
+    # A fresh checkout: the tracked manifest is there, the gitignored cache is not.
+    con = fetch.connect()
+    con.execute("DELETE FROM research_docs")
+    con.commit()
+    assert verify.verify("q") == 1
+    assert verify.load_manifest("q") == pins
+    # The refetched source differs: the kept pin is what makes the change visible.
+    put(text=PAPER + "A sentence added in a later version.\n")
+    capsys.readouterr()
+    assert verify.verify("q") == 0
+    assert "NOTE cached text of arxiv:1901.00001 changed" in capsys.readouterr().out
+    # A document that is no longer cited leaves the manifest.
+    put("arxiv:2002.00002", arxiv="2002.00002", text="Other\nPFSP picks opponents.")
+    write_claims(env, [claim("c1", doc_id="arxiv:2002.00002", claim="PFSP picks opponents.",
+                             quote="PFSP picks opponents.")])
+    verify.verify("q")
+    assert set(verify.load_manifest("q")) == {"arxiv:2002.00002"}
+
+
+def _set(path, cid, **fields):
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    next(c for c in data["claims"] if c["id"] == cid).update(fields)
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+
+
+def test_repair_round_keeps_the_new_verdict_when_verify_runs_after_the_repair(env):
+    put()
+    write_question(env)
+    write_claims(env, [claim("c1", entailed="no", quote="The league has three agent types")])
+    verify.verify("q")  # stamps the "no"
+    path = verify.load_claims("q")[0]
+    # Repair as the README says: widen the quote, set unchecked, then run verify.
+    _set(path, "c1", quote=QUOTE, entailed="unchecked")
+    verify.verify("q")
+    assert "entailed_for" not in verify.load_claims("q")[1]["claims"][0]
+    # Re-check: the third agent approves, then runs verify. The verdict stands and renders.
+    _set(path, "c1", entailed="yes")
+    verify.verify("q")
+    c1 = verify.load_claims("q")[1]["claims"][0]
+    assert c1["entailed"] == "yes" and c1["entailed_for"] == verify.claim_hash(c1)
+    render.render("q")
+    assert "1 extracted, 1 shown" in (env / "docs" / "research" / "q.md").read_text(
+        encoding="utf-8")
+
+
+def test_repair_round_without_that_verify_fails_closed_and_says_why(env, capsys):
+    put()
+    write_question(env)
+    write_claims(env, [claim("c1", entailed="no", quote="The league has three agent types")])
+    verify.verify("q")
+    path = verify.load_claims("q")[0]
+    _set(path, "c1", quote=QUOTE, entailed="unchecked")  # no verify here
+    _set(path, "c1", entailed="yes")
+    capsys.readouterr()
+    verify.verify("q")
+    out = capsys.readouterr().out
+    assert verify.load_claims("q")[1]["claims"][0]["entailed"] == "unchecked"
+    assert "RESET" in out and "after every repair" in out
 
 
 # ---------- render ----------
@@ -265,6 +399,86 @@ def test_render_output(env, monkeypatch):
     assert "5 extracted, 3 shown, 2 excluded" in page
     assert "Is z used at test time?" in page
     assert "not in the paper at all" not in page
+    body, recorded = render.split_page(page)
+    assert recorded == render.page_hash(body) and page.endswith(f"{recorded} -->\n")
+    shown = [c for c in verify.load_claims("q")[1]["claims"] if c["id"] in ("c1", "c2", "c3")]
+    assert render.page_digest(body) == render.claims_digest(shown)
+    edited, still = render.split_page(page.replace("Test question", "Edited"))
+    assert still == recorded and render.page_hash(edited) != recorded
+
+
+def _rendered(env):
+    put()
+    write_question(env)
+    write_claims(env, [claim("c1"), claim("c2")])
+    verify.verify("q")
+    render.render("q")
+    return verify.load_claims("q")
+
+
+def _rewrite(path, data):
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+
+
+def test_render_refuses_claim_edited_after_verdict(env):
+    path, data = _rendered(env)
+    data["claims"][1]["claim"] = "The league has exactly three agent types, always."
+    _rewrite(path, data)
+    with pytest.raises(SystemExit, match="c2"):
+        render.render("q")
+    verify.verify("q")  # resets c2 to unchecked
+    render.render("q")
+    page = (env / "docs" / "research" / "q.md").read_text(encoding="utf-8")
+    assert "2 extracted, 1 shown, 1 excluded" in page
+
+
+def test_render_refuses_stale_verified_flag(env):
+    path, data = _rendered(env)
+    data["claims"][0]["quote"] = "not in the paper at all"
+    data["claims"][0]["entailed_for"] = verify.claim_hash(data["claims"][0])
+    _rewrite(path, data)  # verified: true is now stale, even with a matching fingerprint
+    with pytest.raises(SystemExit, match="c1"):
+        render.render("q")
+
+
+def test_render_refuses_cache_changed_since_verify(env):
+    _rendered(env)
+    con = fetch.connect()
+    con.execute("UPDATE research_docs SET text = text || ' appended', sha256 = 'beef'")
+    con.commit()
+    with pytest.raises(SystemExit, match="c1, c2"):
+        render.render("q")
+    verify.verify("q")
+    render.render("q")
+
+
+def test_render_refuses_a_tier_changed_since_verify(env):
+    put("arxiv:2002.00002", tier="preprint", arxiv="2002.00002", year="2020",
+        text="A preprint\nPFSP picks opponents by win rate.", journal=None)
+    write_question(env)
+    write_claims(env, [claim("c1", doc_id="arxiv:2002.00002",
+                             claim="PFSP picks opponents by win rate.",
+                             quote="PFSP picks opponents by win rate.")])
+    verify.verify("q")
+    render.render("q")
+    assert "PREPRINT" in (env / "docs" / "research" / "q.md").read_text(encoding="utf-8")
+    # A fetch for another question finds a venue: same text and hash, new tier and journal.
+    better = fetch.make_doc("arxiv:2002.00002", "oa", "primary", "abstract", "x",
+                            arxiv="2002.00002", journal="Nature")
+    assert fetch.store(fetch.connect(), better, "other")[1] == "dup"
+    assert verify.load_manifest("q")["arxiv:2002.00002"]["tier"] == "preprint"
+    with pytest.raises(SystemExit, match="c1"):
+        render.render("q")  # the page would drop the preprint label and cite the journal
+    verify.verify("q")
+    render.render("q")
+    assert "PREPRINT" not in (env / "docs" / "research" / "q.md").read_text(encoding="utf-8")
+
+
+def test_render_refuses_tier_no_longer_allowed(env):
+    _rendered(env)
+    write_question(env, tiers_allowed=["book"])
+    with pytest.raises(SystemExit, match="changed since the last verify"):
+        render.render("q")
 
 
 def test_render_removes_em_dash_from_text(env):
@@ -313,11 +527,36 @@ def test_pdf_add_never_stores_local_path(env, monkeypatch, capsys):
     assert "arxiv:1901.00001" in out and "owen_private_dir" not in out
     doc = fetch.get_doc("arxiv:1901.00001")
     assert doc["text_kind"] == "fulltext" and "[page 1]" in doc["text"]
+    assert doc["url"] == "https://arxiv.org/abs/1901.00001"  # version of a local file unknown
     blob = " ".join(str(v) for v in doc.values())
     assert "owen_private_dir" not in blob and "manuscript_final" not in blob
     for f in (env / "research").rglob("*"):
         if f.is_file():
             assert "owen_private_dir" not in f.read_text(encoding="utf-8")
+
+
+def test_arxiv_add_pins_the_version_read(env, monkeypatch):
+    import xml.etree.ElementTree as ET
+
+    entry = (
+        '<entry xmlns="http://www.w3.org/2005/Atom">'
+        "<id>http://arxiv.org/abs/1901.00001v3</id><title>League paper</title>"
+        "<summary>abs</summary><published>2019-01-01T00:00:00Z</published>"
+        "<author><name>Ada Lovelace</name></author></entry>"
+    )
+    monkeypatch.setattr(fetch, "_arxiv_entries", lambda params: [ET.fromstring(entry)])
+    asked = []
+
+    class R:
+        content = b"pdf"
+
+    monkeypatch.setattr(fetch, "get", lambda url, **k: asked.append(url) or R())
+    monkeypatch.setattr(fetch, "pdf_text", lambda data: "[page 1]\n" + "League training. " * 60)
+    fetch.add("q", "arxiv:1901.00001")
+    assert asked == ["https://arxiv.org/pdf/1901.00001v3"]
+    doc = fetch.get_doc("arxiv:1901.00001")
+    assert doc["url"] == "https://arxiv.org/abs/1901.00001v3" and doc["arxiv"] == "1901.00001"
+    assert render.link(doc) == "https://arxiv.org/abs/1901.00001"
 
 
 def test_pdf_add_requires_identity(env, monkeypatch):
