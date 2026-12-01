@@ -1,0 +1,438 @@
+"""A1 harness: scripted Protoss macro bot vs the built-in Terran AI, levels 1 to 7, two maps.
+
+Spec: experiments/a/a1_macro_vs_builtin.md (the pre-registration). Modes:
+  --quick  offline checks of the pure logic (control C2); needs no game.
+  --full   plays the registered batch one game at a time; fails closed unless frozen.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import os
+import platform
+import re
+import subprocess
+import sys
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from bots.helpers import wilson_interval  # noqa: E402
+
+PREREG = Path(__file__).with_name("a1_macro_vs_builtin.md")
+RESULTS_CSV = Path(__file__).with_name("a1_macro_vs_builtin_results.csv")
+REPLAY_DIR = ROOT / "replays" / "a1"
+
+LEVELS = (1, 2, 3, 4, 5, 6, 7)  # python-sc2 Difficulty values VeryEasy..VeryHard
+LEVEL_NAMES = {
+    1: "VeryEasy", 2: "Easy", 3: "Medium", 4: "MediumHard", 5: "Hard", 6: "Harder", 7: "VeryHard",
+}
+MAPS = ("Simple64", "AcropolisLE")
+GAMES_PER_MAP = 25
+EVAL_SEED_START = 1000
+CONTROL_SEED_START = 1350
+CONTROL_GAMES = 5
+CONTROL_LEVEL = 1
+CONTROL_MAP = "Simple64"
+GAME_TIME_LIMIT_S = 30 * 60  # python-sc2 run_game(game_time_limit=...) is in game seconds
+EARLY_STOP_UPPER = 0.2
+LSTAR_LOWER = 0.5
+K1_CRASH_RATE = 0.05
+
+WIN, LOSS, TIE, UNDECIDED, CRASH = "win", "loss", "tie", "undecided", "crash"
+OUTCOMES = (WIN, LOSS, TIE, UNDECIDED, CRASH)
+CSV_FIELDS = (
+    "kind", "seed", "map", "level", "opponent", "start_pos", "enemy_start_pos", "result",
+    "game_length_s", "crash", "sc2_base_build", "burnysc2_version", "bot_commit",
+)
+
+
+@dataclass(frozen=True)
+class GamePlan:
+    kind: str  # "eval" or "C1"
+    seed: int
+    map_name: str
+    level: int
+    index: int  # game index within (level, map)
+
+
+# ---------------------------------------------------------------- pure logic
+
+def map_result(result: object) -> str:
+    """Map a python-sc2 Result (or its name, or None for a crash) to a registered outcome.
+
+    Victory is a win; Defeat is a loss; Tie and Undecided are counted separately (both are
+    losses for the win rate); None means crash, timeout or disconnect (a loss, reported apart).
+    """
+    if result is None:
+        return CRASH
+    name = getattr(result, "name", result)
+    table = {"Victory": WIN, "Defeat": LOSS, "Tie": TIE, "Undecided": UNDECIDED}
+    if name not in table:
+        raise ValueError(f"unknown result: {result!r}")
+    return table[name]
+
+
+def eval_plan() -> list[GamePlan]:
+    """Seeds 1000..1349 in order of (level, map, game index)."""
+    plan: list[GamePlan] = []
+    seed = EVAL_SEED_START
+    for level in LEVELS:
+        for map_name in MAPS:
+            for i in range(GAMES_PER_MAP):
+                plan.append(GamePlan("eval", seed, map_name, level, i))
+                seed += 1
+    return plan
+
+
+def control_plan() -> list[GamePlan]:
+    return [
+        GamePlan("C1", CONTROL_SEED_START + i, CONTROL_MAP, CONTROL_LEVEL, i)
+        for i in range(CONTROL_GAMES)
+    ]
+
+
+def tally(outcomes: Sequence[str]) -> dict[str, int]:
+    counts = {o: 0 for o in OUTCOMES}
+    for o in outcomes:
+        counts[o] += 1
+    counts["games"] = len(outcomes)
+    return counts
+
+
+def level_interval(outcomes: Sequence[str]) -> tuple[float, float]:
+    """95 per cent Wilson interval on wins/games; ties, undecided and crashes are losses."""
+    return wilson_interval(sum(o == WIN for o in outcomes), len(outcomes))
+
+
+def l_star(by_level: Mapping[int, Sequence[str]]) -> int:
+    """Highest level L such that every level 1..L was played and has a pooled Wilson lower
+    bound above 0.5; 0 if level 1 fails. A pass above a failed level does not count."""
+    best = 0
+    for level in LEVELS:
+        outs = by_level.get(level)
+        if not outs or level_interval(outs)[0] <= LSTAR_LOWER:
+            break
+        best = level
+    return best
+
+
+def early_stop(outcomes: Sequence[str]) -> bool:
+    """True if a finished level ends with Wilson upper bound below 0.2 (skip higher levels)."""
+    return level_interval(outcomes)[1] < EARLY_STOP_UPPER
+
+
+def apply_early_stop(
+    by_level: Mapping[int, Sequence[str]],
+) -> tuple[dict[int, Sequence[str]], list[int]]:
+    """Walk levels ascending; return the levels kept and the levels recorded as not played."""
+    kept: dict[int, Sequence[str]] = {}
+    for level in sorted(by_level):
+        kept[level] = by_level[level]
+        if early_stop(by_level[level]):
+            return kept, [lv for lv in LEVELS if lv > level]
+    return kept, []
+
+
+def kill_k1(outcomes: Sequence[str]) -> bool:
+    """K1: crash rate strictly above 5 per cent of games."""
+    return bool(outcomes) and sum(o == CRASH for o in outcomes) / len(outcomes) > K1_CRASH_RATE
+
+
+def kill_k2(control_outcomes: Sequence[str]) -> bool:
+    """K2: the do-nothing control won any game."""
+    return any(o == WIN for o in control_outcomes)
+
+
+def title_is_frozen(text: str) -> bool:
+    first = text.splitlines()[0] if text.strip() else ""
+    return "FROZEN" in first and "NOT FROZEN" not in first
+
+
+def frozen_map_hashes(text: str) -> dict[str, str]:
+    """Read the frozen sha256 per map from the Map pool section; missing hashes are omitted."""
+    m = re.search(r"^## Map pool\n(.*?)(?=^## )", text, re.S | re.M)
+    section = m.group(1) if m else ""
+    out: dict[str, str] = {}
+    for name in MAPS:
+        b = re.search(rf"^- {name}\b(.*?)(?=^- |\Z)", section, re.S | re.M)
+        h = re.search(r"\b([0-9a-fA-F]{64})\b", b.group(1)) if b else None
+        if h:
+            out[name] = h.group(1).lower()
+    return out
+
+
+# ------------------------------------------------------------- offline checks
+
+def quick() -> int:
+    fails: list[str] = []
+
+    def check(name: str, cond: bool) -> None:
+        print(f"{'PASS' if cond else 'FAIL'} {name}")
+        if not cond:
+            fails.append(name)
+
+    class R:  # stand-in for sc2.data.Result members
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+    mapped = [map_result(R(n)) for n in ("Victory", "Defeat", "Tie", "Undecided")]
+    check("result mapping", mapped == [WIN, LOSS, TIE, UNDECIDED] and map_result(None) == CRASH)
+    lo, hi = level_interval([WIN] * 25 + [LOSS] * 25)
+    check("wilson reuse", (lo, hi) == wilson_interval(25, 50) and lo < 0.5 < hi)
+    ties = [WIN] * 10 + [TIE] * 5 + [CRASH] * 5
+    check(
+        "ties and crashes are losses, counted apart",
+        level_interval(ties) == wilson_interval(10, 20)
+        and tally(ties)[TIE] == 5
+        and tally(ties)[CRASH] == 5,
+    )
+    plan = eval_plan()
+    check("350 eval seeds 1000..1349", [g.seed for g in plan] == list(range(1000, 1350)))
+    check(
+        "seed order (level, map, index)",
+        plan[0] == GamePlan("eval", 1000, "Simple64", 1, 0)
+        and plan[25] == GamePlan("eval", 1025, "AcropolisLE", 1, 0)
+        and plan[50] == GamePlan("eval", 1050, "Simple64", 2, 0)
+        and plan[-1] == GamePlan("eval", 1349, "AcropolisLE", 7, 24),
+    )
+    check("C1 seeds 1350..1354", [g.seed for g in control_plan()] == list(range(1350, 1355)))
+    check(
+        "L* highest level with lower bound > 0.5",
+        l_star(
+            {
+                1: [WIN] * 50,
+                2: [WIN] * 50,
+                3: [WIN] * 40 + [LOSS] * 10,
+                4: [WIN] * 25 + [LOSS] * 25,
+                5: [LOSS] * 50,
+            }
+        )
+        == 3
+        and l_star({1: [LOSS] * 50}) == 0,
+    )
+    synthetic = {1: [WIN] * 50, 2: [WIN] * 30 + [LOSS] * 20, 3: [LOSS] * 50, 4: [LOSS] * 50}
+    kept, skipped = apply_early_stop(synthetic)
+    check("early stop skips higher levels", sorted(kept) == [1, 2, 3] and skipped == [4, 5, 6, 7])
+    check("early stop quiet at 0.2 or above", not early_stop([WIN] * 10 + [LOSS] * 40))
+    check(
+        "K1 fires above 5 per cent",
+        kill_k1([CRASH] * 3 + [LOSS] * 47) and not kill_k1([CRASH] * 2 + [LOSS] * 38),
+    )
+    check("K2 fires on a do-nothing win", kill_k2([LOSS] * 4 + [WIN]) and not kill_k2([LOSS] * 5))
+    check(
+        "freeze title gate",
+        not title_is_frozen(PREREG.read_text(encoding="utf-8"))
+        and title_is_frozen("# A1: x. PRE-REGISTRATION (FROZEN 2026-12-10)\n"),
+    )
+    print(f"quick: {'FAIL' if fails else 'ok'} ({len(fails)} failed)")
+    return 1 if fails else 0
+
+
+# ------------------------------------------------------------------- full run
+
+def sc2_root() -> Path | None:
+    """Locate StarCraft II without touching sc2.paths.Paths (it exits the process if absent)."""
+    env = os.environ.get("SC2PATH")
+    if env:
+        base = Path(env).expanduser()
+    else:
+        from sc2.paths import BASEDIR
+
+        base = Path(BASEDIR.get(platform.system(), "")).expanduser()
+    return base if (base / "Versions").is_dir() else None
+
+
+def sc2_base_build(root: Path) -> str:
+    """Highest Base<build> folder under Versions, the build python-sc2 launches by default."""
+    builds = [p.name for p in (root / "Versions").iterdir() if p.name.startswith("Base")]
+    return max(builds, key=lambda n: int(re.sub(r"\D", "", n) or 0)) if builds else ""
+
+
+def bot_commit() -> tuple[str, bool]:
+    """(HEAD commit, working tree clean) for the repo; ('', False) if git is unavailable."""
+    try:
+        head = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout.strip()
+        dirty = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=no"],
+            cwd=ROOT, capture_output=True, text=True, check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "", False
+    return head, not dirty
+
+
+def find_map_file(root: Path, name: str) -> Path | None:
+    maps_dir = root / "maps" if (root / "maps").is_dir() else root / "Maps"
+    if not maps_dir.is_dir():
+        return None
+    for p in maps_dir.iterdir():
+        if p.is_file() and p.suffix == ".SC2Map" and p.stem == name:
+            return p
+        if p.is_dir():
+            for q in p.iterdir():
+                if q.is_file() and q.suffix == ".SC2Map" and q.stem == name:
+                    return q
+    return None
+
+
+def preflight() -> str | None:
+    """Return a refusal message, or None if the batch may run. Fail closed (gate 10)."""
+    text = PREREG.read_text(encoding="utf-8")
+    if not title_is_frozen(text):
+        return "pre-registration title does not contain FROZEN; freeze it first. Nothing played."
+    root = sc2_root()
+    if root is None:
+        return "StarCraft II not found (set SC2PATH). Nothing played."
+    frozen = frozen_map_hashes(text)
+    for name in MAPS:
+        path = find_map_file(root, name)
+        if path is None:
+            return f"map {name} not found under {root}. Nothing played."
+        if name not in frozen:
+            return f"no frozen hash for map {name} in the pre-registration. Nothing played."
+        got = hashlib.sha256(path.read_bytes()).hexdigest()
+        if got != frozen[name]:
+            return f"map {name} hash {got} differs from frozen {frozen[name]}. Nothing played."
+    head, clean = bot_commit()
+    if not head or not clean:
+        return "git HEAD unknown or tracked files modified; commit first so bot_commit is exact."
+    if RESULTS_CSV.exists():
+        return f"{RESULTS_CSV.name} already exists; move it aside first. Nothing played."
+    return None
+
+
+def make_bots():
+    """Build the bot classes lazily so that importing this module never needs sc2 data."""
+    from sc2.bot_ai import BotAI
+
+    from bots.protoss_macro import ProtossMacroBot
+
+    class Recorder:
+        info: dict = {}
+
+        async def on_start(self) -> None:
+            self.info = {
+                "start": tuple(self.start_location),
+                "enemy": [tuple(p) for p in self.enemy_start_locations],
+            }
+
+        async def on_end(self, game_result) -> None:
+            self.info["length"] = self.time
+
+    class MacroUnderTest(Recorder, ProtossMacroBot):
+        pass
+
+    class DoNothingBot(Recorder, BotAI):
+        """C1 control: does nothing at all."""
+
+        async def on_step(self, iteration: int) -> None:
+            return None
+
+    return MacroUnderTest, DoNothingBot
+
+
+def play_one(g: GamePlan, bot_cls, meta: Mapping[str, str]) -> dict:
+    from sc2 import maps
+    from sc2.data import AIBuild, Difficulty, Race
+    from sc2.main import run_game
+    from sc2.player import Bot, Computer
+
+    bot = bot_cls()
+    row = {
+        "kind": g.kind,
+        "seed": g.seed,
+        "map": g.map_name,
+        "level": g.level,
+        "opponent": f"Terran/{LEVEL_NAMES[g.level]}/RandomBuild",
+    }
+    REPLAY_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        result = run_game(
+            maps.get(g.map_name),
+            [
+                Bot(Race.Protoss, bot),
+                Computer(Race.Terran, Difficulty(g.level), AIBuild.RandomBuild),
+            ],
+            realtime=False,
+            random_seed=g.seed,
+            game_time_limit=GAME_TIME_LIMIT_S,
+            save_replay_as=str(REPLAY_DIR / f"{g.kind}_{g.seed}.SC2Replay"),
+        )
+        outcome = map_result(result)
+    except Exception as exc:  # crash, timeout, disconnect: a loss, reported apart
+        print(f"game seed {g.seed} crashed: {exc!r}")
+        outcome = CRASH
+    info = getattr(bot, "info", {})
+    row.update(
+        start_pos=info.get("start", ""),
+        enemy_start_pos=info.get("enemy", ""),
+        result=outcome,
+        game_length_s=round(info.get("length", 0.0), 1),
+        crash=int(outcome == CRASH),
+        **meta,
+    )
+    return row
+
+
+def full() -> int:
+    refusal = preflight()
+    if refusal:
+        print(f"REFUSED: {refusal}")
+        return 2
+    from importlib.metadata import version
+
+    root = sc2_root()
+    assert root is not None  # preflight checked it
+    meta = {
+        "sc2_base_build": sc2_base_build(root),
+        "burnysc2_version": version("burnysc2"),
+        "bot_commit": bot_commit()[0],
+    }
+    macro_cls, nothing_cls = make_bots()
+    rows: list[dict] = []
+    by_level: dict[int, list[str]] = {}
+    with RESULTS_CSV.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=CSV_FIELDS)
+        writer.writeheader()
+
+        def run(g: GamePlan, cls) -> str:
+            row = play_one(g, cls, meta)
+            writer.writerow(row)
+            fh.flush()
+            rows.append(row)
+            return row["result"]
+
+        control = [run(g, nothing_cls) for g in control_plan()]  # C1 first, one game at a time
+        if kill_k2(control):
+            print("K2: do-nothing control won; recording broken, batch void.")
+            return 3
+        plan = eval_plan()
+        for level in LEVELS:
+            by_level[level] = [run(g, macro_cls) for g in plan if g.level == level]
+            if early_stop(by_level[level]):
+                print(f"early stop after level {level}; higher levels not played.")
+                break
+    all_out = [r["result"] for r in rows]
+    print(f"L* = {l_star(by_level)}; K1 {'FIRED' if kill_k1(all_out) else 'clear'}")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--quick", action="store_true")
+    g.add_argument("--full", action="store_true")
+    args = ap.parse_args()
+    return quick() if args.quick else full()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

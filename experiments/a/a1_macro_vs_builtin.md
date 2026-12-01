@@ -17,8 +17,9 @@ must beat; there is no earlier bot to compare with, so gate 8 applies from the n
 
 ## Hypothesis
 
-Primary quantity: L*, the highest difficulty level at which the lower bound of the 95 per cent Wilson
-interval on the bot's win rate, pooled over both maps, is above 0.5.
+Primary quantity: L*, the highest difficulty level L such that every level from 1 to L was played and
+has a 95 per cent Wilson lower bound on the bot's win rate, pooled over both maps, above 0.5. A level
+that passes above a failed level does not raise L*. L* = 0 if level 1 fails.
 
 - H1: L* >= 4 (MediumHard). The bot beats the built-in AI up to at least level 4.
 - H0: L* <= 3. The bot does not reliably beat anything above Medium.
@@ -50,9 +51,9 @@ Games per level: 50 (25 per map). No opponent is added or removed after the firs
 - AcropolisLE, from a Blizzard ladder map pack (which pack: TBD-AT-FREEZE), file hash
   TBD-AT-FREEZE. A ladder map, to catch results that depend on the tiny Simple64 layout.
 
-Starting positions are set by the game from the seed; the harness records them per game. If either map
-file is missing, or its hash differs from the frozen one, the harness abstains with a message and plays
-nothing (gate 10).
+Starting positions are set by the game from the seed; the harness records them per game. The frozen
+hash is the SHA-256 of each `.SC2Map` file. If either map file is missing, or its hash differs from the
+frozen one, the harness abstains with a message and plays nothing (gate 10).
 
 ## Game count and seeds
 
@@ -66,20 +67,23 @@ nothing (gate 10).
 ## Primary metric
 
 Win rate = wins / games per level, pooled over maps, with a 95 per cent Wilson interval
-(`bots.helpers.wilson_interval`). A tie counts as a loss for the win rate; ties are counted and
-reported. A crash, timeout or disconnect counts as a loss and is reported separately. Higher is better.
+(`bots.helpers.wilson_interval`). A tie, or an Undecided result, counts as a loss for the win rate;
+both are counted and reported. A crash, timeout or disconnect counts as a loss and is reported
+separately. Higher is better.
 
 Secondary (descriptive, not tested): win rate per level per map, median game length, and the
 win-condition mix from the replay audit.
 
 ## Stopping rule
 
-Fixed N per level. Levels are played in ascending order, all 50 games of a level before the next.
+Fixed N per level. Control C1 is played first. Levels are then played in ascending order, all 50
+games of a level before the next.
 Registered early stop across levels: if a level ends with the Wilson upper bound below 0.2, the higher
 levels are not played and are recorded as not played. This assumes win rate does not rise with
 difficulty; the report states the assumption. No other look at results changes what is played.
 A harness failure (not a result) may stop the batch; a restart replays the affected level in full with
-the same seeds.
+the same seeds. The harness refuses to overwrite an existing results file, so a restart is a manual,
+logged step: the partial file is moved to `_evidence/` and named in the report.
 
 ## Controls
 
@@ -115,13 +119,17 @@ are not resolved. A larger follow-up is justified only to place L* more precisel
 ## Modes
 
 `--quick` runs offline checks with no game (C2). `--full` plays the registered batch once and writes
-`a1_macro_vs_builtin_results.csv`, one row per game: seed, map, level, start positions, result, game
-length, crash flag.
+`a1_macro_vs_builtin_results.csv`, one row per game: kind (eval or C1), seed, map, level, opponent,
+start positions, result, game length, crash flag, StarCraft II base build, python-sc2 version and bot
+commit (gate 5). `--full` refuses to run unless the title says FROZEN, StarCraft II and both maps are
+present with the frozen hashes, and the repo has no modified tracked files, so the recorded commit is
+the code that ran.
 
 ## Before freezing
 
 - Install StarCraft II and the two map packs ([SETUP.md](../../SETUP.md)); record game version and map
   hashes here.
-- Write the harness to this file (builder agent), with `--quick` passing.
+- Harness written: [a1_macro_vs_builtin.py](a1_macro_vs_builtin.py), `--quick` passing, `--full`
+  refusing while not frozen (2026-12-01).
 - Run a pre-run adversary pass (`_a1_macro_vs_builtin_preRun_adversary.md`).
 - Fill every TBD-AT-FREEZE field, change the title to FROZEN, and commit before the first game.
