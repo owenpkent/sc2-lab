@@ -1,0 +1,50 @@
+# Setup
+
+## 1. Install StarCraft II
+
+1. Install the Battle.net app from Blizzard and create a free account.
+2. Install StarCraft II from Battle.net. The free Starter Edition is enough for the bot API.
+3. Default Windows path is `C:\Program Files (x86)\StarCraft II`. If you installed elsewhere, set the
+   `SC2PATH` environment variable to the install folder (the one containing `Versions` and `Maps`):
+
+```
+setx SC2PATH "D:\Games\StarCraft II"
+```
+
+Open a new terminal afterwards. python-sc2 also finds the default path automatically.
+
+## 2. Maps
+
+python-sc2 looks for maps in `<SC2>/Maps`. Create the folder if missing.
+
+- Blizzard ladder map packs: https://github.com/Blizzard/s2client-proto#map-packs (zip files, passworded
+  with `iagreetotheeula`, which also means you accept the AI and Machine Learning License).
+- AI Arena ladder maps: https://aiarena.net (the maps page lists the current pool).
+
+Unzip so files sit at `<SC2>/Maps/<MapName>.SC2Map` (or in a subfolder; `maps.get("AcropolisLE")` searches
+subfolders). Do not commit maps to this repo.
+
+## 3. Python environment (uv)
+
+```
+uv sync                      # Python 3.12 venv, burnysc2, pytest, ruff
+uv run pytest -q             # tests, no StarCraft II needed
+uv run ruff check .          # lint
+uv run python tools/check_style.py       # style gate (no em dash, links)
+uv run python tools/run_all_checks.py    # all three
+```
+
+## 4. Play a game (needs StarCraft II)
+
+```
+uv run python scripts/run_local.py --race terran --difficulty medium --map AcropolisLE
+```
+
+Replays are saved to `replays/` (gitignored). Run one game at a time. Only play games when the
+pre-registration for the batch is committed.
+
+## 5. AI Arena
+
+`run.py` and `ladder.py` follow the AI Arena template: the ladder runs `python run.py --LadderServer ...`.
+To submit, zip the repo contents the bot needs (`run.py`, `ladder.py`, `bots/`) with `run.py` at the zip
+root, and upload on aiarena.net. Submission is Owen's decision.

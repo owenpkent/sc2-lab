@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+replays/*
+!replays/.gitkeep
+*.SC2Replay
+*.pdf
+*.pptx
+experiments/**/_cache/
+references/lectures/
+references/lectures/

@@ -1,0 +1,23 @@
+[project]
+name = "sc2-lab"
+version = "0.1.0"
+description = "StarCraft II bot research lab on python-sc2 (burnysc2)"
+requires-python = ">=3.12,<3.13"
+dependencies = ["burnysc2"]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["replays"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
