@@ -15,6 +15,74 @@ independent entailment check). Full-game agents against the built-in AI and thei
 [research/sc2-full-game-builtin.md](research/sc2-full-game-builtin.md); evaluation and reporting
 standards are in [research/marl-evaluation.md](research/marl-evaluation.md).
 
+## B1 summary: interface and first learned policy (2026-12-01)
+
+What the four claim-checked pages say about the B1 decision. Every bullet under "Sourced" is a
+rendered claim on the linked page (`[VERIFIED-AT-SOURCE]`); "Our reading" is inference, not a
+citation.
+
+### Sourced
+
+Interfaces ([sc2-full-game-builtin](research/sc2-full-game-builtin.md#interfaces)):
+
+- PySC2 gives feature layers (screen and minimap) plus non-spatial observations, and about 300
+  action functions with 13 argument types (Vinyals et al. 2017).
+- The raw API gives a list of all visible units with their properties and no visual component;
+  actions address units by id with no selection step (Vinyals et al. 2017).
+- TStarBot-X extended an early PySC2 to expose unit attributes, game status and the tech tree (Han
+  et al. 2020). AlphaStar used a camera-like interface; TStarBot-X removed the camera constraint
+  ([alphastar-league](research/alphastar-league.md)).
+
+What worked against the built-in AI ([sc2-full-game-builtin](research/sc2-full-game-builtin.md#agents-against-the-built-in-ai)):
+
+- Flat RL from scratch could not beat even the easiest built-in AI on the full game, with outcome or
+  game-score reward (Vinyals et al. 2017).
+- Every agent that did beat it used macro actions or a hierarchy: TStarBots (165 hand-designed macro
+  actions, Zerg vs Zerg, levels 1 to 10), Pang et al. 2018 and Liu et al. 2022 (macro actions mined
+  from expert replays, Protoss vs Terran on Simple64, 93 per cent at level 7, then 94 to 97 per cent
+  at levels 8 to 10 with a 3-layer hierarchy).
+- On easy levels a single policy over macro actions is almost as good as a hierarchy; at level 7 the
+  hierarchy is significantly better (Pang 2018, Liu 2022).
+- Levels 8 to 10 cheat (vision, resources, both). A strong supervised model (SCC) won 0.91 to 0.97
+  against level 7 but only 0.10 to 0.29 against Cheat Insane, out of 100 matches on Triton.
+
+Compute ([sc2-full-game-builtin](research/sc2-full-game-builtin.md#compute-and-training)):
+
+- Pang and Liu trained on one machine with 4 GPUs and 48 CPU threads; TStarBots used 3840 CPUs; the
+  TStarBot-X league used 144 V100s and 13,440 cores for 57 days.
+
+Testbeds ([smac-testbeds](research/smac-testbeds.md)):
+
+- SMAX removes the StarCraft II engine (Rutherford 2023). SMAC needs a 3.7 GB download with SC2
+  running alongside; SMAClite uses about a sixth of SMAC's memory but is slower per step in pure
+  Python (Michalski 2023).
+- In SMAC the built-in AI difficulty had no measurable effect on enemy behaviour in three tested
+  maps (Michalski 2023), so SMAC difficulty is not an opponent-pool setting.
+
+Evaluation ([marl-evaluation](research/marl-evaluation.md)):
+
+- About 10 independent runs; report the interquartile mean with 95 per cent stratified bootstrap
+  intervals and probability of improvement (Agarwal 2021, Gorsane 2022). A third of audited MARL
+  papers reported no uncertainty at all (Gorsane 2022).
+
+### Our reading (not sourced)
+
+- The evidence favours a learned controller choosing among macro actions on top of scripted
+  low-level behaviour, not a flat policy over raw actions. Our scripted Protoss macro bot is a
+  natural action layer for that.
+- Pang and Liu's setting (Protoss vs Terran, Simple64, one machine) is the closest published
+  baseline we could match on this PC; their level 7 number is the bar to report against.
+- Treat level 7 (Elite) as the top non-cheating opponent and levels 8 to 10 as a separate, harder
+  step. Our win rates use Wilson intervals per [CLAUDE.md](../CLAUDE.md); IQM and bootstrap
+  intervals apply across seeds of a learned policy.
+
+### Gaps before B1
+
+- No checked source covers python-sc2 (burnysc2): its observation and action spaces, and how it
+  maps to the raw API. Its docs are grey sources and would need a "reported by" claim.
+- Game counts, maps and races behind Liu 2022's level 8 to 10 numbers are not carried.
+- No source gives a games-per-opponent count for win-rate estimates against a fixed bot.
+
 ## Nature paper
 
 Vinyals, O., Babuschkin, I., et al. (2019). "Grandmaster level in StarCraft II

@@ -18,8 +18,9 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
   race and difficulty on a fixed map pool. Needs a prior-art sweep and a pre-registration first.
 - [ ] **A2: attack-threshold sweep.** Does the army supply threshold change win rate beyond noise?
   Multiple-comparison correction across thresholds.
-- [ ] **B1: first learned policy.** Choose the interface (python-sc2 raw API vs a gym wrapper) after the
-  sweep of prior art.
+- [ ] **B1: first learned policy.** Choose the interface (python-sc2 raw API vs a gym wrapper). Prior
+  art is summarised in [docs/prior-art.md](docs/prior-art.md#b1-summary-interface-and-first-learned-policy-2026-12-01):
+  macro actions or a hierarchy were needed in every published win against the built-in AI.
 
 ## Open: literature
 
