@@ -16,16 +16,16 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
 
 ## Candidate frames (not registered)
 
-- [ ] **A1: macro bot vs built-in difficulties.** Draft pre-registration written:
+- [ ] **A1: macro bot vs built-in difficulties.**
   [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md) (Terran levels 1 to 7, Simple64 and
-  AcropolisLE, 50 games per level). To freeze: install SC2 and maps, write the harness, pre-run
-  adversary pass, fill the TBD fields.
+  AcropolisLE, 50 games per level). Done: draft, harness, pre-run adversary pass with fixes. To do:
+  adversary re-check, install SC2 and maps, then the freeze sequence in the registration.
 - [ ] **A2: attack-threshold sweep.** Does the army supply threshold change win rate beyond noise?
   Multiple-comparison correction across thresholds.
-- [ ] **B0: SMAX calibration.** Draft pre-registration:
+- [ ] **B0: SMAX calibration.**
   [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md) (JaxMARL reference IPPO vs MAPPO,
-  all 14 SMAX scenarios, 10 seeds, held-out evaluation). To freeze: vendor trainers and harness,
-  adversary pass, pilot when the GPU is free.
+  all 14 SMAX scenarios, 10 seeds). Done: draft, vendored trainers, harness, hook validation, pre-run
+  adversary pass with fixes. To do: adversary re-check, pilot when the GPU is free, then freeze.
 - [ ] **B1: first learned policy.** Choose the interface (python-sc2 raw API vs a gym wrapper). Prior
   art is summarised in [docs/prior-art.md](docs/prior-art.md#b1-summary-interface-and-first-learned-policy-2026-12-01):
   macro actions or a hierarchy were needed in every published win against the built-in AI.
@@ -44,7 +44,7 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
   gaps are in each page's open questions.
 - [x] Ran `smac-testbeds`: [92 checked claims](docs/research/smac-testbeds.md) on SMAC, SMACv2, SMAX,
   SMAClite, MAPPO on SMAC, SMAC+, HLSMAC and StarCraft+.
-- [x] Ran `sc2-full-game-builtin`: [45 checked claims](docs/research/sc2-full-game-builtin.md) on
+- [x] Ran `sc2-full-game-builtin`: [48 checked claims](docs/research/sc2-full-game-builtin.md) on
   SC2LE, TStarBots, Pang 2018, Liu 2022, TStarBot-X and SCC against the built-in AI.
 - [x] Ran `marl-evaluation`: [35 checked claims](docs/research/marl-evaluation.md) from Agarwal 2021,
   Gorsane 2022 and Singh 2023.

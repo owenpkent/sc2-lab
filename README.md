@@ -6,19 +6,21 @@ from `quant-research`, which was ported from the original Zeta process (see [OPE
 
 ## Status
 
-Scaffold. StarCraft II is not installed yet and no games have been played. Included: a minimal Protoss
+Scaffold, literature and two pre-registered experiments not yet run. StarCraft II is not installed
+yet and no games have been played; SMAX (JAX) runs on the GPU inside WSL. Included: a minimal Protoss
 macro bot ([bots/protoss_macro.py](bots/protoss_macro.py)), a local runner
-([scripts/run_local.py](scripts/run_local.py)), an AI Arena entry (`run.py`, `ladder.py`), and the
-process files ([CLAUDE.md](CLAUDE.md), [PHASE_STATE.md](PHASE_STATE.md), [TODO.md](TODO.md),
+([scripts/run_local.py](scripts/run_local.py)), an AI Arena entry (`run.py`, `ladder.py`), two draft
+experiments with harnesses and adversary reports ([experiments/README.md](experiments/README.md)),
+and the process files ([CLAUDE.md](CLAUDE.md), [PHASE_STATE.md](PHASE_STATE.md), [TODO.md](TODO.md),
 [experiments/LEARNINGS.md](experiments/LEARNINGS.md)).
 
 Literature questions run through a claim-checked research pipeline adapted from the author's synapse
 repo ([research/README.md](research/README.md)): sources from arXiv, OpenAlex, Crossref and Semantic
 Scholar are cached, every claim carries a verbatim quote that is checked mechanically, a second agent
 judges whether the quote supports the claim, and the page in `docs/research/` is generated. Pages so
-far: [AlphaStar league training](docs/research/alphastar-league.md) (83 claims) and
+far: [AlphaStar league training](docs/research/alphastar-league.md) (83 claims),
 [SMAC, SMACv2 and SMAX](docs/research/smac-testbeds.md) (92 claims),
-[full-game agents against the built-in AI](docs/research/sc2-full-game-builtin.md) (45 claims) and
+[full-game agents against the built-in AI](docs/research/sc2-full-game-builtin.md) (48 claims) and
 [evaluation protocols for RL and MARL](docs/research/marl-evaluation.md) (35 claims). Semantic Scholar needs a free
 key in a gitignored `.env` (see [SETUP.md](SETUP.md)). Verified AlphaStar notes are in
 [docs/prior-art.md](docs/prior-art.md), and a catalog of existing code, data and courses is in
