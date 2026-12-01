@@ -46,8 +46,12 @@ def main(argv):
     sub.add_parser("fetch").add_argument("question")
     p = sub.add_parser("add")
     p.add_argument("slug")
-    p.add_argument("ref", help="arxiv:<id>, doi:<doi>, a URL, or pdf:<path> with --as")
-    p.add_argument("--as", dest="as_ref", help="identity for pdf: (doi:<doi> or arxiv:<id>)")
+    p.add_argument("ref", help="arxiv:<id>, doi:<doi>, a URL, pdf:<path> or supp:<path> with --as")
+    p.add_argument(
+        "--as",
+        dest="as_ref",
+        help="identity for pdf: (doi:<doi> or arxiv:<id>); for supp: the cached doc id",
+    )
     p = sub.add_parser("show")
     p.add_argument("doc_id")
     p.add_argument("--find")

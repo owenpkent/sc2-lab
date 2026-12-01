@@ -105,6 +105,10 @@ answers HTTP 429. With a free key, put `S2_API_KEY=<key>` in a `.env` file at th
 it, never paste it in chat; `fetch` sends it as `x-api-key`. Request one at
 https://www.semanticscholar.org/product/api#api-key-form.
 
+## Supplementary files
+
+For a paper's supplementary text (pseudocode, a plain-text appendix): `add <slug> supp:<path> --as <doc id>`, where the doc id is the paper already cached as full text (for example `doi:10.1038/s41586-019-1724-z`). The file is appended to that doc after a `[supplementary file <name>]` line, so a claim quotes it under the paper's own id, tier and DOI. Only the base name is stored; keep the publisher's file name. Appending the same file twice is refused. Unpack archives in a scratch folder and never run code from them. Do not keep replays or other data files from a supplement.
+
 ## Local PDFs
 
 For a paper you hold as a file (an author manuscript, say): `add <slug> pdf:<path> --as doi:<doi>` or `--as arxiv:<id>`. The text is extracted with pypdf, one paragraph per line with a `[page N]` line before each page. The doc is stored under the DOI or arXiv id given to `--as`, never under the local path, and the path is not written to any tracked file (run records, reading lists, rendered pages). Keep the PDFs in `research/pdfs/`, which is gitignored. A PDF with no text layer is refused: read page images yourself and keep the notes outside the claims workflow, because `verify` can only check quotes against cached text.

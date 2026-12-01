@@ -699,10 +699,45 @@ def pdf_doc(path, as_ref):
     return doc
 
 
-def add(slug, ref, as_ref=None):
+def add_supplement(slug, path, as_ref):
+    """Append a local supplementary text file (pseudocode, a text appendix) to the cached
+    full-text doc `as_ref`, after a `[supplementary file <name>]` marker line. The doc keeps
+    its id, tier and DOI, so claims can quote the supplement under the paper's own identity.
+    Only the file's base name is stored (name it as the publisher does); the path goes no
+    further. Refuses a doc that is missing or not full text, and a file already appended."""
+    if not as_ref:
+        raise SystemExit("supp: needs --as <doc id> naming the cached paper it belongs to")
+    did = as_ref.strip()
+    d = get_doc(did)
+    if not d:
+        raise SystemExit(f"not in cache: {did}; add the paper itself first")
+    if d["text_kind"] != "fulltext":
+        raise SystemExit(f"{did} is {d['text_kind']}, not fulltext; add its full text first")
+    p = Path(path)
+    marker = f"[supplementary file {p.name}]"
+    if marker in d["text"]:
+        raise SystemExit(f"{p.name} is already appended to {did}")
+    body = p.read_text(encoding="utf-8").replace("\r\n", "\n").strip()
+    if _thin(body):
+        raise SystemExit("the file has no text (or almost none); nothing stored")
+    text = f"{d['text']}\n{marker}\n{body}"
+    slugs = set(filter(None, (d["slug"] or "").split(","))) | {slug}
     con = connect()
+    con.execute(
+        "UPDATE research_docs SET text = ?, sha256 = ?, slug = ? WHERE id = ?",
+        (text, hashlib.sha256(text.encode("utf-8")).hexdigest(), ",".join(sorted(slugs)), did),
+    )
+    con.commit()
+    write_reading_list(con, slug)
+    print(f"appended: {marker} to {did} [{d['tier']}/fulltext] {d['title']}")
+
+
+def add(slug, ref, as_ref=None):
     ref = ref.strip()
     kind, _, val = ref.partition(":")
+    if kind == "supp":
+        return add_supplement(slug, val, as_ref)
+    con = connect()
     if ref.startswith("http"):
         doc = add_page(ref)
     elif kind == "arxiv":

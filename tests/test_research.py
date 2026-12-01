@@ -410,3 +410,33 @@ def test_env_value_reads_dotenv_and_env_wins(tmp_path, monkeypatch):
     assert fetch.env_value("S2_TEST_KEY", tmp_path / "nope") is None
     monkeypatch.setenv("S2_TEST_KEY", "fromenv")
     assert fetch.env_value("S2_TEST_KEY", p) == "fromenv"
+
+
+def test_supp_appends_to_cached_fulltext(env, capsys):
+    put("doi:10.1/x", url="https://doi.org/10.1/x", doi="10.1/x")
+    secret = env / "owen_private_dir" / "rl.py"
+    secret.parent.mkdir()
+    code = "def pfsp(win_rates, weighting='squared'):\n    pass\n" * 20
+    secret.write_text(code, encoding="utf-8")
+    fetch.add("q2", f"supp:{secret}", "doi:10.1/x")
+    doc = fetch.get_doc("doi:10.1/x")
+    assert doc["text"].startswith(PAPER.rstrip("\n")[:20])
+    assert "[supplementary file rl.py]" in doc["text"] and "def pfsp" in doc["text"]
+    assert "owen_private_dir" not in " ".join(str(v) for v in doc.values())
+    assert set(doc["slug"].split(",")) == {"q", "q2"}
+    with pytest.raises(SystemExit, match="already appended"):
+        fetch.add("q2", f"supp:{secret}", "doi:10.1/x")
+    capsys.readouterr()
+
+
+def test_supp_refuses_missing_or_abstract_doc(env):
+    f = env / "a.txt"
+    f.write_text("x " * 400, encoding="utf-8")
+    with pytest.raises(SystemExit, match="--as"):
+        fetch.add("q", f"supp:{f}")
+    with pytest.raises(SystemExit, match="not in cache"):
+        fetch.add("q", f"supp:{f}", "doi:10.9/none")
+    doc = fetch.make_doc("doi:10.2/y", "test", "primary", "abstract", "short", doi="10.2/y")
+    fetch.store(fetch.connect(), doc, "q")
+    with pytest.raises(SystemExit, match="not fulltext"):
+        fetch.add("q", f"supp:{f}", "doi:10.2/y")
