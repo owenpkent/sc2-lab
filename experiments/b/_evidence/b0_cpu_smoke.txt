@@ -1,0 +1,9 @@
+wandb: WARNING Changes to your `wandb` environment variables will be ignored because your `wandb` session has already started. For more information on how to modify your settings with `wandb.init()` arguments, please refer to https://wandb.me/wandb-init.
+wandb: WARNING Changes to your `wandb` environment variables will be ignored because your `wandb` session has already started. For more information on how to modify your settings with `wandb.init()` arguments, please refer to https://wandb.me/wandb-init.
+backend: cpu [CpuDevice(id=0)]
+Importing submoduled environments...
+Submoduled environments not found. Skipping import.
+SMOKE ippo {'method': 'ippo', 'scenario': '3m', 'training_seed': 1000, 'evaluation_key': 999999, 'win_rate': 0.0, 'episodes': 8, 'crash_nan_flag': 'ok', 'wallclock_s': 12.03, 'train_win_rate_last': 0.0, 'jax_version': '0.12.1', 'jaxlib_version': '0.12.1', 'jaxmarl_version': '0.2.0', 'flax_version': '0.12.12', 'commit': '1325452a24a0a81e8ce4cd4310561d181bcddcfe'}
+SMOKE mappo {'method': 'mappo', 'scenario': '3m', 'training_seed': 1000, 'evaluation_key': 999999, 'win_rate': 0.0, 'episodes': 8, 'crash_nan_flag': 'ok', 'wallclock_s': 12.64, 'train_win_rate_last': 0.0, 'jax_version': '0.12.1', 'jaxlib_version': '0.12.1', 'jaxmarl_version': '0.2.0', 'flax_version': '0.12.12', 'commit': '1325452a24a0a81e8ce4cd4310561d181bcddcfe'}
+SMOKE random {'method': 'random', 'scenario': '3m', 'training_seed': -1, 'evaluation_key': 999999, 'win_rate': 0.0, 'episodes': 8, 'crash_nan_flag': 'ok', 'wallclock_s': 3.58, 'train_win_rate_last': '', 'jax_version': '0.12.1', 'jaxlib_version': '0.12.1', 'jaxmarl_version': '0.2.0', 'flax_version': '0.12.12', 'commit': '1325452a24a0a81e8ce4cd4310561d181bcddcfe'}
+(smoke only: tiny budget, not a result, nothing written to the results file)

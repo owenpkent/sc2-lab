@@ -17,7 +17,7 @@ pythonpath = ["."]
 
 [tool.ruff]
 line-length = 100
-extend-exclude = ["replays"]
+extend-exclude = ["replays", "experiments/b/vendor"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "W"]

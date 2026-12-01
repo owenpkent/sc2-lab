@@ -2,9 +2,9 @@
 
 Status: PLANNED. Drafted 2026-12-01, before StarCraft II is installed. Revised 2026-12-01 after the
 pre-run adversary pass ([_a1_macro_vs_builtin_preRun_adversary.md](_a1_macro_vs_builtin_preRun_adversary.md)).
-To freeze: fill every TBD-AT-FREEZE value under "Frozen values", change the title line to exactly
+To freeze: fill every placeholder value under "Frozen values", change the title line to exactly
 `# A1: macro_vs_builtin. PRE-REGISTRATION (FROZEN YYYY-MM-DD)`, and commit, before the first
-evaluation game. The harness refuses to play while any TBD-AT-FREEZE remains or the title does not
+evaluation game. The harness refuses to play while any placeholder remains or the title does not
 match. After freezing, changes are dated amendments only.
 
 ## Frozen values
@@ -166,7 +166,7 @@ are not resolved. A larger follow-up is justified only to place L* more precisel
   version and bot commit (gate 5).
 
 Both game modes refuse to run unless StarCraft II and both maps are present with the frozen hashes,
-no TBD-AT-FREEZE remains, and the freeze-commit check passes; `--full` also requires the FROZEN title
+no placeholder remains, and the freeze-commit check passes; `--full` also requires the FROZEN title
 and the D0 evidence file.
 
 ## Freeze sequence

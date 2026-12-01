@@ -21,3 +21,5 @@
 *.mp4        binary
 *.SC2Replay  binary
 *.SC2Map     binary
+# Vendored upstream files: byte-identical, no line-ending conversion
+experiments/b/vendor/** -text

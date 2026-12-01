@@ -5,6 +5,8 @@
 #   pre-commit run --all-files
 # A detected secret blocks the commit or push. False positives go in
 # .gitleaksignore.
+# Vendored upstream code is kept byte-identical (sha256 in its README); never rewrite it.
+exclude: ^experiments/b/vendor/
 
 repos:
   - repo: https://github.com/gitleaks/gitleaks

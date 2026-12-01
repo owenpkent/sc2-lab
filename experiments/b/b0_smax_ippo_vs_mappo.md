@@ -2,7 +2,7 @@
 
 Status: PLANNED. Drafted 2026-12-01. A calibration experiment for track B: it checks that our SMAX
 pipeline trains, evaluates and reports learned policies to the registered standard before any new
-method is tried. Not frozen: fill every TBD-AT-FREEZE under "Frozen values", set the title to
+method is tried. Not frozen: fill every placeholder under "Frozen values", set the title to
 `(FROZEN YYYY-MM-DD)` and commit before the first evaluation-seed training run. Afterwards, dated
 amendments only.
 
@@ -14,7 +14,8 @@ amendments only.
   `config/ippo_rnn_smax.yaml`; `baselines/MAPPO/mappo_rnn_smax.py` with
   `config/mappo_homogenous_rnn_smax.yaml`)
 - Python packages (WSL venv `~/venvs/marl`): jax and jaxlib 0.12.1, jaxmarl 0.2.0, flax 0.12.12;
-  full `uv pip freeze` hash TBD-AT-FREEZE
+  plus rliable, distrax, hydra-core, omegaconf, wandb, and pandas pinned at 2.3.3 (rliable's
+  dependency arch does not import on pandas 3); full `uv pip freeze` hash TBD-AT-FREEZE
 - GPU and driver: NVIDIA GeForce RTX 5090, driver 621.14 (WSL 2); confirmed TBD-AT-FREEZE
 - Pilot wall-clock per run (from P0): TBD-AT-FREEZE
 
@@ -49,7 +50,9 @@ Primary quantity: the average probability of improvement P(MAPPO > IPPO) across 
 - MAPPO: `mappo_rnn_smax.py` with `mappo_homogenous_rnn_smax.yaml`, the same rule.
 - Both: `TOTAL_TIMESTEPS` 1e7, `NUM_ENVS` 128, `NUM_STEPS` 128, env `HeuristicEnemySMAX` with
   `see_enemy_actions: True`, `walls_cause_death: True`, `attack_mode: closest`, WandB disabled.
-- Baseline control: a uniform random policy (C1). Configurations tried: 2 (no tuning, before or
+  The last training-time win rate is written to the results file (`train_win_rate_last`) for
+  reference only; it is not the result.
+- Baseline control: a policy choosing uniformly among each agent's available actions (C1). Configurations tried: 2 (no tuning, before or
   after).
 
 The two trainer files are vendored into `experiments/b/vendor/jaxmarl_3f4f3d3/` with their licence
@@ -69,14 +72,16 @@ If a scenario name is missing from the installed package, the harness abstains (
 - Runs: 2 methods x 14 scenarios x 10 training seeds = 280 runs, 10 seeds per cell as in the
   Gorsane et al. 2022 protocol default.
 - Training seeds: 0 to 9. Pilot seeds (P0): 100 and 101. Evaluation keys: 10000 + run index, used only
-  for the final evaluation. The ranges never overlap.
+  for the final evaluation. Random-policy keys (C1): 20000 + scenario index. Pilot evaluation keys:
+  30000 and up. The ranges never overlap.
 - Final evaluation (gate 6): after training, each run's final parameters play 1024 episodes against
   the heuristic enemy with the run's evaluation key, sampling actions from the policy as in training.
   The evaluation set is touched once. A run's score is its share of episodes won
   (`returned_won_episode`). Training-time win rates are logged but are not the result.
 - Runs execute one at a time (seeds of one cell may be vectorised inside one process), with
-  `XLA_PYTHON_CLIENT_PREALLOCATE=false` and a GPU memory fraction set at freeze, and only when Owen
-  says the GPU is free.
+  `XLA_PYTHON_CLIENT_PREALLOCATE=false` and a GPU memory fraction given on the command line and recorded
+  per run (it limits memory, not results), and only when Owen says the GPU is free; the harness's
+  game modes require an explicit `--gpu-free-confirmed` flag.
 
 ## Primary metric
 
@@ -124,7 +129,8 @@ significance.
 
 ## Kill criteria (any one ends the experiment)
 
-- K1. More than 5 per cent of runs crash or produce NaN: result not interpretable.
+- K1. More than 5 per cent of runs crash or produce NaN after up to 2 restarts with the same seed:
+  result not interpretable. Restarts are logged; only final failures count toward K1.
 - K2. Both methods fail to beat the random policy (C1) on more than half of the scenarios: the
   pipeline is suspect, not the methods.
 - K3. The exploit audit finds that most wins on the audited scenario come from enemies dying to walls:
@@ -141,7 +147,7 @@ separate algorithm from hyperparameters (both methods on a shared config), not t
 
 - `--quick`: offline checks (C2), no GPU.
 - `--pilot`: P0 and C3 only.
-- `--full`: C1 and the 280 registered runs; refuses unless the title is FROZEN, no TBD-AT-FREEZE
+- `--full`: C1 and the 280 registered runs; refuses unless the title is FROZEN, no placeholder
   remains, the vendored trainers match the frozen source commit, and the pilot evidence exists.
   Writes `b0_smax_ippo_vs_mappo_results.csv`, one row per run: method, scenario, training seed,
   evaluation key, final win rate, episodes, crash or NaN flag, wall-clock, package versions, commit.

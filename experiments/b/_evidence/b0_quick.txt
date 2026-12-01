@@ -1,0 +1,5 @@
+PoI: ours 0.657857 [0.5957, 0.7193]  rliable 0.657857 [0.5950, 0.7171]
+IQM: ours 0.524752 [0.4940, 0.5547]  rliable 0.524752 [0.4943, 0.5546]
+vendor check: OK
+freeze gate today: 3 reasons to refuse --full (expected while a draft)
+quick: all checks passed
