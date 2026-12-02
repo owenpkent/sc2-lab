@@ -41,13 +41,14 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
   ([addendum](notes/sweeps/replay_data_2026-12-01.md)): the key in `.env` works, version 4.9.2
   lists 107 packs with data (34.24 GB), one pack of 10,000 replays was downloaded, indexed and
   one replay played back on the 4.9.2 build.
-- [ ] All 107 version 4.9.2 packs: downloaded 2026-12-02 into `~/replays/4.9.2/_zips` in WSL
-  (107 of 107, 34,243,072,943 bytes, each matching its listed size; `fetch.sh`). Then unpack, index every replay by version, MMR, race, result and
-  length, and track the summary. The AlphaStar Unplugged `train` and `test` lists are in
-  `~/replays/unplugged_lists/` (169,757 train and 2,254 test replays for 4.9.2), so the held-out
-  split is the published one.
-- [ ] The 538 version 4.9.1 replays in the trial pack need the 4.9.1 Linux build (3.6 GB) to play
-  back; decide after the full index shows how many there are.
+- [x] All 107 version 4.9.2 packs downloaded, unpacked and indexed, 2026-12-02
+  ([evidence](notes/sweeps/_evidence/replay_index_4.9.2_full_2026-12-02.txt)): 928,214 replays
+  (67.5 GB) in `~/replays/4.9.2/replays`, index at `~/replays/4.9.2/index.csv` in WSL, untracked.
+  Every 4.9.2 replay in the AlphaStar Unplugged lists is on disk (169,757 train, 2,254 test), so
+  the held-out split is the published one. Both MMRs at or above 4500: 46,488 replays.
+- [ ] Look at the 7 replays whose metadata does not parse.
+- [ ] The 689 version 4.9.1 and 2,523 version 4.9.3 replays in the 4.9.2 packs need other Linux
+  builds to play back; decide whether they are worth it (they are 0.3 percent of the replays).
 
 ## Target: Grandmaster strength (Owen, 2026-12-01)
 

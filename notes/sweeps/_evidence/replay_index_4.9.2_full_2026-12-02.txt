@@ -1,0 +1,55 @@
+Full download, unpack and index of Blizzard's version 4.9.2 replay packs, 2026-12-02.
+
+Download: all 107 packs with data from the replay API listing (packs.tsv, see
+replay_api_trial_4.9.2_2026-12-01.txt), fetched one at a time with resumable curl into
+~/replays/4.9.2/_zips in WSL (fetch.sh). Result line:
+FINISHED packs=107 ok=107 bad=0 total_bytes=34243072943
+(the size listing summed Content-Length to 34,243,062,727; the 10,216 byte gap is fetch.sh,
+packs.tsv and progress.txt, which sit in the same directory and are counted by du -sb.)
+Each pack's size on disk equals its listed Content-Length.
+
+Unpack: unpack_4.9.2.sh (sha256 f7df9e7c3a319807b33cf3bc85aa4b244eaf637726f67ec23c12dcb44a8c9427),
+Info-ZIP UnZip 6.00, 4 packs at a time at nice 10, into one flat directory, never overwriting
+(unzip -n). Result line:
+UNPACKED packs_done=107 files=928214 bytes=67468400769
+The pack member lists hold 940,840 entries for 928,214 distinct names: 9,161 names appear in
+more than one pack (12,626 extra entries). Read from the zip central directories (no
+decryption), every repeated name has the same CRC-32 and size in every pack, so keeping one
+copy loses nothing. Replay names are not the sha256 of the file bytes (checked on three files).
+
+Index: replay_index_full.py (sha256 of the version run
+3cbf2ae89ecea2d25a3b7f23faa9b1c60ba89a9d5a635e1314234ec1a02970d5), engine-free, mpyq 0.2.5 on
+each replay's replay.gamemetadata.json, 4 worker processes; an MMR that is missing, zero or
+negative counts as missing. Output, verbatim:
+
+pack member entries 940840 distinct names 928214 names in more than one pack 9161
+files on disk 928214 indexed 928207 not indexed {'ValueError': 7} seconds 234
+versions {'4.9.2.74741': 924995, '4.9.3.75025': 2523, '4.9.1.74456': 689}
+unplugged split of indexed {'none': 756196, 'train': 169757, 'test': 2246, 'debug': 8} | 4.9.2 list entries {'train': 169757, 'test': 2246, 'debug': 8} | list entries not on disk 0
+both players have MMR 676068 at least one missing 252139
+both MMR >= 3500: 210354 | at least one >= 3500 : 247402
+both MMR >= 4000: 108900 | at least one >= 4000 : 136956
+both MMR >= 4500: 46488 | at least one >= 4500 : 67247
+both MMR >= 5000: 18093 | at least one >= 5000 : 29122
+both MMR >= 5500: 6261 | at least one >= 5500 : 11110
+both MMR >= 6000: 2025 | at least one >= 6000 : 4160
+player MMR min 243 p10 2388 median 3149 p90 4401 p99 5632 max 7160 mean 3291
+matchups {'ProtvTerr': 222181, 'TerrvZerg': 208585, 'ProtvZerg': 171271, 'TerrvTerr': 144220, 'ProtvProt': 91960, 'ZergvZerg': 89990}
+duration (metadata seconds) p10 11 median 787 p90 1671
+maps {'Kairos Junction LE': 54883, 'Acropolis LE': 54859, 'New Repugnancy LE': 51681, '凯罗斯中转站-天梯版': 51607, '滨海卫城-天梯版': 50541, 'Cyber Forest LE': 50351, "King's Cove LE": 49077, '宿怨战场-天梯版': 48005, '赛博森林-天梯版': 46649, 'Thunderbird LE': 44699, '国王藏宝地-天梯版': 42774, '雷鸟-天梯版': 39370}
+results {'Loss/Win': 462507, 'Win/Loss': 461046, 'Undecided/Undecided': 4507, 'Tie/Tie': 147}
+games with a Prot player and both MMR: 349328 | both >= 4500: 25647 | both >= 4500 and train split: 22057
+games with a Terr player and both MMR: 417752 | both >= 4500: 25491 | both >= 4500 and train split: 22030
+games with a Zerg player and both MMR: 346118 | both >= 4500: 25893 | both >= 4500 and train split: 22366
+
+Correction after the run: the 8 debug rows of the AlphaStar Unplugged lists for 4.9.2 are all
+also in the test list (train and test share no hash; test and debug share 8). The script let the
+debug label overwrite test for those 8, so in the index they were relabelled test: the split
+column now reads none 756,196, train 169,757, test 2,254, matching the published lists. The
+script was amended the same way (sha256 7f1ea703352baf80bb97ad24fd0a233a7742890437644139493a1162aa005b00).
+Index file ~/replays/4.9.2/index.csv (untracked, 165 MB, 928,207 rows), sha256 after the
+relabel b179b5a79562fce436812003d58dfa91614b495c84786d67dfc687f5b5e126ea.
+
+Not yet looked at: the 7 replays whose metadata did not parse (ValueError); the 2,523 replays
+that report version 4.9.3.75025 and the 689 that report 4.9.1.74456 although they came in 4.9.2
+packs (they need other game builds to play back).

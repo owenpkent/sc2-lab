@@ -38,7 +38,7 @@ game build are on disk at `~/StarCraftII-3.16.1`; one replay has been played bac
 raw protocol and the pack is indexed by MMR
 ([parsing sweep](notes/sweeps/replay_parsing_2026-12-01.md)). Blizzard's replay API works with
 Owen's developer key: version 4.9.2 lists 107 packs with data (34 GB), a trial pack of 10,000
-replays is indexed and one replay played back on the 4.9.2 build, and all 107 packs are on disk (2026-12-02); a replay-data sweep
+replays is indexed and one replay played back on the 4.9.2 build, and all 107 packs are on disk, unpacked and indexed (2026-12-02: 928,214 replays, every 4.9.2 replay of the AlphaStar Unplugged train and test lists among them); a replay-data sweep
 ([notes/sweeps/](notes/sweeps/replay_data_2026-12-01.md)) sizes the human replay sources.
 
 Two frames are drafted, harnessed and through a pre-run adversary pass (both PASS_WITH_FIXES, fixes

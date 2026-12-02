@@ -205,6 +205,23 @@ version and a replay hash. This closes the gap "replay count per set".
 - So the held-out split can be the published one, not one of our own: train on listed train
   replays, evaluate on listed test replays, and results stay comparable with the paper's setup.
 
+## Addendum (2026-12-02): all 107 version 4.9.2 packs downloaded, unpacked and indexed
+
+Evidence: [replay_index_4.9.2_full_2026-12-02.txt](_evidence/replay_index_4.9.2_full_2026-12-02.txt).
+
+- 107 of 107 packs (34.24 GB) are on disk in WSL, each at its listed size; unpacked they are
+  928,214 distinct replays (67.5 GB). 9,161 replays are in more than one pack, always with the
+  same CRC and size.
+- 928,207 replays are indexed by version, map, length, race, MMR, APM and result, with their
+  pack and their AlphaStar Unplugged split; 7 have metadata that does not parse.
+- Every 4.9.2 replay in the published lists is on disk: 169,757 train and 2,254 test (the 8
+  debug replays are a subset of test). 756,196 replays are in neither list.
+- Both players have an MMR in 676,068 replays; both are at or above 3500 in 210,354, 4500 in
+  46,488, 5000 in 18,093 and 6000 in 2,025. Player MMR median 3149, p99 5632, max 7160.
+- Games with a Protoss player where both MMRs are at or above 4500: 25,647, of them 22,057 in the
+  train list. Terran and Zerg are about the same (25,491 and 25,893).
+- 2,523 replays report version 4.9.3 and 689 report 4.9.1, so they need other builds to play back.
+
 ## Confabulation catches
 
 One. A web search result summary said MSC "is built on ... the replay pack of about 800,000 matches". The
