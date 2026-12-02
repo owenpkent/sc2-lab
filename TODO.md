@@ -29,7 +29,7 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
   [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md) (JaxMARL reference IPPO vs MAPPO,
   all 14 SMAX scenarios, 10 seeds). Done: draft, vendored trainers, harness, hook validation, pre-run
   adversary pass with fixes, re-check (PASS_WITH_FIXES), its eight blocking fixes, CPU evidence
-  at `d7fc237`. To do: pilot when the GPU is free (it now includes the memory probe), then freeze.
+  at `bbba934`. To do: pilot when the GPU is free (it now includes the memory probe), then freeze.
 - [ ] **B1: does learning when to attack beat the best fixed threshold?** Candidate: the macro
   bot with the attack decision learned; everything else (production, unit control) identical to
   the baseline. Baseline: the same bot with the A2 threshold. Both frozen before evaluation.
@@ -74,7 +74,7 @@ marked "design call" are choices made in the main loop, for Owen to overrule.
   harness failure. Median game length and wins within 15 minutes are now computed. The C3 audit
   table has a tracked home and a one-line rubric.
 - [x] **B0-R1:** `--hook-validate`, `--cpu-smoke` and `--quick` re-run in the WSL venv on CPU at
-  commit `d7fc237` (after the review fixes below); each evidence file names its commit. Re-run them if code under
+  commit `bbba934` (after the review fixes below); each evidence file names its commit. Re-run them if code under
   `experiments/b` changes before the pilot (the gate refuses otherwise).
 - [x] **B0-R2:** hook validation is a gate: `--pilot` and `--full` refuse without a passing file
   recorded at the same code.
@@ -100,6 +100,11 @@ marked "design call" are choices made in the main loop, for Owen to overrule.
   a logged step; `--full` needs at least the memory fraction the M0 probe passed at; every
   pilot attempt is kept under a `prev` name; a fresh A1 batch rotates the earlier batch's
   restart log.
+- [x] A second review of pull request 4 found five more defects in those fixes (a write cut
+  between CR and LF, an unreadable stale sidecar stopping the summary, an unplanned game
+  accepted when it also failed the ping rule, a Versions folder the launcher cannot resolve,
+  pilot evidence lost on a missing dependency). All five are fixed; each regression test was
+  run against the old code and failed there.
 - [ ] Non-blocking items from both reports (A1 5 to 10, B0 R9 to R12) are open; see the reports.
 - [ ] A short adversary pass on these fixes before either freeze.
 
