@@ -25,9 +25,15 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
 - [ ] **Step 3: level 10** (CheatInsane). Published hybrids (scripted macro, learned decisions)
   have done it ([sc2-full-game-builtin](docs/research/sc2-full-game-builtin.md)).
 - [ ] **Step 4: the top tier of the AI Arena ladder.** Any submission is Owen's decision.
-- [ ] **Step 5: a human-referenced check.** What this can be is the subject of the research
-  question `gm-reduced-compute` (strongest human-level results below AlphaStar's compute, and how
-  ladder bots compare with humans). Define the step from its page, not before.
+- [ ] **Step 5: a human-referenced check.** From
+  [gm-reduced-compute](docs/research/gm-reduced-compute.md): no agent below AlphaStar's compute has
+  an official rank; all three such papers used invited Master, Grandmaster or professional players,
+  on one race and one map, after 50 or more days on a GPU cluster. No source reports a
+  Grandmaster-level result from one machine, or how ladder bots fare against humans. So this step
+  would be invited-player matches, designed when step 4 is reached.
+- [ ] Re-run `fetch` for `gm-reduced-compute` when the arXiv API answers again (HTTP 403 on every
+  request on 2026-12-01); its eight arXiv seeds returned nothing, and the papers cited were already
+  in the cache or came through OpenAlex and Semantic Scholar.
 
 ## Candidate frames (not registered)
 

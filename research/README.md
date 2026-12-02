@@ -87,6 +87,21 @@ narrowed 4 claims to the method the quote names, and merged one duplicate. The r
 16. 83 claims render. For code, brief the extractor to start every quote at the enclosing def or
 class line.
 
+**gm-reduced-compute (2026-12-01).** 31 documents cached (9 full text, 5 web pages). The arXiv
+API answered HTTP 403 to every request all session, so the eight arXiv seeds returned nothing and
+`add arxiv:` could not be used; the papers cited were already cached or came through OpenAlex and
+Semantic Scholar. 65 claims extracted; the checker failed 11 (17 per cent), every one a label
+outside the quote (seven were a location word such as "in their abstract" or "in a footnote", the
+rest a system name or an expansion). Its report said 12; count from the file, not from the
+report. The orchestrator sent back 2 more (an antecedent outside the quote, a quote starting
+mid-sentence). Repair narrowed 11 claims and widened 2 quotes; the re-check failed 2 of the 13 (a
+subject in the sentence before the quote, a comparator the quote never names) and agreed with all
+14 audited passes. Those 2 were deleted and recorded as open questions. 63 claims render. The
+repair agent removed the stale `entailed_for` lines from the claims it touched with a script;
+`verify` would have cleared them anyway and the file state was checked afterwards, but brief the
+repair agent to leave that field alone. For the extraction brief: forbid location words ("in
+their abstract", "in the appendix") in a claim unless the quote shows them.
+
 **smac-testbeds (2026-11-30).** 23 documents cached (5 full text). 52 claims; 9 failed entailment
 on first pass (17 per cent), again mostly unstated specifics and quotes missing their antecedent.
 The orchestrator sent five borderline passes back too. All 14 were repaired by widening or

@@ -86,6 +86,48 @@ Evaluation ([marl-evaluation](research/marl-evaluation.md)):
 - Game counts, maps and races behind Liu 2022's level 8 to 10 numbers are not carried.
 - No source gives a games-per-opponent count for win-rate estimates against a fixed bot.
 
+## Grandmaster target: what less compute has reached (2026-12-01)
+
+Owen's long-term target is Grandmaster strength. Every claim below is rendered in
+[gm-reduced-compute](research/gm-reduced-compute.md) (63 claims), unless marked as our reading.
+
+### Sourced
+
+- AlphaStar Final was rated at Grandmaster level for all three races on Battle.net, with each
+  agent trained on 32 third-generation TPUs over 44 days (Vinyals 2019).
+- Three later agents report human-level results with less compute, each for one race on one map
+  and none with an official Battle.net rank:
+  - TStarBot-X (Han 2020), Zerg versus Zerg on Kairos Junction: 11:0 and 13:0 against two Master
+    players, 7:0 and 4:1 against two Grandmaster players, after 57 days on 144 V100 GPUs and
+    13,440 CPU cores. The authors say they cannot place it at an official level.
+  - SCC (Wang 2020), Terran versus Terran on Triton: 3:2 and 5:0 against two GrandMaster-tier
+    players and 2:0 in each of two best-of-three matches against professionals; the first main
+    agent trained for about 58 days. Its hardware is not stated in a quotable passage.
+  - Huang 2023 (Protoss versus Protoss on Kairos Junction): a win rate of no less than 50 per cent
+    over 20 matches against each of three professionals after 50 days of league training, on 64
+    V100 GPUs and 4600 CPU cores for a single training agent.
+- Imitation alone: AlphaStar Supervised reached an average rating of 3,699, above 84 per cent of
+  players (Vinyals 2019). Offline reinforcement learning on the same kind of data beats the
+  published behaviour cloning agent 90 per cent of the time but stays far from AlphaStar Final
+  (Mathieu 2023), and it has no human-referenced result.
+- Han 2020 state that with orders of less computation a faithful reimplementation of AlphaStar's
+  methods cannot succeed.
+- The only human anchor for the built-in AI is informal: Sun 2018 cite forum discussions that put
+  level 10 at Platinum to Diamond.
+
+### Our reading (not sourced)
+
+- No cached source reports a Grandmaster-level result from a single machine. The smallest
+  human-level setup above is a cluster of 64 data-centre GPUs for one training agent, running for
+  50 days. One desktop GPU is outside everything published here, so this target has no recipe to
+  reproduce.
+- No source says how strong AI Arena ladder bots are against humans (recorded as an open
+  question), so the ladder is a proxy of unknown human-equivalent strength.
+- Beating level 10 is a real step but, on the informal anchor above, still far below Grandmaster.
+- The staircase in [TODO.md](../TODO.md) follows from this: built-in levels, then the ladder,
+  with any human-referenced check to be designed as invited-player matches, which is how all
+  three reduced-compute papers did it.
+
 ## Nature paper
 
 Vinyals, O., Babuschkin, I., et al. (2019). "Grandmaster level in StarCraft II

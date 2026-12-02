@@ -10,16 +10,24 @@ KEEP TO ROUGHLY ONE SCREEN. Amend "Current state" in place; rotate superseded pa
 (`bots/protoss_macro.py`), local runner, AI Arena ladder entry, tests. AlphaStar claims in
 [docs/prior-art.md](docs/prior-art.md) are verified against the author manuscript. A research pipeline
 adapted from Owen's synapse repo ([research/README.md](research/README.md)) makes claim-checked pages;
-four questions have run through all rounds: [alphastar-league](docs/research/alphastar-league.md)
+five questions have run through all rounds: [alphastar-league](docs/research/alphastar-league.md)
 (83 claims), [smac-testbeds](docs/research/smac-testbeds.md) (92 claims),
-[sc2-full-game-builtin](docs/research/sc2-full-game-builtin.md) (48 claims) and
-[marl-evaluation](docs/research/marl-evaluation.md) (35 claims). They point to SMAX on the GPU as the
+[sc2-full-game-builtin](docs/research/sc2-full-game-builtin.md) (48 claims),
+[marl-evaluation](docs/research/marl-evaluation.md) (35 claims) and
+[gm-reduced-compute](docs/research/gm-reduced-compute.md) (63 claims). The first four point to SMAX on the GPU as the
 first MARL testbed, show full-game agents beating the built-in AI up to level 10 with scripted macro
 plus learned parts, and give the reporting standard (IQM, stratified bootstrap intervals) for B1; the
 B1 reading is summarised in [docs/prior-art.md](docs/prior-art.md#b1-summary-interface-and-first-learned-policy-2026-12-01).
 An existing-work sweep is in
 [notes/sweeps/](notes/sweeps/existing_work_2026-11-30.md). Lecture audio and transcripts are held
 locally, untracked.
+
+**Target: Grandmaster strength (Owen, 2026-12-01)**, approached by a staircase of measurable
+proxies in [TODO.md](TODO.md): A1 baseline, level 7, level 10, the AI Arena top tier, then a
+human-referenced check. The fifth page shows why: human-level results below AlphaStar's compute
+exist (TStarBot-X, SCC, Huang 2023) but each took 50 or more days on a GPU cluster, for one race
+on one map, and none came from one machine
+([summary](docs/prior-art.md#grandmaster-target-what-less-compute-has-reached-2026-12-01)).
 
 StarCraft II is not installed, no game has been played, LEARNINGS is empty. WSL 2 is installed
 (Ubuntu 26.04, RTX 5090 visible, capped at 16 threads and 32 GB) with JAX and JaxMARL in
@@ -28,7 +36,10 @@ StarCraft II is not installed, no game has been played, LEARNINGS is empty. WSL 
 Two frames are drafted, harnessed and through a pre-run adversary pass (both PASS_WITH_FIXES, fixes
 applied) and a re-check (both PASS_WITH_FIXES, blocking fixes applied), not yet frozen:
 - [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md): macro bot vs Terran built-in levels 1
-  to 7, two maps, 50 games per level. Waits on StarCraft II and the two maps.
+  to 7, two maps, 50 games per level. Waits on StarCraft II and the two maps. The bot was revised
+  on 2026-12-01 after both adversary passes (it mined no gas and attacked one unit at a time; it
+  now builds assimilators and attacks in waves); the revision is recorded in the registration and
+  has had no adversary pass and no game.
 - [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md): JaxMARL reference IPPO vs MAPPO on
   all 14 SMAX scenarios, 10 seeds. Vendored trainers pinned by sha256; the eval hook is validated on
   CPU at commit `bbba934` and that is now a gate. Waits on a free GPU for the pilot.
@@ -53,7 +64,7 @@ call: H10, the frameless-window guard, and the go or no-go on the B0 batch after
 
 ## Last verified state
 
-- Tests: `uv run python tools/run_all_checks.py` (2026-12-01): ruff, pytest (315 tests), style
+- Tests: `uv run python tools/run_all_checks.py` (2026-12-01): ruff, pytest (316 tests), style
   and records gates all passing. B0 `--hook-validate`, `--cpu-smoke` and `--quick` (WSL venv, CPU
   only) all pass at commit `bbba934`; their output is in
   [experiments/b/_evidence/](experiments/b/_evidence/b0_quick.txt).
