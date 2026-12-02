@@ -14,7 +14,8 @@
 set -u
 ROOT=$(realpath "$1"); U=${2:-unzip}
 mkdir -p "$ROOT/replays" "$ROOT/members" "$ROOT/staging"; cd "$ROOT/_zips" || exit 1
-# usage: python3 -I -c "$VALIDATE" <zip> <replays dir>; exit 1 on any missing or mismatched member
+# usage: python3 -I -c "$VALIDATE" <zip> <replays dir> <member list>; exit 1 on any missing or
+# mismatched member, else rewrite the member list from the zip's central directory
 VALIDATE='
 import os, sys, zipfile, zlib
 bad = 0
@@ -30,13 +31,19 @@ for i in zipfile.ZipFile(sys.argv[1]).infolist():
             crc = zlib.crc32(chunk, crc)
     if crc != i.CRC:
         print("mismatch (crc)", i.filename); bad += 1
-sys.exit(1 if bad else 0)
+if bad:
+    sys.exit(1)
+# the legacy member list may be incomplete: rebuild it from the same central directory
+tmp = sys.argv[3] + ".tmp"
+with open(tmp, "w", encoding="utf-8", newline=chr(10)) as f:
+    f.writelines(i.filename + chr(10) for i in zipfile.ZipFile(sys.argv[1]).infolist())
+os.replace(tmp, sys.argv[3])
 '
 one() {
   z="$1"; b="${z%.zip}"; st="$ROOT/staging/$b"
   [ -f "$ROOT/members/$b.done2" ] && return 0
   if [ -f "$ROOT/members/$b.done" ]; then  # legacy marker: validate, do not re-extract
-    if python3 -I -c "$VALIDATE" "$z" "$ROOT/replays" \
+    if python3 -I -c "$VALIDATE" "$z" "$ROOT/replays" "$ROOT/members/$b.txt" \
        && echo v2 > "$ROOT/members/$b.done2"; then
       echo "ok $b (legacy marker validated)"; return 0
     fi
@@ -51,7 +58,8 @@ one() {
     case "$m" in */) continue;; esac
     [ -f "$st/$m" ] || { fail "missing $m"; return 1; }
     mkdir -p "$(dirname "$ROOT/replays/$m")" || { fail "mkdir for $m"; return 1; }
-    if ! ln "$st/$m" "$ROOT/replays/$m" 2>/dev/null; then  # exists, or the link itself failed
+    # -T: the destination is the exact file name, never a directory to link into
+    if ! ln -T "$st/$m" "$ROOT/replays/$m" 2>/dev/null; then  # exists, or the link itself failed
       if [ -f "$ROOT/replays/$m" ] && cmp -s "$st/$m" "$ROOT/replays/$m"; then :
       else fail "cannot publish $m (differs from existing file or link failed)"; return 1; fi
     fi

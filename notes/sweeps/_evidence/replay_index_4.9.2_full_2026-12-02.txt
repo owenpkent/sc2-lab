@@ -98,3 +98,9 @@ re-extraction) before writing a v2 marker. Run in WSL at nice 10 on ~/replays/4.
 exit 0, 107 of 107 packs "legacy marker validated", 0 FAIL, 0 mismatch, final line
 UNPACKED packs_done=107 files=928214 bytes=67468400769
 So every replay on disk matches the archive it came from.
+
+Member lists, 2026-12-02 (fourth review of pull request 5): the migration above kept each pack's
+member list from the first unpack. The unpacker now rebuilds that list from the zip's central
+directory when it migrates a legacy marker. For the real corpus, already migrated, every
+members/<pack>.txt was compared with its zip's central directory in WSL: 107 packs, 0 lists
+differing, so the pack column of the index is complete.
