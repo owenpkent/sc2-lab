@@ -91,8 +91,17 @@ loops in about 6 seconds of wall-clock for one game on one core, roughly 60 time
 
 - 4.9.2 was chosen because it plays back the first-choice replay data (AlphaStar Unplugged 4.9.2
   sets, see [notes/sweeps/replay_data_2026-12-01.md](notes/sweeps/replay_data_2026-12-01.md)). A
-  replay needs the build of its own game version; other builds unpack into the same folder as
-  further `Versions/Base<build>` folders. Blizzard offers no Linux build newer than 4.10.
+  replay needs the build of its own game version. Each build is kept in its own folder and chosen
+  with `SC2PATH`, because python-sc2 launches the highest `Versions/Base<build>` it finds.
+  Blizzard offers no Linux build newer than 4.10.
+- Second build and first replay data, installed 2026-12-01 at `~/StarCraftII-3.16.1` (7.5 GB):
+  Linux package 3.16.1 (`Versions/Base55958`; `SC2.3.16.1.zip`, 2,816,228,767 bytes, sha256
+  `f6e3948e0c37a0038541b2f186205cfcc066e4e266b68ab2a8a00ef8a816cadb`) with Blizzard's replay pack
+  3.16.1 Pack 1 unpacked over it (`3.16.1-Pack_1-fix.zip`, 2,606,688,129 bytes, sha256
+  `05079c9202b7bcc56c36bfbded0c047a9c5f6ad3b9d0a13aae412b3a7d8801ad`): 64,396 replays in
+  `Replays/`, 4.95 GB, about 77 kB each, with the pack's `Battle.net` cache beside them. Both
+  archives were deleted after unpacking. This build has not been launched and no replay has been
+  played back yet. The replays stay inside WSL and are never tracked or redistributed.
 - The package ships the map packs Ladder 2017 Season 1 to Ladder 2019 Season 1 and Melee.
   Simple64 is there; AcropolisLE is not, so A1's second map still has to be added before A1 can
   run on this build.

@@ -23,10 +23,16 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
   the Linux build 4.9.2 (installed now, about 60 times real time, but an old patch and AcropolisLE
   has to be added).
 - [ ] AcropolisLE is not in the Linux package's map packs: add it before A1 can run there.
-- [ ] Replay data ([sweep](notes/sweeps/replay_data_2026-12-01.md)): first choice is the AlphaStar
-  Unplugged 4.9.2 `test` and `train` sets (about 15 GB), which need a Blizzard developer key
-  (Owen's account) and a small trial first, since it is unconfirmed that the replay service still
-  answers. Fallback with no account: Blizzard's 3.16.1 Pack 1 (2.61 GB) with the 3.16.1 build.
+- [x] Fallback replay data on disk, 2026-12-01: Blizzard's 3.16.1 Pack 1 (64,396 replays) with
+  the 3.16.1 Linux build, at `~/StarCraftII-3.16.1` in WSL
+  (see [SETUP.md](SETUP.md#6-headless-linux-later)).
+- [ ] Play one 3.16.1 replay back through the API (a launch: Owen's go), then write the
+  replay-to-training-data step. Needs a prior-art sweep on replay parsing first (PySC2 replay
+  observers, the AlphaStar Unplugged converter, python-sc2's observer mode).
+- [ ] First-choice replay data ([sweep](notes/sweeps/replay_data_2026-12-01.md)): the AlphaStar
+  Unplugged 4.9.2 `test` and `train` sets (about 15 GB). Needs a Blizzard developer key (Owen's
+  account, client id and secret in `.env`) and a small trial with the `debug` set first, since it
+  is unconfirmed that the replay service still answers.
 
 ## Target: Grandmaster strength (Owen, 2026-12-01)
 

@@ -33,7 +33,8 @@ StarCraft II is not installed on Windows, no evaluation game has been played, LE
 (Ubuntu 26.04, RTX 5090 visible, capped at 16 threads and 32 GB) with JAX and JaxMARL in
 `~/venvs/marl`; a SMAX smoke test passes on the GPU. The headless Linux game (build 4.9.2) is
 installed there at `~/StarCraftII` and has played one smoke game (the revised bot beat VeryEasy on
-Simple64, about 60 times real time); a replay-data sweep
+Simple64, about 60 times real time). Blizzard's 3.16.1 replay pack (64,396 human replays) and its
+game build are on disk at `~/StarCraftII-3.16.1`, not yet played back; a replay-data sweep
 ([notes/sweeps/](notes/sweeps/replay_data_2026-12-01.md)) sizes the human replay sources.
 
 Two frames are drafted, harnessed and through a pre-run adversary pass (both PASS_WITH_FIXES, fixes

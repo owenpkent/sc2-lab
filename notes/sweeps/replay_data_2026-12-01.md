@@ -153,6 +153,14 @@ later than 4.10 is offered. Consequences:
 - Papers were read as arXiv HTML and a Nature page, not cached through the research pipeline (the `add`
   command was blocked), so no entailment check has been run on them.
 
+## Addendum (2026-12-01, after downloading)
+
+- 3.16.1 Pack 1, measured after unpacking: 64,396 replay files, 4,953,622,668 bytes (about 77 kB
+  each). The count equals the "64396 replays in SC2LE" of the MSC paper, so that figure is Pack 1.
+  The archive was 2,606,688,129 bytes, as the HEAD request said.
+- The Linux packages 4.9.2 and 3.16.1 both downloaded at the sizes the HEAD requests gave, and
+  unpack to 4.0 GB and about 2.9 GB. Build 4.9.2 runs under WSL 2 (one smoke game played).
+
 ## Confabulation catches
 
 One. A web search result summary said MSC "is built on ... the replay pack of about 800,000 matches". The
