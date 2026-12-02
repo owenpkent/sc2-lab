@@ -5,8 +5,9 @@ Spec: experiments/a/a1_macro_vs_builtin.md (the pre-registration). Modes:
   --full   plays the registered batch one game at a time; fails closed unless frozen, the
            registration hash matches, and the determinism evidence (D0) records a completed
            comparison at code identical to the freeze commit.
-  --full --restart  keeps the completed stages of a partial results file, moves it to
-           _evidence/a1_partial_<n>.csv, logs the restart and replays the affected stage in full.
+  --full --restart --reason "<text>"  keeps the completed stages of a partial results file, moves
+           it to _evidence/a1_partial_<n>.csv, logs the restart (reason, discarded outcomes) and
+           replays the affected stage in full. For a harness failure only; at most 3 per batch.
   --registration-hash  prints the sha256 of the registered text and exits.
   --determinism  plays development seed 999 twice and compares; same preflight minus the title.
 """
@@ -20,6 +21,7 @@ import os
 import platform
 import random
 import re
+import statistics
 import subprocess
 import sys
 import traceback
@@ -64,6 +66,9 @@ GAME_TIME_LIMIT_S = 30 * 60  # python-sc2 run_game(game_time_limit=...) is in ga
 EARLY_STOP_UPPER = 0.2
 LSTAR_LOWER = 0.5
 K1_CRASH_RATE = 0.05
+MAX_BATCH_RESTARTS = 3
+MIN_REASON_CHARS = 10
+FAST_WIN_S = 15 * 60  # secondary measure: wins within 15 minutes of game time
 
 WIN, LOSS, TIE, UNDECIDED, CRASH = "win", "loss", "tie", "undecided", "crash"
 OUTCOMES = (WIN, LOSS, TIE, UNDECIDED, CRASH)
@@ -89,7 +94,8 @@ def map_result(result: object) -> str:
     """Map a python-sc2 Result (or its name, or None for a crash) to a registered outcome.
 
     Victory is a win; Defeat is a loss; Tie and Undecided are counted separately (both are
-    losses for the win rate); None means crash, timeout or disconnect (a loss, reported apart).
+    losses for the win rate); None means a crash: run_game raised (crash, connection loss or
+    python-sc2's own timeout error), a loss reported apart.
     """
     if result is None:
         return CRASH
@@ -142,10 +148,11 @@ def sample_c3_wins(wins: Sequence, n: int = C3_N, seed: int = C3_SEED) -> list:
 
 
 def compare_determinism(a: Mapping, b: Mapping) -> dict[str, bool]:
-    """Compare two rows of the same seed on result, game length and enemy start position."""
+    """Compare two rows of the same seed on result, game length, own and enemy start position."""
     same = {
         "result": a["result"] == b["result"],
         "game_length_s": a["game_length_s"] == b["game_length_s"],
+        "start_pos": a["start_pos"] == b["start_pos"],
         "enemy_start_pos": a["enemy_start_pos"] == b["enemy_start_pos"],
     }
     same["reproducible"] = all(same.values()) and a["result"] != CRASH
@@ -235,6 +242,52 @@ def frozen_commit(text: str) -> str:
     return m.group(1) if m else ""
 
 
+GAME_VERSION_RE = re.compile(r"^- StarCraft II game version:[ \t]*(Base[0-9]+)[ \t]*$", re.M)
+
+
+def frozen_game_version(text: str) -> str:
+    """Read '- StarCraft II game version: Base<digits>' from the Frozen values section; '' when
+    it is missing or malformed (anything but the exact base build folder name)."""
+    m = GAME_VERSION_RE.search(frozen_section(text))
+    return m.group(1) if m else ""
+
+
+def game_version_problem(text: str, installed: str) -> str | None:
+    """Refusal message unless the frozen game version is well formed and equals the installed
+    base build folder name (`sc2_base_build`)."""
+    want = frozen_game_version(text)
+    if not want:
+        return ("the frozen 'StarCraft II game version' is missing or malformed (it must read "
+                "exactly Base<digits>, the base build folder name)")
+    if want != installed:
+        return f"installed StarCraft II build {installed or 'none'} differs from frozen {want}"
+    return None
+
+
+def d0_ping_build(text: str | None) -> str:
+    """The single 'sc2_ping_build: <value>' line of the D0 file; '' unless there is exactly one."""
+    found = re.findall(r"^sc2_ping_build: (\S+)[ \t]*$", text or "", re.MULTILINE)
+    return found[0] if len(found) == 1 else ""
+
+
+def ping_build_problem(
+    d0: str, first: str | None, got: object, crashed: bool = False
+) -> str | None:
+    """Ping build consistency. `first` is None for the first game of the batch, which must equal
+    D0's; every later game must equal the first game's. A crashed game that recorded no ping
+    build compares nothing."""
+    got_s = str(got if got is not None else "").strip()
+    if not got_s:
+        return None if crashed else "a game recorded no sc2_ping_build"
+    if first is None:
+        if got_s != d0:
+            return f"the first game's ping build {got_s} differs from D0's {d0 or 'none'}"
+        return None
+    if got_s != first:
+        return f"ping build {got_s} differs from the first game's {first}"
+    return None
+
+
 POST_FREEZE_HEADING = "## Post-freeze record"
 HASH_LINE = re.compile(r"^Registration sha256:[ \t]*(\S*)[ \t]*$", re.MULTILINE)
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
@@ -287,6 +340,9 @@ def determinism_problem(
         return f"{DETERMINISM_FILE.name} does not record one 'reproducible:' outcome (rerun D0)."
     if re.findall(r"^completed: (True|False)[ \t]*$", text, re.MULTILINE) != ["True"]:
         return f"{DETERMINISM_FILE.name}: a D0 game crashed or did not finish; rerun D0."
+    if not d0_ping_build(text):
+        return (f"{DETERMINISM_FILE.name} has no single 'sc2_ping_build:' line (rerun D0; the "
+                "two D0 games must report one ping build).")
     com = re.findall(r"^commit: (\S+)[ \t]*$", text, re.MULTILINE)
     if len(com) != 1 or HEX40.match(com[0]) is None:
         return f"{DETERMINISM_FILE.name} has no single 40-hex 'commit:' line (rerun D0)."
@@ -321,6 +377,78 @@ def batch_stages() -> list[tuple[str, list[GamePlan]]]:
     ]
 
 
+class RestartRefused(Exception):
+    """A restart the harness will not make (the cap); raised before anything changes."""
+
+
+def reason_problem(reason: str | None) -> str | None:
+    """Refusal message unless `reason` is one line of at least MIN_REASON_CHARS characters."""
+    raw = reason or ""
+    if "\n" in raw or "\r" in raw:
+        return "--reason must be one line (no newline)"
+    if len(raw.strip()) < MIN_REASON_CHARS:
+        return (f"--restart needs --reason \"<text>\" of at least {MIN_REASON_CHARS} characters "
+                "saying which harness failure this restart repairs")
+    return None
+
+
+def clean_reason(reason: str) -> str:
+    """The reason as logged: stripped, double quotes turned into single quotes."""
+    return reason.strip().replace('"', "'")
+
+
+def is_torn(row: Mapping) -> bool:
+    """A row cut short: a column missing (None), cells beyond the header, or a result that is
+    not one of the registered outcomes."""
+    return (None in row or any(row.get(c) is None for c in CSV_FIELDS)
+            or row.get("result") not in OUTCOMES)
+
+
+def drop_torn_last(rows: Sequence[Mapping]) -> tuple[list[Mapping], int]:
+    """(rows without a torn final row, 1 if one was dropped else 0). Only the last row can be a
+    game that did not finish writing; a torn row anywhere else is left for restart_split."""
+    if rows and is_torn(rows[-1]):
+        return list(rows[:-1]), 1
+    return list(rows), 0
+
+
+def row_problem(row: Mapping) -> str | None:
+    """Why a results row is invalid, or None: every column present, a registered result, and the
+    crash column equal to int(result == crash) (as play_one writes it)."""
+    if None in row:
+        return "it has cells beyond the header"
+    for col in CSV_FIELDS:
+        if row.get(col) is None:
+            return f"column {col} is missing"
+    if row["result"] not in OUTCOMES:
+        return f"result {row['result']!r} is not one of {OUTCOMES}"
+    want = str(int(row["result"] == CRASH))
+    if str(row["crash"]).strip() != want:
+        return f"crash column {row['crash']!r} disagrees with result {row['result']!r}"
+    return None
+
+
+def restart_line(
+    stamp: str, head: str, n_partial: int, kept_rows: int, start: str, archive: str, n: int,
+    discarded: Sequence[Mapping], torn: int, reason: str,
+) -> str:
+    """One restart log entry: key=value fields, the reason quoted last. The discarded outcome
+    counts cover every row of the partial file that is not kept; a torn row is counted in
+    `torn_rows` and in `discarded_rows` only."""
+    d = tally([r["result"] for r in discarded])
+    return (f"{stamp} head={head} partial_rows={n_partial} kept_rows={kept_rows} "
+            f"replayed_stage={start} partial_file={archive} n={n} discarded_stage={start} "
+            f"discarded_rows={len(discarded) + torn} discarded_wins={d[WIN]} "
+            f"discarded_losses={d[LOSS]} discarded_ties={d[TIE]} "
+            f"discarded_undecided={d[UNDECIDED]} discarded_crashes={d[CRASH]} "
+            f"torn_rows={torn} reason=\"{clean_reason(reason)}\"\n")
+
+
+def restart_lines(log_text: str | None) -> list[str]:
+    """The restart log entries, one per non-blank line."""
+    return [ln.strip() for ln in (log_text or "").splitlines() if ln.strip()]
+
+
 def _refuse_split(why: str) -> tuple[list[dict], None, str]:
     return [], None, why
 
@@ -332,7 +460,9 @@ def restart_split(
 ) -> tuple[list[dict], str | None, str | None]:
     """Split a partial results file for `--full --restart`: (kept_rows, next_stage, problem).
 
-    `rows` are the CSV rows in file order. The rows must be a prefix of the registered game
+    `rows` are the CSV rows in file order, with a torn final row already dropped (see
+    `drop_torn_last`); any invalid row left (`row_problem`) refuses the restart and is named.
+    The rows must be a prefix of the registered game
     order (same games, same seeds). Every stage whose rows are complete is kept; the first
     incomplete stage (named in next_stage: 'C1', 'C1b' or 'L1'..'L7') and everything after it
     is replayed in full. Fails closed (kept_rows empty, next_stage None, problem set) when a row
@@ -346,6 +476,9 @@ def restart_split(
         return _refuse_split(f"{len(rows)} rows, but the plan has only {len(flat)} games")
     seen: set[int] = set()
     for i, row in enumerate(rows):
+        bad_row = row_problem(row)
+        if bad_row:
+            return _refuse_split(f"row {i + 1} is invalid: {bad_row}")
         try:
             key = (row["kind"], int(row["seed"]), row["map"], int(row["level"]))
         except (KeyError, TypeError, ValueError):
@@ -433,8 +566,10 @@ def _log_restart(lf, line: bytes, offset: int) -> None:
     os.fsync(lf.fileno())
 
 
-def commit_restart(n_partial: int, kept: Sequence[Mapping], start: str, head: str
-                   ) -> tuple[int, str]:
+def commit_restart(
+    n_partial: int, kept: Sequence[Mapping], start: str, head: str,
+    discarded: Sequence[Mapping] = (), torn: int = 0, reason: str = "",
+) -> tuple[int, str]:
     """Make a restart durable without ever leaving the batch without its results file, and
     without ever leaving a swapped file whose archive the log does not name.
 
@@ -446,7 +581,9 @@ def commit_restart(n_partial: int, kept: Sequence[Mapping], start: str, head: st
     as it was; the retry reuses the archive that attempt left behind. A failure after the
     replace leaves the kept rows active and the pending record on disk; the retry writes that
     same log entry (whole, even if part of it was written before), so the archive holding the
-    discarded rows is always the one the log names. Returns (n, archive)."""
+    discarded rows is always the one the log names. A new restart beyond MAX_BATCH_RESTARTS
+    logged entries raises RestartRefused before anything changes; finishing a pending entry is
+    not a new restart and is never blocked. Returns (n, archive)."""
     EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
     pending_path = EVIDENCE_DIR / PENDING_NAME
     data = RESULTS_CSV.read_bytes()
@@ -466,6 +603,11 @@ def commit_restart(n_partial: int, kept: Sequence[Mapping], start: str, head: st
         if pending and _sha(data) != pending["original_sha256"]:
             raise OSError(f"{PENDING_NAME} matches neither the partial file nor its kept rows; "
                           "inspect _evidence/ before restarting")
+        if restart_count(logged) >= MAX_BATCH_RESTARTS:
+            raise RestartRefused(
+                f"this batch has already used its {MAX_BATCH_RESTARTS} restarts "
+                f"(MAX_BATCH_RESTARTS); a further restart needs a dated amendment under "
+                f"\"Post-freeze record\" in the registration")
         pending_path.unlink(missing_ok=True)  # written before a swap that never happened
         n = 1
         while (EVIDENCE_DIR / f"a1_partial_{n}.csv").exists():
@@ -484,8 +626,8 @@ def commit_restart(n_partial: int, kept: Sequence[Mapping], start: str, head: st
             fh.flush()
             os.fsync(fh.fileno())
         stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        line = (f"{stamp} head={head} partial_rows={n_partial} kept_rows={len(kept)} "
-                f"replayed_stage={start} partial_file={archive.name} n={n}\n")
+        line = restart_line(stamp, head, n_partial, len(kept), start, archive.name, n,
+                            discarded, torn, reason)
         with pending_path.open("w", encoding="utf-8") as pf:
             json.dump({"line": line, "n": n, "archive": archive.name,
                        "original_sha256": _sha(data),
@@ -539,6 +681,44 @@ def format_per_map(table: Sequence[Mapping], lstar: int) -> list[str]:
     if flagged:
         lines.append(f"L* = {lstar} rests on map-dependent levels {flagged}: look at the weaker "
                      "map's losses first.")
+    return lines
+
+
+def _game_seconds(row: Mapping) -> float | None:
+    """`game_length_s` is game time in seconds (python-sc2 `bot.time`, game_loop / 22.4,
+    rounded to 0.1); None when it is absent or unreadable."""
+    try:
+        return float(row["game_length_s"])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def length_summary(rows: Sequence[Mapping]) -> list[dict]:
+    """Registered secondary measures, per level with evaluation games: the median game length
+    in game seconds over games that did not crash (a crash records no length), and the number of
+    wins whose game length is at most 15 minutes of game time. Descriptive only."""
+    table = []
+    for level in LEVELS:
+        evals = [r for r in rows if r["kind"] == "eval" and int(r["level"]) == level]
+        if not evals:
+            continue
+        lengths = [s for r in evals if r["result"] != CRASH
+                   and (s := _game_seconds(r)) is not None]
+        wins = [r for r in evals if r["result"] == WIN]
+        fast = [r for r in wins if (s := _game_seconds(r)) is not None and s <= FAST_WIN_S]
+        table.append({"level": level, "games": len(evals), "timed_games": len(lengths),
+                      "median_s": statistics.median(lengths) if lengths else None,
+                      "wins": len(wins), "wins_within_15min": len(fast)})
+    return table
+
+
+def format_lengths(table: Sequence[Mapping]) -> list[str]:
+    lines = []
+    for t in table:
+        med = "n/a" if t["median_s"] is None else f"{t['median_s']:.1f} s"
+        lines.append(f"level {t['level']}: median game length {med} (game time, "
+                     f"{t['timed_games']} of {t['games']} games, crashes excluded); "
+                     f"wins within 15 min {t['wins_within_15min']}/{t['wins']}")
     return lines
 
 
@@ -655,14 +835,17 @@ def quick() -> int:
             "?? experiments/a/_evidence/z.txt\n?? experiments/a/new.py\n M README.md\n"
         ) == ["bots/x.py", "experiments/a/new.py"],
     )
-    a = {"result": WIN, "game_length_s": 100.0, "enemy_start_pos": [(1.0, 2.0)]}
+    a = {"result": WIN, "game_length_s": 100.0, "start_pos": (3.0, 4.0),
+         "enemy_start_pos": [(1.0, 2.0)]}
     check(
-        "determinism comparison",
+        "determinism comparison (result, length, both start positions)",
         compare_determinism(a, dict(a))["reproducible"]
-        and not compare_determinism(a, {**a, "game_length_s": 101.0})["reproducible"],
+        and not compare_determinism(a, {**a, "game_length_s": 101.0})["reproducible"]
+        and not compare_determinism(a, {**a, "start_pos": (5.0, 6.0)})["reproducible"]
+        and not compare_determinism(a, {**a, "enemy_start_pos": [(9.0, 9.0)]})["reproducible"],
     )
     check("determinism seed is a development seed", 0 <= DEV_DETERMINISM_SEED < EVAL_SEED_START)
-    det_ok = f"reproducible: True\ncompleted: True\ncommit: {cm}\n"
+    det_ok = f"reproducible: True\ncompleted: True\nsc2_ping_build: 91\ncommit: {cm}\n"
     check(
         "determinism gate",
         determinism_problem(det_ok, cm, lambda a, b: False) is None
@@ -672,7 +855,26 @@ def quick() -> int:
         and determinism_problem(det_ok.replace("d: True", "d: False"), cm, lambda a, b: True)
         is not None
         and determinism_problem(det_ok, "d" * 40, lambda a, b: False) is not None
-        and determinism_problem(det_ok, "d" * 40, lambda a, b: True) is None,
+        and determinism_problem(det_ok, "d" * 40, lambda a, b: True) is None
+        and determinism_problem(det_ok.replace("sc2_ping_build: 91\n", ""), cm, lambda a, b: True)
+        is not None,
+    )
+    ver = "## Frozen values\n- StarCraft II game version: Base91115\n\n## Z\n"
+    check(
+        "frozen game version and ping build",
+        frozen_game_version(ver) == "Base91115"
+        and game_version_problem(ver, "Base91115") is None
+        and game_version_problem(ver, "Base91116") is not None
+        and game_version_problem(ver.replace("Base91115", "TBD-AT-FREEZE"), "Base1") is not None
+        and game_version_problem(ver.replace("Base91115", "5.0"), "5.0") is not None
+        and game_version_problem("## Z\n", "Base1") is not None
+        and d0_ping_build(det_ok) == "91"
+        and ping_build_problem("91", None, 91) is None
+        and ping_build_problem("91", None, 92) is not None
+        and ping_build_problem("91", "91", "91") is None
+        and ping_build_problem("91", "91", "92") is not None
+        and ping_build_problem("91", "91", "", crashed=True) is None
+        and ping_build_problem("91", "91", "") is not None,
     )
     reg = "# A1\n\nRegistration sha256: {}\n\n## Q\nx\n\n## Post-freeze record\nnote\n"
     reg_ok = reg.format(registration_hash(reg.format("")))
@@ -692,8 +894,8 @@ def quick() -> int:
             res = LOSS if g.kind == "C1" else WIN
             if i == bad_at:
                 res = WIN if res == LOSS else LOSS
-            out.append({"kind": g.kind, "seed": str(g.seed), "map": g.map_name,
-                        "level": str(g.level), "result": res,
+            out.append({**{c: "" for c in CSV_FIELDS}, "kind": g.kind, "seed": str(g.seed),
+                        "map": g.map_name, "level": str(g.level), "result": res, "crash": "0",
                         "sc2_base_build": "Base1", "sc2_ping_build": "9", "burnysc2_version": "7",
                         "bot_commit": cm})
         return out
@@ -726,9 +928,38 @@ def quick() -> int:
         and split([{**r, "bot_commit": "d" * 40} for r in d8])[2]
         and not split([{**r, "bot_commit": "d" * 40} for r in d8], lambda a, b: True)[2],
     )
-    split = [{"kind": "eval", "level": 1, "map": m, "result": WIN if k < w else LOSS}
-             for m, w in zip(MAPS, (25, 7)) for k in range(GAMES_PER_MAP)]
-    t1 = per_map_table(split)[0]
+    torn_last = [dict(r) for r in demo(58)]
+    torn_last[-1]["result"] = "garbage"
+    mid_bad = [dict(r) for r in demo(58)]
+    mid_bad[20]["result"] = None
+    short = {k: v for k, v in demo(1)[0].items() if k != "bot_commit"}
+    rows_t, n_torn = drop_torn_last(torn_last)
+    check(
+        "torn last row is dropped, an invalid middle row refuses",
+        n_torn == 1 and len(rows_t) == 57 and split(rows_t) == (8, "L1", False)
+        and split(mid_bad)[2] and split(torn_last)[2]
+        and row_problem(short) is not None and drop_torn_last(demo(58))[1] == 0,
+    )
+    line = restart_line("T", "h", 9, 5, "C1b", "a1_partial_1.csv", 1,
+                        [{"result": WIN}, {"result": LOSS}], 1, 'because "x" broke')
+    check(
+        "restart log line and reason",
+        "discarded_wins=1" in line and "discarded_losses=1" in line and "torn_rows=1" in line
+        and "discarded_rows=3" in line and line.endswith("reason=\"because 'x' broke\"\n")
+        and reason_problem("harness bug found") is None and reason_problem("short") is not None
+        and reason_problem("two\nlines of text") is not None and MAX_BATCH_RESTARTS == 3,
+    )
+    map_rows = [{"kind": "eval", "level": 1, "map": m, "result": WIN if k < w else LOSS,
+                 "game_length_s": 600.0 if k % 2 else 1000.0}
+                for m, w in zip(MAPS, (25, 7)) for k in range(GAMES_PER_MAP)]
+    ls = length_summary(map_rows + [{"kind": "eval", "level": 1, "map": "Simple64",
+                                     "result": CRASH, "game_length_s": 0.0}])[0]
+    check(
+        "secondary measures: median length and wins within 15 minutes",
+        ls["median_s"] == 1000.0 and ls["wins_within_15min"] == 15 and ls["wins"] == 32
+        and ls["timed_games"] == 50,
+    )
+    t1 = per_map_table(map_rows)[0]
     check(
         "per-map table shows a split the pooled level hides",
         (t1["pooled"]["wins"], t1["pooled"]["games"]) == (32, 50)
@@ -821,6 +1052,9 @@ def preflight(require_frozen_title: bool = True) -> str | None:
         return "StarCraft II not found (set SC2PATH). Nothing played."
     if "TBD-AT-FREEZE" in text:
         return "TBD-AT-FREEZE remains in the pre-registration. Nothing played."
+    why = game_version_problem(text, sc2_base_build(root))
+    if why:
+        return f"{why}. Nothing played."
     frozen = frozen_map_hashes(text)
     for name in MAPS:
         found = map_files(root, name)
@@ -923,7 +1157,7 @@ def play_one(
         )
         if isinstance(result, list):  # Bot vs Bot: the host (our bot, first) is element 0
             result = result[0]
-    except Exception:  # only run_game: crash, timeout, disconnect (a loss, reported apart)
+    except Exception:  # only run_game: crash, connection loss or python-sc2's own timeout error
         tb = traceback.format_exc()
         print(f"game seed {g.seed} crashed; see {CRASH_LOG.name}")
         log_crash(g, tb)
@@ -978,13 +1212,28 @@ def determinism() -> int:
     lines = [f"A1 determinism check, seed {DEV_DETERMINISM_SEED}, Simple64 vs VeryEasy"]
     lines += [f"run {i}: {r}" for i, r in enumerate(rows)]
     lines += [f"{k}: {v}" for k, v in cmp.items()]
+    pings = {str(r.get("sc2_ping_build", "")).strip() for r in rows}
+    if len(pings) == 1 and "" not in pings:
+        lines.append(f"sc2_ping_build: {pings.pop()}")  # every --full game must report this
+    else:
+        lines.append(f"note: the two D0 games reported ping builds {sorted(pings)}; no "
+                     "sc2_ping_build line is written, so --full refuses until D0 is rerun")
     lines.append(f"commit: {meta['bot_commit']}")
     DETERMINISM_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"determinism: reproducible={cmp['reproducible']}; wrote {DETERMINISM_FILE.name}")
     return 0 if cmp["reproducible"] else 4
 
 
-def full(restart: bool = False) -> int:
+class PingBuildMismatch(Exception):
+    """A played game reported a ping build other than the first game's (or D0's)."""
+
+
+def full(restart: bool = False, reason: str = "") -> int:
+    if restart:
+        why = reason_problem(reason)
+        if why:
+            print(f"REFUSED: {why}. Nothing changed, nothing played.")
+            return 2
     refusal = preflight()
     if refusal:
         print(f"REFUSED: {refusal}")
@@ -1009,6 +1258,8 @@ def full(restart: bool = False) -> int:
               "`--full --restart` to keep its completed stages and replay the affected one.")
         return 2
     _, _root, meta, map_paths = _setup(require_title=True)
+    d0_ping = d0_ping_build(det_text)
+    first_ping: str | None = None  # ping build of the first game of this batch
     kept: list[dict] = []
     start = "C1"
     if restart:
@@ -1020,13 +1271,27 @@ def full(restart: bool = False) -> int:
             print(f"REFUSED: cannot restart: {RESULTS_CSV.name} does not have the columns this "
                   "harness writes. Nothing changed, nothing played.")
             return 2
-        kept, nxt, problem = restart_split(partial, meta, same_code)
+        usable, torn = drop_torn_last(partial)  # a torn last row is a game that did not finish
+        kept, nxt, problem = restart_split(usable, meta, same_code)
         if problem or nxt is None:
             print(f"REFUSED: cannot restart: {problem}. Nothing changed, nothing played.")
             return 2
+        if kept:
+            why = ping_build_problem(d0_ping, None, kept[0].get("sc2_ping_build"))
+            if why:
+                print(f"REFUSED: cannot restart: {why}. Nothing changed, nothing played.")
+                return 2
+            first_ping = str(kept[0]["sc2_ping_build"]).strip()
         start = nxt
+        if torn:
+            print("note: the last row of the partial file was torn (a game that did not finish); "
+                  "it is dropped and its stage is replayed in full.")
         try:
-            n, archive = commit_restart(len(partial), kept, start, meta["bot_commit"])
+            n, archive = commit_restart(len(partial), kept, start, meta["bot_commit"],
+                                        usable[len(kept):], torn, reason)
+        except RestartRefused as exc:
+            print(f"REFUSED: {exc}. Nothing changed, nothing played.")
+            return 2
         except OSError as exc:
             print(f"REFUSED: the restart could not be recorded ({exc}). The results file is "
                   "intact (the partial file, or its completed stages); fix the cause and run "
@@ -1045,45 +1310,63 @@ def full(restart: bool = False) -> int:
             fh.flush()
 
         def run(g: GamePlan, cls, opp=None) -> str:
+            nonlocal first_ping
             row = play_one(g, cls, meta, map_paths[g.map_name], opp)
-            writer.writerow(row)
+            writer.writerow(row)  # the row is kept as evidence even if the ping check aborts
             fh.flush()
             rows.append(row)
+            ping = row.get("sc2_ping_build", "")
+            bad = ping_build_problem(d0_ping, first_ping, ping, row["result"] == CRASH)
+            if bad:
+                raise PingBuildMismatch(f"seed {g.seed}: {bad}")
+            if first_ping is None and str(ping).strip():
+                first_ping = str(ping).strip()
             return row["result"]
 
         replaying = False
         offset = 0
-        for name, games in batch_stages():
-            replaying = replaying or name == start
-            if replaying:
-                if name == "C1":
-                    outs = [run(g, nothing_cls) for g in games]  # one game at a time
-                elif name == "C1b":
-                    outs = [run(g, macro_cls, nothing_cls) for g in games]
-                else:
-                    outs = [run(g, macro_cls) for g in games]
-            else:  # a kept stage feeds the same checks as if it had just been played
-                outs = [r["result"] for r in kept[offset:offset + len(games)]]
-            offset += len(games)
-            if name == "C1" and (c1_void(outs) or kill_k2(outs)):
-                print("C1 void (not all Defeat): batch void, K2.")
-                return 3
-            if name == "C1b" and c1b_void(outs):
-                print("C1b void (macro bot did not beat the do-nothing bot 3 of 3): batch void.")
-                return 3
-            if name.startswith("L"):
-                level = int(name[1:])
-                by_level[level] = outs
-                if early_stop(outs):
-                    print(f"early stop after level {level}; higher levels not played.")
-                    break
+        try:
+            for name, games in batch_stages():
+                replaying = replaying or name == start
+                if replaying:
+                    if name == "C1":
+                        outs = [run(g, nothing_cls) for g in games]  # one game at a time
+                    elif name == "C1b":
+                        outs = [run(g, macro_cls, nothing_cls) for g in games]
+                    else:
+                        outs = [run(g, macro_cls) for g in games]
+                else:  # a kept stage feeds the same checks as if it had just been played
+                    outs = [r["result"] for r in kept[offset:offset + len(games)]]
+                offset += len(games)
+                if name == "C1" and (c1_void(outs) or kill_k2(outs)):
+                    print("C1 void (not all Defeat): batch void, K2.")
+                    return 3
+                if name == "C1b" and c1b_void(outs):
+                    print("C1b void (macro bot did not beat the do-nothing bot 3 of 3): "
+                          "batch void.")
+                    return 3
+                if name.startswith("L"):
+                    level = int(name[1:])
+                    by_level[level] = outs
+                    if early_stop(outs):
+                        print(f"early stop after level {level}; higher levels not played.")
+                        break
+        except PingBuildMismatch as exc:
+            print(f"HARNESS FAILURE: {exc}. The batch is aborted; the results file is left as "
+                  "it is (the offending game is its last row). Fix the cause, then use "
+                  "`--full --restart --reason \"<text>\"`.")
+            return 5
     all_out = [r["result"] for r in rows]
     wins = [int(r["seed"]) for r in rows if r["kind"] == "eval" and r["result"] == WIN]
     log_text = RESTART_LOG.read_text(encoding="utf-8") if RESTART_LOG.exists() else None
     print(f"L* = {l_star(by_level)}; K1 {'FIRED' if kill_k1(all_out) else 'clear'}; "
           f"restarts: {restart_count(log_text)}")
+    for entry in restart_lines(log_text):
+        print(f"restart log: {entry}")
     print(f"C3 audit sample seeds: {sample_c3_wins(wins)}")
     for line in format_per_map(per_map_table(rows), l_star(by_level)):
+        print(line)
+    for line in format_lengths(length_summary(rows)):
         print(line)
     return 0
 
@@ -1099,16 +1382,24 @@ def main() -> int:
                         "'Registration sha256:' header line at the freeze)")
     ap.add_argument("--restart", action="store_true",
                     help="with --full: keep the completed stages of the partial results file, "
-                         "move it to _evidence/, log the restart, replay the affected stage")
+                         "move it to _evidence/, log the restart, replay the affected stage "
+                         "(harness failures only; at most 3 per batch; needs --reason)")
+    ap.add_argument("--reason", default=None,
+                    help="with --restart: one line, at least 10 characters, saying which "
+                         "harness failure the restart repairs (logged with the restart)")
     args = ap.parse_args()
     if args.restart and not args.full:
         ap.error("--restart is only valid with --full")
+    if args.reason is not None and not args.restart:
+        ap.error("--reason is only valid with --restart")
     if args.registration_hash:
         print(registration_hash(PREREG.read_text(encoding="utf-8")))
         return 0
     if args.quick:
         return quick()
-    return determinism() if args.determinism else full(restart=args.restart)
+    if args.determinism:
+        return determinism()
+    return full(restart=args.restart, reason=args.reason or "")
 
 
 if __name__ == "__main__":

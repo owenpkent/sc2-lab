@@ -5,7 +5,10 @@ numpy only (plus the standard library), so it imports on Windows without jax. Th
 """
 from __future__ import annotations
 
+import datetime
 import hashlib
+import json
+import math
 import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -24,13 +27,23 @@ PILOT_SCENARIO = "2s3z"
 EVAL_KEY_BASE = 10000
 C1_KEY_BASE = 20000
 PILOT_KEY_BASE = 30000  # harness choice (the registration names no pilot evaluation keys)
+M0_KEY_BASE = 40000  # memory probe keys: outside every registered range
+M0_SCENARIOS = ("27m_vs_30m", "smacv2_20_units")  # the largest scenarios
+M0_UPDATES = 2  # M0 budget in updates (TOTAL_TIMESTEPS = 2 x NUM_ENVS x NUM_STEPS)
+HOOK_VALIDATION_NAME = "b0_hook_validation.txt"
+SUMMARY_NAME = "b0_summary.json"
 EVAL_EPISODES = 1024
+M0_EPISODES = EVAL_EPISODES  # the probe evaluates as a full run does: that memory counts too
 BOOT_REPS = 10000
 BOOT_SEED = 7
 ALPHA = 0.05
 MARGIN = 0.05  # registered practical margin for D: 5 points of win rate
 K2_SCENARIO = "2s3z"  # K2 is judged on this scenario only (registration, kill criteria)
 CONTROL_METHOD = "random"  # C1 rows share the results file; they are not a trained method
+# Scenarios where the two sides field different forces: copying the heuristic enemy does not give
+# 50 per cent there, so the "below 50 per cent is a failure to learn" reading does not apply.
+OUTNUMBERED = tuple(s for s in SCENARIOS if "_vs_" in s)
+MIRROR = tuple(s for s in SCENARIOS if s not in OUTNUMBERED)
 
 TITLE_RE = re.compile(r"^# B0: .* \(FROZEN \d{4}-\d{2}-\d{2}\)$")
 PLACEHOLDER = "TBD-AT-FREEZE"
@@ -114,6 +127,22 @@ def pilot_plan() -> list[dict]:
     return plan
 
 
+def m0_plan() -> list[dict]:
+    """M0, the memory probe: for each method, one short run (M0_UPDATES updates at the registered
+    NUM_ENVS and NUM_STEPS) on each of the largest scenarios. Not a result: no win rate is kept."""
+    plan = []
+    for method in METHODS:
+        for scen in M0_SCENARIOS:
+            plan.append({"method": method, "scenario": scen, "training_seed": PILOT_SEEDS[0],
+                         "evaluation_key": M0_KEY_BASE + len(plan), "role": "M0"})
+    return plan
+
+
+def m0_total_timesteps(num_envs, num_steps, updates: int = M0_UPDATES) -> int:
+    """TOTAL_TIMESTEPS for `updates` updates at the registered NUM_ENVS and NUM_STEPS."""
+    return int(updates) * int(num_envs) * int(num_steps)
+
+
 def key_ranges() -> dict[str, set[int]]:
     return {
         "train_seeds": set(TRAIN_SEEDS),
@@ -121,6 +150,7 @@ def key_ranges() -> dict[str, set[int]]:
         "eval_keys": {r["evaluation_key"] for r in run_plan()},
         "c1_keys": {r["evaluation_key"] for r in c1_plan()},
         "pilot_eval_keys": {r["evaluation_key"] for r in pilot_plan()},
+        "m0_eval_keys": {r["evaluation_key"] for r in m0_plan()},
     }
 
 
@@ -217,8 +247,9 @@ def boot_mean_difference(x, y, reps: int = BOOT_REPS, seed: int = BOOT_SEED):
 
 def effect_reading(h1_supported: bool, d_lo: float, d_hi: float, margin: float = MARGIN) -> str:
     """The registered reading of a result. `practically_equivalent`: the interval for D lies
-    wholly inside [-margin, margin], whatever the PoI test says. `meaningful_difference`: H1
-    holds and the interval lies wholly outside it. Otherwise `small_or_uncertain`."""
+    wholly inside [-margin, margin] (endpoints included), whatever the PoI test says.
+    `meaningful_difference`: H1 holds and the interval lies wholly outside it (strictly beyond
+    the endpoints: an interval touching one from outside is not). Otherwise `small_or_uncertain`."""
     if -margin <= d_lo and d_hi <= margin:
         return "practically_equivalent"
     if h1_supported and (d_lo > margin or d_hi < -margin):
@@ -373,9 +404,44 @@ def k2_control_problem(rows: Sequence[Mapping]) -> str | None:
     return None
 
 
+def results_problems(rows: Sequence[Mapping]) -> list[str]:
+    """Problems with a results file (empty = fine): every row valid, every row a planned row
+    (method, scenario, seed and evaluation key match the plan), no duplicates, a non-empty
+    `commit`. A partial file is fine here (a resume); completeness is `summarise`'s job."""
+    plan = {(r["method"], r["scenario"], r["training_seed"]): r["evaluation_key"]
+            for r in run_plan()}
+    plan.update({(r["method"], r["scenario"], r["training_seed"]): r["evaluation_key"]
+                 for r in c1_plan()})
+    bad, seen = [], set()
+    for i, r in enumerate(rows):
+        tag = f"row {i + 1} ({r.get('method')} {r.get('scenario')} seed {r.get('training_seed')})"
+        bad.extend(f"{tag}: {m}" for m in validate_row(r))
+        if not str(r.get("commit", "")).strip():
+            bad.append(f"{tag}: commit is missing or empty")
+        try:
+            rid = (r["method"], r["scenario"], int(r["training_seed"]))
+            key = int(r["evaluation_key"])
+        except (KeyError, TypeError, ValueError):
+            bad.append(f"{tag}: method, scenario, seed or evaluation key unreadable")
+            continue
+        if rid not in plan:
+            bad.append(f"{tag}: not a planned run")
+        elif plan[rid] != key:
+            bad.append(f"{tag}: evaluation key {key} is not the planned {plan[rid]}")
+        if rid in seen:
+            bad.append(f"{tag}: duplicate row")
+        seen.add(rid)
+    return bad
+
+
 def summarise(rows: Sequence[Mapping]) -> dict:
     """Registered primary and descriptive quantities from a complete results file, plus the kill
-    criteria K1 and K2 (K3 needs the replay audit). Call once, after the last run."""
+    criteria K1 and K2 (K3 needs the replay audit). Call once, after the last run. Refuses (raises
+    ValueError) on any `results_problems` before computing anything."""
+    problems = results_problems(rows)
+    if problems:
+        raise ValueError("invalid results file: " + "; ".join(problems[:5])
+                         + (f" (and {len(problems) - 5} more)" if len(problems) > 5 else ""))
     ippo, mappo = score_matrix(rows, "ippo"), score_matrix(rows, "mappo")
     poi = boot_prob_improvement(mappo, ippo)
     planned = [r for r in rows if r["method"] in METHODS]
@@ -386,6 +452,8 @@ def summarise(rows: Sequence[Mapping]) -> dict:
     c1 = {r["scenario"]: float(r["win_rate"]) for r in controls if control_measured(r)}
     c1_failed = sorted(r["scenario"] for r in controls if not control_measured(r))
     mi, mm = ippo.mean(axis=0), mappo.mean(axis=0)
+    below_i = [s for s, v in zip(SCENARIOS, mi) if v < 0.5]
+    below_m = [s for s, v in zip(SCENARIOS, mm) if v < 0.5]
     not_above = {  # per scenario: flagged when the trained mean is not above random
         "ippo": [s for s, v in zip(SCENARIOS, mi) if s in c1 and v <= c1[s]],
         "mappo": [s for s, v in zip(SCENARIOS, mm) if s in c1 and v <= c1[s]],
@@ -407,9 +475,18 @@ def summarise(rows: Sequence[Mapping]) -> dict:
         "d_mappo_minus_ippo": d,  # the registered effect size, read against MARGIN
         "reading": reading,
         "decision": decide(reading, d[0], poi[0], k1, k2, above_floor),
-        "below_half": {  # descriptive: below 50 per cent is a failure to learn on SMAX
-            "ippo": [s for s, v in zip(SCENARIOS, mi) if v < 0.5],
-            "mappo": [s for s, v in zip(SCENARIOS, mm) if v < 0.5],
+        "below_half": {  # descriptive: the scenarios where a method's mean win rate is below 0.5
+            "ippo": below_i, "mappo": below_m,
+        },
+        # Failure to learn (Rutherford et al. 2023) only where both sides field the same force;
+        # for the outnumbered scenarios the list is shown without that reading.
+        "below_half_failure_to_learn": {
+            "ippo": [s for s in below_i if s in MIRROR],
+            "mappo": [s for s in below_m if s in MIRROR],
+        },
+        "below_half_outnumbered": {
+            "ippo": [s for s in below_i if s in OUTNUMBERED],
+            "mappo": [s for s in below_m if s in OUTNUMBERED],
         },
         "iqm": {"ippo": boot_iqm(ippo), "mappo": boot_iqm(mappo)},
         "scenario_means": {"ippo": boot_scenario_means(ippo),
@@ -533,6 +610,14 @@ def registration_hash_problem(text: str) -> str | None:
     return None
 
 
+def _real_date(v: str) -> bool:
+    try:
+        datetime.date.fromisoformat(v)
+        return True
+    except ValueError:
+        return False
+
+
 def frozen_values_problems(text: str) -> list[str]:
     """Every registered frozen value must be present and match its pattern (no junk), and the
     registered span must match the recorded registration hash."""
@@ -546,6 +631,8 @@ def frozen_values_problems(text: str) -> list[str]:
             bad.append(f"frozen value missing: {what}")
         elif pat.match(v) is None:
             bad.append(f"frozen value is not valid: {what}, got {v!r}")
+        elif pat is DATE and not _real_date(v):
+            bad.append(f"frozen value is not a real calendar date: {what}, got {v!r}")
     return bad
 
 
@@ -599,9 +686,23 @@ def hook_problem(eval_win_rate, train_win_rate_last) -> str | None:
         e, tr = float(eval_win_rate), float(train_win_rate_last)
     except (TypeError, ValueError):
         return "no training win rate to compare the hook with"
+    if not (math.isfinite(e) and math.isfinite(tr)):
+        return f"a win rate is not finite (eval {e}, train {tr})"
     if abs(e - tr) > HOOK_TOL:
         return f"|eval {e:.3f} - train {tr:.3f}| > {HOOK_TOL}"
     return None
+
+
+PILOT_ROLES = ("P0", "C3", "M0")
+_RESOURCE_RE = re.compile(
+    r"resource_exhausted|out of memory|\boom\b|device lost|cuda_error|cuda error|"
+    r"failed to allocate", re.IGNORECASE)
+
+
+def is_resource_error(text) -> bool:
+    """True when an error text names a resource failure (memory, device). Such an error aborts
+    the batch: it is never restarted and never scored as a crashed run."""
+    return _RESOURCE_RE.search(str(text)) is not None
 
 
 def pilot_line(role: str, **kw) -> str:
@@ -613,7 +714,7 @@ def parse_pilot(text: str) -> list[dict]:
     out = []
     for line in text.splitlines():
         parts = line.split()
-        if parts and parts[0] in ("P0", "C3"):
+        if parts and parts[0] in PILOT_ROLES:
             d = {"role": parts[0]}
             d.update(p.split("=", 1) for p in parts[1:] if "=" in p)
             out.append(d)
@@ -628,32 +729,132 @@ def repeat_verdict(max_abs_param_diff: float | None, same_win_rate: bool) -> str
     return "exactly" if max_abs_param_diff == 0.0 and same_win_rate else "approximately"
 
 
+def _ident(d: Mapping) -> tuple:
+    return tuple(str(d.get(k)) for k in ("method", "scenario", "seed", "key"))
+
+
+def _planned(plan: Sequence[Mapping], role: str) -> list[tuple]:
+    return [(r["method"], r["scenario"], str(r["training_seed"]), str(r["evaluation_key"]))
+            for r in plan if r["role"] == role]
+
+
 def pilot_problems(text: str) -> list[str]:
-    """The pilot file must hold 4 P0 lines and one C3 line, each with flag ok and a 40-hex
-    commit, all at one commit. The C3 line must say `repeats=exactly` or `repeats=approximately`
-    (the comparison happened; it need not be exact)."""
+    """The pilot file must hold the four planned P0 lines, the C3 line (the first P0 run
+    repeated) and the four planned M0 lines (memory probe), each with flag ok, a 40-hex commit
+    and backend gpu, all at one commit and one driver. P0 and C3 lines carry a win rate in
+    [0, 1]; M0 lines carry none. The C3 line must say `repeats=exactly` or
+    `repeats=approximately` (the comparison happened; it need not be exact)."""
     lines = parse_pilot(text)
     bad = []
-    if sum(1 for d in lines if d["role"] == "P0") != 4:
+    p0 = [d for d in lines if d["role"] == "P0"]
+    c3 = [d for d in lines if d["role"] == "C3"]
+    m0 = [d for d in lines if d["role"] == "M0"]
+    if len(p0) != 4:
         bad.append("pilot evidence does not have exactly 4 P0 lines")
-    if sum(1 for d in lines if d["role"] == "C3") != 1:
+    if len(c3) != 1:
         bad.append("pilot evidence does not have exactly 1 C3 line")
+    if len(m0) != 4:
+        bad.append("pilot evidence does not have exactly 4 M0 lines (memory probe)")
+    plan = pilot_plan()
+    if sorted(_ident(d) for d in p0) != sorted(_planned(plan, "P0")):
+        bad.append("the P0 lines are not the four planned runs (method, scenario, seed, key), "
+                   "or a run is repeated")
+    if [_ident(d) for d in c3] != _planned(plan, "C3"):
+        bad.append("the C3 line is not the first planned P0 run (method, scenario, seed, key)")
+    if sorted(_ident(d) for d in m0) != sorted(_planned(m0_plan(), "M0")):
+        bad.append("the M0 lines are not the four planned memory probes (method, scenario, "
+                   "seed, key), or a probe is repeated")
     for d in lines:
+        role = d["role"]
         if d.get("flag") != "ok":
-            bad.append(f"pilot {d['role']} line is flagged {d.get('flag')!r}, not ok")
+            bad.append(f"pilot {role} line is flagged {d.get('flag')!r}, not ok")
         if HEX40.match(d.get("commit", "")) is None:
-            bad.append(f"pilot {d['role']} line has no 40-hex commit")
-        if d["role"] == "C3" and d.get("repeats") not in C3_REPEATS_OK:
+            bad.append(f"pilot {role} line has no 40-hex commit")
+        if d.get("backend") != "gpu":
+            bad.append(f"pilot {role} line has backend={d.get('backend')!r}, not gpu")
+        if role == "M0":
+            if "win_rate" in d:
+                bad.append("pilot M0 line records a win rate (a probe is not a result)")
+            continue
+        try:
+            wr = float(d["win_rate"])
+            if not 0.0 <= wr <= 1.0:  # false for NaN as well
+                bad.append(f"pilot {role} line has win_rate {d['win_rate']} outside [0, 1]")
+        except (KeyError, TypeError, ValueError):
+            bad.append(f"pilot {role} line has no parseable win_rate")
+        if role == "C3" and d.get("repeats") not in C3_REPEATS_OK:
             bad.append(f"pilot C3 line has repeats={d.get('repeats')!r}: the determinism "
                        f"comparison must have run (one of {C3_REPEATS_OK})")
     if len({d.get("commit") for d in lines}) > 1:
         bad.append("pilot lines are from different commits")
+    drivers = {d.get("driver") for d in lines}
+    if len(drivers) != 1 or None in drivers or "" in drivers:
+        bad.append(f"pilot lines do not share one driver: {sorted(map(str, drivers))}")
     return bad
 
 
 def pilot_commit(text: str) -> str | None:
     lines = parse_pilot(text)
     return lines[0].get("commit") if lines else None
+
+
+def hook_validation_problems(text: str, same_code) -> list[str]:
+    """The hook-validation evidence must have a 40-hex commit on its first line, exactly one
+    line `overall: PASS` (and no `overall:` line saying anything else), and `same_code(commit)`
+    must be true: the harness supplies a callable saying that experiments/b code is unchanged
+    between that commit and HEAD."""
+    lines = text.splitlines()
+    bad = []
+    m = re.search(r"\bcommit ([0-9a-f]{40})\s*$", lines[0]) if lines else None
+    if m is None:
+        bad.append("hook validation file has no 40-hex commit at the end of its first line")
+    if sum(1 for ln in lines if ln.strip() == "overall: PASS") != 1:
+        bad.append("hook validation file does not have exactly one `overall: PASS` line")
+    if any(ln.startswith("overall:") and ln.strip() != "overall: PASS" for ln in lines):
+        bad.append("hook validation file has an `overall:` line that is not PASS")
+    if m is not None and not same_code(m.group(1)):
+        bad.append(f"experiments/b code changed since the hook validation commit {m.group(1)[:7]}")
+    return bad
+
+
+def frozen_driver(text: str) -> str | None:
+    m = re.search(r"GPU and driver:[^\n]*?\bdriver\s+(\d+(?:\.\d+)*)", text)
+    return m.group(1) if m else None
+
+
+def pilot_estimate_per_run(pilot_text: str) -> float | None:
+    m = re.search(r"^ESTIMATE\b.*?\bper_run_s=(\S+)", pilot_text, re.MULTILINE)
+    try:
+        return float(m.group(1)) if m else None
+    except ValueError:
+        return None
+
+
+def pilot_frozen_problems(prereg_text: str, pilot_text: str) -> list[str]:
+    """Cross-checks between the frozen values and the pilot evidence: the pilot ran on the frozen
+    driver, and the frozen wall-clock per run agrees with the pilot's ESTIMATE line within one
+    second (and is positive)."""
+    bad = []
+    drv = frozen_driver(prereg_text)
+    seen = {d.get("driver") for d in parse_pilot(pilot_text)}
+    if drv is None:
+        bad.append("no driver version in the frozen GPU and driver line")
+    elif seen != {drv}:
+        bad.append(f"pilot driver {sorted(map(str, seen))} is not the frozen driver {drv}")
+    est = pilot_estimate_per_run(pilot_text)
+    raw = frozen_value(prereg_text, 3)
+    try:
+        wall = float(str(raw).rstrip("s"))
+    except ValueError:
+        wall = None
+    if wall is None or not wall > 0:
+        bad.append(f"frozen pilot wall-clock is not a positive number ({raw!r})")
+    elif est is None:
+        bad.append("pilot evidence has no ESTIMATE per_run_s to check the frozen wall-clock")
+    elif abs(wall - est) > 1.0:
+        bad.append(f"frozen pilot wall-clock {wall} disagrees with the pilot ESTIMATE {est} "
+                   "by more than 1 second")
+    return bad
 
 
 def batch_estimate(p0_wallclock_s: Sequence[float], eval_s: Sequence[float]) -> dict:
@@ -668,25 +869,39 @@ def batch_estimate(p0_wallclock_s: Sequence[float], eval_s: Sequence[float]) -> 
 
 
 def freeze_problems(prereg_text: str, vendor_dir: Path, pilot_file: Path | None,
-                    require_frozen: bool = True, require_pilot: bool = True) -> list[str]:
+                    require_frozen: bool = True, require_pilot: bool = True,
+                    hook_file: Path | None = None, same_code=None) -> list[str]:
     """Reasons `--full` must refuse (empty = may run). `--full` uses the defaults. Git-state
-    checks (`tree_problems`, `dirty_problems`) are added by the harness, which can call git."""
+    checks (`tree_problems`, `dirty_problems`) are added by the harness, which can call git.
+    The pilot evidence and the hook-validation evidence (`hook_file`, checked with
+    `hook_validation_problems(text, same_code)`) are both required with `require_pilot`."""
     bad = []
     first = prereg_text.splitlines()[0] if prereg_text.strip() else ""
     if require_frozen and TITLE_RE.match(first) is None:
         bad.append("title is not `# B0: ... (FROZEN YYYY-MM-DD)`: not frozen")
-    if PLACEHOLDER in prereg_text:
+    placeholders = PLACEHOLDER in prereg_text
+    if placeholders:
         n = prereg_text.count(PLACEHOLDER)
         bad.append(f"{PLACEHOLDER} remains in the pre-registration ({n} occurrences)")
     elif require_frozen:
         bad.extend(frozen_values_problems(prereg_text))
     bad.extend(check_vendor(vendor_dir))
     if require_pilot:
+        if hook_file is None or not Path(hook_file).is_file():
+            bad.append("hook validation evidence does not exist")
+        elif same_code is None:
+            bad.append("hook validation cannot be checked against the code state")
+        else:
+            bad.extend(hook_validation_problems(
+                Path(hook_file).read_text(encoding="utf-8"), same_code))
         if pilot_file is None or not Path(pilot_file).is_file() \
                 or Path(pilot_file).stat().st_size == 0:
             bad.append("pilot evidence (P0 and C3) does not exist")
         else:
-            bad.extend(pilot_problems(Path(pilot_file).read_text(encoding="utf-8")))
+            ptext = Path(pilot_file).read_text(encoding="utf-8")
+            bad.extend(pilot_problems(ptext))
+            if require_frozen and not placeholders:
+                bad.extend(pilot_frozen_problems(prereg_text, ptext))
     return bad
 
 
@@ -718,3 +933,80 @@ def outcome_counts(allies, enemies, finished) -> dict:
         "draws": int(np.sum((a == 0) & (e == 0) & f)),
         "timeouts": int(np.sum((a > 0) & (e > 0) & f)),
     }
+
+
+C4_NAME_RE = re.compile(r"^(ippo|mappo)_(.+)_seed(-?\d+)_key(\d+)\.csv$")
+
+
+def c4_summary(files: Mapping[str, str]) -> dict:
+    """Per scenario and method, pooled over the C4 sidecar files (name -> CSV text): episode
+    counts, the outcome mix from end states (win: all enemies dead and an ally alive; loss;
+    draw: both dead; timeout: both alive), the mix of wins by margin (allies left alive), the
+    win rate recomputed from the sidecars, and the boundary proxy (units dead on the map
+    boundary, which cannot tell a wall kill from a damage kill at the wall): mean per episode for
+    each side and the number of wins with at least one enemy boundary death. Keys are strings
+    (JSON-ready). Files with an unreadable name or columns raise ValueError."""
+    acc: dict = {}
+    for name in sorted(files):
+        m = C4_NAME_RE.match(name)
+        if m is None:
+            raise ValueError(f"C4 sidecar name not understood: {name!r}")
+        method, scen = m.group(1), m.group(2)
+        lines = files[name].strip().splitlines()
+        if not lines or lines[0].split(",") != list(C4_COLUMNS):
+            raise ValueError(f"C4 sidecar {name!r} does not have the columns {C4_COLUMNS}")
+        a = acc.setdefault(scen, {}).setdefault(method, {
+            "runs": 0, "episodes": 0, "wins": 0, "losses": 0, "draws": 0, "timeouts": 0,
+            "win_margin_counts": {}, "ally_boundary_dead": 0, "enemy_boundary_dead": 0,
+            "wins_with_enemy_boundary_death": 0})
+        a["runs"] += 1
+        for ln in lines[1:]:
+            _, ally, enemy, _, aw, ew = (int(v) for v in ln.split(","))
+            a["episodes"] += 1
+            a["ally_boundary_dead"] += aw
+            a["enemy_boundary_dead"] += ew
+            if enemy == 0 and ally > 0:
+                a["wins"] += 1
+                k = str(ally)
+                a["win_margin_counts"][k] = a["win_margin_counts"].get(k, 0) + 1
+                a["wins_with_enemy_boundary_death"] += int(ew > 0)
+            elif ally == 0 and enemy > 0:
+                a["losses"] += 1
+            elif ally == 0 and enemy == 0:
+                a["draws"] += 1
+            else:
+                a["timeouts"] += 1
+    out: dict = {}
+    for scen, per in acc.items():
+        for method, a in per.items():
+            n = a["episodes"]
+            wm = sum(int(k) * v for k, v in a["win_margin_counts"].items())
+            out.setdefault(scen, {})[method] = {
+                **a,
+                "win_rate_from_sidecars": a["wins"] / n if n else 0.0,
+                "mean_allies_left_in_wins": wm / a["wins"] if a["wins"] else None,
+                "ally_boundary_dead_per_episode": a["ally_boundary_dead"] / n if n else 0.0,
+                "enemy_boundary_dead_per_episode": a["enemy_boundary_dead"] / n if n else 0.0,
+            }
+    return out
+
+
+def to_jsonable(obj):
+    """Plain-Python copy of a summary: numpy scalars and arrays become floats, ints and lists,
+    tuples become lists, keys become strings, NaN and infinities become None."""
+    if isinstance(obj, Mapping):
+        return {str(k): to_jsonable(v) for k, v in obj.items()}
+    if isinstance(obj, np.ndarray):
+        return to_jsonable(obj.tolist())
+    if isinstance(obj, (list, tuple, set)):
+        return [to_jsonable(v) for v in obj]
+    if isinstance(obj, np.generic):
+        return to_jsonable(obj.item())
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    return obj
+
+
+def summary_json(summary: Mapping, c4: Mapping) -> str:
+    """The `summarise` output plus the C4 summary, as JSON text with sorted keys."""
+    return json.dumps(to_jsonable({"summary": summary, "c4": c4}), sort_keys=True, indent=2) + "\n"

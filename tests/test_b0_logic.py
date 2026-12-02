@@ -170,19 +170,19 @@ def test_summarise_and_fail_closed():
 def test_summarise_k1_and_k2():
     rows = _full_rows()
     for r in rows[:20]:
-        r.update(crash_nan_flag="nan", win_rate=0.0)  # 20 of 280 runs
+        r.update(crash_nan_flag="nan", win_rate=0.0, wins=0, losses=0, episodes=0)  # 20 of 280
     assert L.summarise(rows)["K1_triggered"]
     rows = _full_rows()
-    for r in rows:
-        if r["method"] == "random":
-            r["win_rate"] = 1.0
+    for scen in L.SCENARIOS:
+        _set_wr(rows, "random", scen, 1.0)
     assert L.summarise(rows)["K2_triggered"]
 
 
 def _set_wr(rows, method, scenario, wr):
     for r in rows:
         if r["method"] == method and r["scenario"] == scenario:
-            r["win_rate"] = wr
+            wins = round(wr * 1024)
+            r.update(win_rate=wins / 1024, wins=wins, losses=1024 - wins, draws=0, timeouts=0)
 
 
 def test_k2_is_judged_on_2s3z_only():
@@ -220,7 +220,7 @@ def test_k2_needs_a_measured_2s3z_control():
     rows = _full_rows()
     for r in rows:
         if r["method"] == "random" and r["scenario"] == "3m":
-            r.update(crash_nan_flag="crash", episodes=0, win_rate=0.0)
+            r.update(crash_nan_flag="crash", episodes=0, win_rate=0.0, wins=0, losses=0)
     s = L.summarise(rows)  # another scenario's failed control is reported, not used as a floor
     assert s["c1_failed"] == ["3m"] and "3m" not in s["c1_random"] and not s["K2_triggered"]
 
@@ -344,11 +344,11 @@ def test_registration_hash_problem():
 def test_registration_hash_enforced_by_freeze_gate(tmp_path, vendor):
     pilot = tmp_path / "pilot.txt"
     pilot.write_text(_pilot_text(), encoding="utf-8")
-    assert L.freeze_problems(_frozen(), vendor, pilot) == []
+    assert _fp(_frozen(), vendor, pilot) == []
     assert any("Registration sha256" in m for m in
-               L.freeze_problems(_frozen(sign=False), vendor, pilot))
+               _fp(_frozen(sign=False), vendor, pilot))
     assert any("edited after the freeze" in m for m in
-               L.freeze_problems(_frozen().replace("123.4", "99.9"), vendor, pilot))
+               _fp(_frozen().replace("123.4", "99.9"), vendor, pilot))
 
 
 def test_draft_registration_has_one_post_freeze_heading():
@@ -403,60 +403,82 @@ def _frozen(c=HEX, h="b" * 64, d="2026-12-02", w="123.4", sign=True):
     return text.format(L.registration_hash(text.format("0" * 64)))
 
 
-def _pilot_text(flag="ok", commit=HEX, n_p0=4, c3=True, repeats="exactly"):
+HOOK_OK = f"hook validation, backend cpu, commit {HEX}\nline\noverall: PASS\n"
+
+
+def _fp(text, vendor, pilot, hook=HOOK_OK, same=lambda c: True, **kw):
+    """freeze_problems with a hook-validation file written next to the pilot file."""
+    if "require_pilot" in kw or "require_frozen" in kw:
+        return L.freeze_problems(text, vendor, pilot, **kw)
+    hf = Path(pilot).parent / L.HOOK_VALIDATION_NAME if pilot is not None else None
+    if hook is not None and hf is not None:
+        hf.write_text(hook, encoding="utf-8")
+    return L.freeze_problems(text, vendor, pilot, hook_file=hf, same_code=same, **kw)
+
+
+def _pilot_text(flag="ok", commit=HEX, n_p0=4, c3=True, repeats="exactly", m0=True,
+                estimate="123.4", edit=None):
     """Evidence lines written with the harness's own writer (`pilot_line`) and the plan's own
-    role strings, so the writer and the parser cannot drift apart unnoticed."""
-    plan = L.pilot_plan()
-    out = []
-    for r in plan:
-        if r["role"] == "C3" and not c3:
+    role strings, so the writer and the parser cannot drift apart unnoticed. `edit(role, i, f)`
+    may change the fields of the i-th line of a role before it is written."""
+    out, n = [], {"P0": 0, "C3": 0, "M0": 0}
+    for r in L.pilot_plan() + L.m0_plan():
+        role = r["role"]
+        if (role == "C3" and not c3) or (role == "M0" and not m0) \
+                or (role == "P0" and n["P0"] >= n_p0):
             continue
-        if r["role"] == "P0" and sum(1 for ln in out if ln.startswith("P0")) >= n_p0:
-            continue
-        extra = {"repeats": repeats} if r["role"] == "C3" and repeats else {}
-        out.append(L.pilot_line(r["role"], method=r["method"], scenario=r["scenario"],
-                                seed=r["training_seed"], key=r["evaluation_key"], flag=flag,
-                                commit=commit, **extra))
+        f = {"method": r["method"], "scenario": r["scenario"], "seed": r["training_seed"],
+             "key": r["evaluation_key"], "flag": flag, "backend": "gpu", "driver": "1",
+             "mem_fraction": "0.5", "commit": commit}
+        if role != "M0":
+            f["win_rate"] = "0.5000"
+        if role == "C3" and repeats:
+            f["repeats"] = repeats
+        if edit:
+            edit(role, n[role], f)
+        n[role] += 1
+        out.append(L.pilot_line(role, **f))
+    if estimate is not None:
+        out.append(f"ESTIMATE per_run_s={estimate} total_h=1.0")
     return "\n".join(out) + "\n"
 
 
 def test_pilot_roundtrip_writer_to_parser():
-    lines = [L.pilot_line(r["role"], method=r["method"], flag="ok", commit=HEX,
-                          **({"repeats": "exactly"} if r["role"] == "C3" else {}))
-             for r in L.pilot_plan()]
-    assert L.pilot_problems("\n".join(lines) + "\n") == []
-    assert L.pilot_problems(_pilot_text()) == []
-    assert [d["role"] for d in L.parse_pilot("\n".join(lines))] == [r["role"]
-                                                                    for r in L.pilot_plan()]
+    text = _pilot_text()
+    assert L.pilot_problems(text) == []
+    assert [d["role"] for d in L.parse_pilot(text)] == [
+        r["role"] for r in L.pilot_plan() + L.m0_plan()]
+    assert L.pilot_plan()[-1]["role"] == "C3" and len(L.pilot_plan()) == 5  # unchanged by M0
 
 
 def test_freeze_gate(tmp_path, vendor):
     pilot = tmp_path / "pilot.txt"
     ok = _frozen()
-    assert L.freeze_problems(ok, vendor, pilot) == ["pilot evidence (P0 and C3) does not exist"]
+    assert _fp(ok, vendor, pilot) == ["pilot evidence (P0 and C3) does not exist"]
     pilot.write_text(_pilot_text(), encoding="utf-8")
-    assert L.freeze_problems(ok, vendor, pilot) == []
+    assert _fp(ok, vendor, pilot) == []
     draft = "# B0: smax_ippo_vs_mappo. PRE-REGISTRATION (DRAFT, NOT FROZEN)\n- x: TBD-AT-FREEZE\n"
-    msgs = L.freeze_problems(draft, vendor, pilot)
+    msgs = _fp(draft, vendor, pilot)
     assert any("not frozen" in m for m in msgs) and any("TBD-AT-FREEZE" in m for m in msgs)
-    assert any("TBD-AT-FREEZE" in m for m in L.freeze_problems(ok + "TBD-AT-FREEZE", vendor, pilot))
+    assert any("TBD-AT-FREEZE" in m for m in _fp(ok + "TBD-AT-FREEZE", vendor, pilot))
     relaxed = L.freeze_problems(draft, vendor, None, require_frozen=False, require_pilot=False)
     assert len(relaxed) == 1 and "TBD-AT-FREEZE" in relaxed[0]
 
 
 @pytest.mark.parametrize("kw", [{"c": "x"}, {"c": "A" * 40}, {"h": "x"}, {"d": "yes"},
-                                {"w": "soon"}])
+                                {"w": "soon"}, {"d": "2026-99-99"}, {"d": "2026-02-30"},
+                                {"w": "0"}, {"w": "0.0"}, {"w": "200"}, {"w": "124.5"}])
 def test_frozen_junk_is_rejected(tmp_path, vendor, kw):
     pilot = tmp_path / "pilot.txt"
     pilot.write_text(_pilot_text(), encoding="utf-8")
-    assert L.freeze_problems(_frozen(**kw), vendor, pilot)
+    assert _fp(_frozen(**kw), vendor, pilot)
 
 
 def test_frozen_missing_field_is_rejected(tmp_path, vendor):
     pilot = tmp_path / "pilot.txt"
     pilot.write_text(_pilot_text(), encoding="utf-8")
     text = GOOD_TITLE + "\n- Commit at freeze: " + HEX + "\n"
-    assert any("missing" in m for m in L.freeze_problems(text, vendor, pilot))
+    assert any("missing" in m for m in _fp(text, vendor, pilot))
 
 
 @pytest.mark.parametrize("kw", [{"flag": "crash"}, {"flag": "hook_mismatch"}, {"n_p0": 3},
@@ -466,9 +488,9 @@ def test_frozen_missing_field_is_rejected(tmp_path, vendor):
 def test_pilot_evidence_must_be_complete_and_ok(tmp_path, vendor, kw):
     pilot = tmp_path / "pilot.txt"
     pilot.write_text(_pilot_text(**kw), encoding="utf-8")
-    assert L.freeze_problems(_frozen(), vendor, pilot)
+    assert _fp(_frozen(), vendor, pilot)
     pilot.write_text("some other file\n", encoding="utf-8")
-    assert L.freeze_problems(_frozen(), vendor, pilot)
+    assert _fp(_frozen(), vendor, pilot)
 
 
 def test_c3_repeats_is_required_but_need_not_be_exact():
@@ -664,16 +686,18 @@ def test_full_stops_before_training_when_the_2s3z_control_failed(tmp_path, monke
 # ---------- pilot exit status (mocked training; no jax, no GPU) ----------
 
 
-def _mock_pilot(monkeypatch, tmp_path, c3_crashes):
+def _mock_pilot(monkeypatch, tmp_path, c3_crashes, m0_abort=None, hook=HOOK_OK, rows=None):
     import types
 
     import b0_smax_ippo_vs_mappo as H
 
-    commit = "c" * 40
+    commit = HEX
     calls = []
 
     def fake_run(**kw):
         calls.append(kw)
+        if m0_abort and kw.get("budget_updates"):
+            raise H.EnvironmentAbort(m0_abort)
         crashed = c3_crashes and len(calls) == len(L.pilot_plan())
         return {
             "method": kw["method"], "scenario": kw["scenario"], "training_seed": kw["seed"],
@@ -696,6 +720,9 @@ def _mock_pilot(monkeypatch, tmp_path, c3_crashes):
     monkeypatch.setattr(H, "run_with_restarts", fake_run)
     monkeypatch.setattr(H, "EVIDENCE", tmp_path)
     monkeypatch.setattr(H, "PILOT_FILE", tmp_path / "b0_pilot.txt")
+    if hook is not None:
+        (tmp_path / L.HOOK_VALIDATION_NAME).write_text(hook, encoding="utf-8")
+    H.calls = calls
     return H
 
 
@@ -704,6 +731,16 @@ def test_pilot_exit_status_matches_the_freeze_gate(tmp_path, monkeypatch, capsys
     assert H.pilot(None) == 0
     text = (tmp_path / "b0_pilot.txt").read_text(encoding="utf-8")
     assert L.pilot_problems(text) == [] and "repeats=exactly" in text
+    assert text.count("\nM0 ") == 4 and "win_rate" not in " ".join(
+        ln for ln in text.splitlines() if ln.startswith("M0 "))
+    m0 = [c for c in H.calls if c.get("budget_updates")]
+    assert [(c["method"], c["scenario"]) for c in m0] == [
+        (m, sc) for m in L.METHODS for sc in L.M0_SCENARIOS]
+    # Two updates, but the registered evaluation: the probe must cover that phase's memory too.
+    assert all(c["budget_updates"] == 2 and c["episodes"] == L.EVAL_EPISODES for c in m0)
+    assert all(c["eval_key"] not in L.key_ranges()["eval_keys"] | L.key_ranges()["c1_keys"]
+               for c in m0)
+    assert len(H.calls) == 9  # P0 x4, C3, M0 x4: the probe runs after P0 and C3
 
 
 def test_pilot_fails_when_c3_could_not_compare(tmp_path, monkeypatch, capsys):
@@ -713,3 +750,458 @@ def test_pilot_fails_when_c3_could_not_compare(tmp_path, monkeypatch, capsys):
     assert "PILOT FAILED" in out and "repeats='not_compared'" in out
     text = (tmp_path / "b0_pilot.txt").read_text(encoding="utf-8")
     assert "repeats=not_compared" in text and L.pilot_problems(text)
+
+
+# ---------- R2: hook validation is a gate ----------
+
+
+def test_hook_validation_problems():
+    good = f"hook validation, backend cpu, commit {HEX}\nmappo: x -> PASS\noverall: PASS\n"
+    assert L.hook_validation_problems(good, lambda c: True) == []
+    seen = []
+    L.hook_validation_problems(good, lambda c: seen.append(c) or True)
+    assert seen == [HEX]
+    assert L.hook_validation_problems(good, lambda c: False)  # code changed since that commit
+    for text in (good.replace(HEX, "a" * 39), good.replace("overall: PASS", "overall: FAIL"),
+                 good + "overall: PASS\n", good.replace("overall: PASS\n", ""),
+                 "first line\n" + good, "", good + "overall: FAIL\n",
+                 good.replace(f"commit {HEX}", f"commit {HEX} extra")):
+        assert L.hook_validation_problems(text, lambda c: True), text
+
+
+def test_freeze_gate_needs_a_passing_hook_validation_at_the_same_code(tmp_path, vendor):
+    pilot = tmp_path / "pilot.txt"
+    pilot.write_text(_pilot_text(), encoding="utf-8")
+    assert _fp(_frozen(), vendor, pilot) == []
+    hook = tmp_path / L.HOOK_VALIDATION_NAME
+    assert any("code changed" in m for m in _fp(_frozen(), vendor, pilot, same=lambda c: False))
+    assert _fp(_frozen(), vendor, pilot, hook=HOOK_OK.replace("PASS", "FAIL"))
+    # no way to check the code state: fail closed
+    assert L.freeze_problems(_frozen(), vendor, pilot, hook_file=hook)
+    hook.unlink()
+    assert any("hook validation" in m for m in L.freeze_problems(
+        _frozen(), vendor, pilot, hook_file=hook, same_code=lambda c: True))
+    assert any("hook validation" in m for m in L.freeze_problems(
+        _frozen(), vendor, pilot, hook_file=None, same_code=lambda c: True))
+
+
+def test_pilot_refuses_without_a_passing_hook_validation(tmp_path, monkeypatch, capsys):
+    H = _mock_pilot(monkeypatch, tmp_path, c3_crashes=False, hook=None)
+    assert H.pilot(None) == 2 and H.calls == []
+    assert "hook validation" in capsys.readouterr().out
+    H = _mock_pilot(monkeypatch, tmp_path, c3_crashes=False, hook=HOOK_OK.replace("PASS", "FAIL"))
+    assert H.pilot(None) == 2 and H.calls == []
+    H = _mock_pilot(monkeypatch, tmp_path, c3_crashes=False)
+    monkeypatch.setattr(H, "code_problems",
+                        lambda commit, check_dirty=True: [] if check_dirty else ["changed"])
+    assert H.pilot(None) == 2 and H.calls == []  # code changed since the validated commit
+    assert "code changed" in capsys.readouterr().out
+
+
+# ---------- R1: evidence writers name their commit ----------
+
+
+def test_quick_and_cpu_smoke_print_their_commit_first(monkeypatch, capsys):
+    import types
+
+    import b0_smax_ippo_vs_mappo as H
+
+    commit = "d" * 40
+    monkeypatch.setattr(H, "git_commit", lambda: commit)
+
+    def stop(*a, **k):
+        raise KeyboardInterrupt("stop after the first line")
+
+    monkeypatch.setattr(L, "check_key_separation", stop)
+    with pytest.raises(KeyboardInterrupt):
+        H.quick()
+    assert capsys.readouterr().out.splitlines()[0] == f"quick, commit {commit}"
+
+    monkeypatch.setenv("JAX_PLATFORMS", "cpu")
+    monkeypatch.setitem(sys.modules, "jax", types.SimpleNamespace(
+        default_backend=lambda: "cpu", devices=lambda: ["cpu0"]))
+    monkeypatch.setattr(H, "run_one", stop)
+    with pytest.raises(KeyboardInterrupt):
+        H.cpu_smoke(types.SimpleNamespace(smoke_key=1, smoke_episodes=1))
+    assert capsys.readouterr().out.splitlines()[0] == f"cpu smoke, backend cpu, commit {commit}"
+
+
+# ---------- R3: NaN and inconsistent-hook runs restart ----------
+
+
+def test_hook_problem_rejects_non_finite_rates():
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        assert L.hook_problem(0.5, bad) and L.hook_problem(bad, 0.5)
+    assert L.hook_problem(0.5, 0.5) is None
+
+
+def _restart_env(monkeypatch, tmp_path, outcomes):
+    import b0_smax_ippo_vs_mappo as H
+
+    monkeypatch.setattr(H, "EVIDENCE", tmp_path)
+    monkeypatch.setattr(H, "RESTART_LOG", tmp_path / "restart.txt")
+    monkeypatch.setattr(H, "backend_info", lambda require_gpu: {"backend": "gpu"})
+    monkeypatch.setattr(H, "versions", lambda: {})
+    monkeypatch.setattr(H, "git_commit", lambda: HEX)
+    calls = []
+
+    def fake_run_one(**kw):
+        calls.append(kw)
+        o = outcomes[len(calls) - 1]
+        if isinstance(o, Exception):
+            raise o
+        return {"crash_nan_flag": o, "attempt_marker": len(calls)}
+
+    monkeypatch.setattr(H, "run_one", fake_run_one)
+    return H, calls
+
+
+KW = dict(method="ippo", scenario="3m", seed=3, eval_key=10003, episodes=1024)
+
+
+def test_nan_that_clears_on_the_second_attempt_is_an_ok_row(monkeypatch, tmp_path):
+    H, calls = _restart_env(monkeypatch, tmp_path, ["nan", "ok"])
+    row = H.run_with_restarts(**KW)
+    assert row["crash_nan_flag"] == "ok" and row["restarts"] == 1 and len(calls) == 2
+    assert all(c["seed"] == 3 for c in calls)  # same seed
+    assert "flag nan" in (tmp_path / "restart.txt").read_text(encoding="utf-8")
+
+
+def test_nan_after_every_attempt_is_kept_as_nan_with_max_restarts(monkeypatch, tmp_path):
+    H, calls = _restart_env(monkeypatch, tmp_path, ["nan", "nan", "nan"])
+    row = H.run_with_restarts(**KW)
+    assert row["crash_nan_flag"] == "nan" and row["restarts"] == L.MAX_RESTARTS == 2
+    assert len(calls) == 3
+    H, calls = _restart_env(monkeypatch, tmp_path, ["crash", "ok"])  # inconsistent hook count
+    assert H.run_with_restarts(**KW)["restarts"] == 1
+    H, calls = _restart_env(monkeypatch, tmp_path, ["nan", "nan", RuntimeError("boom")])
+    row = H.run_with_restarts(**KW)  # the last attempt raised: a crash row
+    assert row["crash_nan_flag"] == "crash" and row["restarts"] == 2 and len(calls) == 3
+
+
+# ---------- R7: resource errors abort ----------
+
+
+@pytest.mark.parametrize("text", [
+    "RESOURCE_EXHAUSTED: Out of memory while trying to allocate", "out of memory",
+    "Out Of Memory", "XLA OOM", "oom: x", "device lost", "CUDA_ERROR_ILLEGAL_ADDRESS",
+    "a cuda error occurred", "Failed to allocate 4GB"])
+def test_is_resource_error_matches(text):
+    assert L.is_resource_error(text)
+
+
+@pytest.mark.parametrize("text", ["shapes do not match", "room for improvement", "zoom",
+                                  "NaN encountered", ""])
+def test_is_resource_error_does_not_match_other_errors(text):
+    assert not L.is_resource_error(text)
+
+
+def test_resource_error_aborts_and_other_runtime_errors_restart(monkeypatch, tmp_path):
+    H, calls = _restart_env(monkeypatch, tmp_path,
+                            [RuntimeError("RESOURCE_EXHAUSTED: out of memory"), "ok"])
+    with pytest.raises(H.EnvironmentAbort):
+        H.run_with_restarts(**KW)
+    assert len(calls) == 1  # never restarted
+    H, calls = _restart_env(monkeypatch, tmp_path, [RuntimeError("shape mismatch"), "ok"])
+    assert H.run_with_restarts(**KW)["restarts"] == 1
+
+
+def _mock_full(monkeypatch, tmp_path, commit):
+    import b0_smax_ippo_vs_mappo as H
+
+    monkeypatch.setattr(L, "freeze_problems", lambda *a, **k: [])
+    monkeypatch.setattr(L, "frozen_value", lambda text, i: commit)
+    monkeypatch.setattr(L, "env_problem", lambda *a, **k: None)
+    monkeypatch.setattr(L, "pilot_commit", lambda text: commit)
+    monkeypatch.setattr(H, "live_env_hash", lambda: "e" * 64)
+    monkeypatch.setattr(H, "code_problems", lambda *a, **k: [])
+    monkeypatch.setattr(H, "gpu_gate", lambda args: None)
+    monkeypatch.setattr(H, "set_gpu_env", lambda args: None)
+    monkeypatch.setattr(H, "write_c4", lambda row: None)
+    (tmp_path / "pilot.txt").write_text("x", encoding="utf-8")
+    monkeypatch.setattr(H, "PILOT_FILE", tmp_path / "pilot.txt")
+    monkeypatch.setattr(H, "RESULTS_CSV", tmp_path / "results.csv")
+    monkeypatch.setattr(H, "EVIDENCE", tmp_path / "ev")
+    monkeypatch.setattr(H, "RESTART_LOG", tmp_path / "ev" / "restart.txt")
+    monkeypatch.setattr(H, "C4_DIR", tmp_path / "ev" / "c4")
+    return H
+
+
+def _planned_row_lookup(commit):
+    rows = {}
+    for r in _full_rows():
+        rows[(r["method"], r["scenario"], int(r["training_seed"]))] = dict(r, commit=commit)
+    return rows
+
+
+def test_resource_error_stops_full_with_no_row_for_that_run(monkeypatch, tmp_path, capsys):
+    commit = "c" * 40
+    H = _mock_full(monkeypatch, tmp_path, commit)
+    lookup = _planned_row_lookup(commit)
+    calls = []
+
+    def fake_run_one(**kw):
+        calls.append(kw)
+        if len(calls) == len(L.SCENARIOS) + 6:  # the sixth training run
+            raise RuntimeError("RESOURCE_EXHAUSTED: Out of memory")
+        control = kw.get("random_control", False)
+        return dict(lookup[("random" if control else kw["method"], kw["scenario"],
+                            -1 if control else kw["seed"])])
+
+    monkeypatch.setattr(H, "run_one", fake_run_one)
+    assert H.full(None) == 4
+    assert len(calls) == len(L.SCENARIOS) + 6  # not restarted
+    assert len(H.read_rows()) == len(L.SCENARIOS) + 5  # no row for the failed run
+    assert "no row was written" in capsys.readouterr().out
+    assert "RESOURCE ERROR" in (tmp_path / "ev" / "restart.txt").read_text(encoding="utf-8")
+
+
+# ---------- R7: the M0 memory probe ----------
+
+
+def test_m0_plan():
+    p = L.m0_plan()
+    assert [(r["method"], r["scenario"]) for r in p] == [
+        (m, s) for m in L.METHODS for s in ("27m_vs_30m", "smacv2_20_units")]
+    assert all(r["role"] == "M0" for r in p) and len({r["evaluation_key"] for r in p}) == 4
+    assert L.m0_total_timesteps(128, 128) == 2 * 128 * 128
+    assert L.check_key_separation() == [] and "m0_eval_keys" in L.key_ranges()
+    assert [r["role"] for r in L.pilot_plan()] == ["P0"] * 4 + ["C3"]
+
+
+def test_pilot_fails_clearly_on_a_resource_error_in_m0_and_still_writes_evidence(
+        tmp_path, monkeypatch, capsys):
+    H = _mock_pilot(monkeypatch, tmp_path, c3_crashes=False,
+                    m0_abort="resource error, batch aborted: RESOURCE_EXHAUSTED")
+    assert H.pilot(None) == 1
+    out = capsys.readouterr().out
+    assert "MEMORY PROBE (M0) FAILED" in out and "resource_error" in out
+    text = (tmp_path / "b0_pilot.txt").read_text(encoding="utf-8")
+    assert "M0 method=ippo scenario=27m_vs_30m" in text and "flag=resource_error" in text
+    assert L.pilot_problems(text)  # would not pass the freeze gate
+
+
+# ---------- R4: the pilot gate checks content ----------
+
+
+@pytest.mark.parametrize("why,edit,needle", [
+    ("four identical P0 lines", lambda r, i, f: r == "P0" and f.update(
+        method="ippo", seed=100, key=30000), "planned runs"),
+    ("wrong key", lambda r, i, f: r == "P0" and i == 1 and f.update(key=99999), "planned runs"),
+    ("wrong scenario", lambda r, i, f: r == "P0" and i == 2 and f.update(scenario="3m"),
+     "planned runs"),
+    ("C3 not the first run", lambda r, i, f: r == "C3" and f.update(method="mappo", seed=100,
+                                                                    key=30002), "C3 line"),
+    ("cpu backend", lambda r, i, f: f.update(backend="cpu"), "backend"),
+    ("missing win rate", lambda r, i, f: r == "P0" and i == 0 and f.pop("win_rate"), "win_rate"),
+    ("win rate 5", lambda r, i, f: r == "P0" and i == 0 and f.update(win_rate="5.0"), "outside"),
+    ("win rate nan", lambda r, i, f: r == "C3" and f.update(win_rate="nan"), "outside"),
+    ("win rate junk", lambda r, i, f: r == "P0" and i == 3 and f.update(win_rate="x"),
+     "parseable"),
+    ("mixed drivers", lambda r, i, f: r == "P0" and i == 2 and f.update(driver="2"), "driver"),
+    ("no driver", lambda r, i, f: f.pop("driver"), "driver"),
+    ("M0 wrong scenario", lambda r, i, f: r == "M0" and i == 0 and f.update(scenario="3m"),
+     "memory probes"),
+    ("M0 flag", lambda r, i, f: r == "M0" and i == 1 and f.update(flag="resource_error"),
+     "not ok"),
+    ("M0 with win rate", lambda r, i, f: r == "M0" and i == 0 and f.update(win_rate="0.5"),
+     "probe is not a result"),
+])
+def test_pilot_problems_refuses_fake_or_wrong_content(why, edit, needle):
+    why_not = L.pilot_problems(_pilot_text(edit=edit))
+    assert why_not and any(needle in m for m in why_not), (why, why_not)
+
+
+def test_pilot_problems_needs_the_m0_lines():
+    assert any("M0" in m for m in L.pilot_problems(_pilot_text(m0=False)))
+
+
+def test_pilot_frozen_cross_checks(tmp_path, vendor):
+    pilot = tmp_path / "pilot.txt"
+    pilot.write_text(_pilot_text(), encoding="utf-8")
+    assert _fp(_frozen(w="124.2"), vendor, pilot) == []  # within one second
+    assert any("disagrees" in m for m in _fp(_frozen(w="124.5"), vendor, pilot))
+    assert any("positive" in m for m in _fp(_frozen(w="0"), vendor, pilot))
+    assert any("calendar" in m for m in _fp(_frozen(d="2026-99-99"), vendor, pilot))
+    pilot.write_text(_pilot_text(edit=lambda r, i, f: f.update(driver="2")), encoding="utf-8")
+    assert any("frozen driver" in m for m in _fp(_frozen(), vendor, pilot))
+    pilot.write_text(_pilot_text(estimate=None), encoding="utf-8")
+    assert any("ESTIMATE" in m for m in _fp(_frozen(), vendor, pilot))
+
+
+# ---------- R5: rows are validated before they are trusted ----------
+
+
+def _bad_files():
+    good = _full_rows()
+    return {
+        "win rate 5": [dict(r, win_rate=5.0) if i == 3 else r for i, r in enumerate(good)],
+        "wrong key": [dict(r, evaluation_key=10099) if i == 3 else r for i, r in enumerate(good)],
+        "duplicate": good + [dict(good[3])],
+        "unknown seed": good + [dict(good[0], training_seed=10)],
+        "no commit": [dict(r, commit="") if i == 3 else r for i, r in enumerate(good)],
+        "no commit column": [{k: v for k, v in r.items() if k != "commit"} if i == 3 else r
+                             for i, r in enumerate(good)],
+    }
+
+
+def test_results_problems_accepts_a_good_and_a_partial_file():
+    assert L.results_problems(_full_rows()) == []
+    assert L.results_problems(_full_rows()[:7]) == [] and L.results_problems([]) == []
+
+
+@pytest.mark.parametrize("name", list(_bad_files()))
+def test_summarise_refuses_invalid_results(name):
+    rows = _bad_files()[name]
+    assert L.results_problems(rows)
+    with pytest.raises(ValueError, match="invalid results file"):
+        L.summarise(rows)
+
+
+@pytest.mark.parametrize("name", list(_bad_files()))
+def test_full_refuses_invalid_results_at_resume(name, monkeypatch, tmp_path, capsys):
+    import csv
+
+    commit = "c" * 40
+    H = _mock_full(monkeypatch, tmp_path, commit)
+    rows = [dict(r, commit=commit) if r.get("commit") == "x" else r
+            for r in _bad_files()[name]]
+    with (tmp_path / "results.csv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=L.RESULT_COLUMNS, extrasaction="ignore", restval="")
+        w.writeheader()
+        w.writerows(rows)
+    calls = []
+    monkeypatch.setattr(H, "run_with_restarts", lambda **kw: calls.append(kw))
+    assert H.full(None) == 2 and calls == []
+    assert "Nothing played" in capsys.readouterr().out
+
+
+# ---------- R6: below-half split, margin boundaries ----------
+
+
+def test_outnumbered_scenarios():
+    assert L.OUTNUMBERED == ("5m_vs_6m", "10m_vs_11m", "27m_vs_30m", "3s5z_vs_3s6z",
+                             "3s_vs_5z", "6h_vs_8z")
+    assert len(L.MIRROR) == 8 and set(L.MIRROR) | set(L.OUTNUMBERED) == set(L.SCENARIOS)
+    assert {"3m", "2s3z", "25m", "3s5z", "8m", "smacv2_5_units", "smacv2_10_units",
+            "smacv2_20_units"} == set(L.MIRROR)
+
+
+def test_below_half_failure_to_learn_only_in_mirror_scenarios():
+    rows = _rows_by(lambda m, seed: 707)
+    for r in rows:
+        if r["method"] == "ippo" and r["scenario"] in ("3m", "5m_vs_6m"):
+            r.update(win_rate=100 / 1024, wins=100, losses=924)
+    s = L.summarise(rows)
+    assert s["below_half"] == {"ippo": ["3m", "5m_vs_6m"], "mappo": []}
+    assert s["below_half_failure_to_learn"] == {"ippo": ["3m"], "mappo": []}
+    assert s["below_half_outnumbered"] == {"ippo": ["5m_vs_6m"], "mappo": []}
+
+
+def test_margin_endpoint_convention():
+    assert L.MARGIN == 0.05
+    assert L.effect_reading(True, 0.05, 0.2) == "small_or_uncertain"  # touches from outside
+    assert L.effect_reading(True, -0.2, -0.05) == "small_or_uncertain"
+    assert L.effect_reading(True, -0.05, 0.05) == "practically_equivalent"  # endpoints inside
+    assert L.effect_reading(False, -0.05, 0.05) == "practically_equivalent"
+    assert L.effect_reading(True, 0.0500001, 0.2) == "meaningful_difference"
+    assert L.effect_reading(True, -0.2, -0.0500001) == "meaningful_difference"
+    assert L.effect_reading(True, -0.05, 0.0500001) == "small_or_uncertain"
+
+
+# ---------- R8: C4 summary and the saved summary ----------
+
+
+def test_c4_summary_from_sidecars():
+    a = L.c4_csv([2, 0, 0, 3, 1], [0, 1, 0, 0, 2], [10, 20, 30, 40, 50], [0, 1, 0, 0, 0],
+                 [1, 0, 0, 0, 0])
+    b = L.c4_csv([4], [0], [12], [0], [0])
+    out = L.c4_summary({"ippo_3m_seed0_key10000.csv": a, "ippo_3m_seed1_key10001.csv": b,
+                        "mappo_27m_vs_30m_seed0_key10200.csv": b})
+    x = out["3m"]["ippo"]
+    assert (x["runs"], x["episodes"], x["wins"], x["losses"], x["draws"], x["timeouts"]) == (
+        2, 6, 3, 1, 1, 1)
+    assert x["win_margin_counts"] == {"2": 1, "3": 1, "4": 1}
+    assert x["mean_allies_left_in_wins"] == pytest.approx(3.0)
+    assert x["win_rate_from_sidecars"] == pytest.approx(0.5)
+    assert x["wins_with_enemy_boundary_death"] == 1
+    assert x["enemy_boundary_dead_per_episode"] == pytest.approx(1 / 6)
+    assert x["ally_boundary_dead_per_episode"] == pytest.approx(1 / 6)
+    assert out["27m_vs_30m"]["mappo"]["wins"] == 1 and "ippo" not in out["27m_vs_30m"]
+    assert L.c4_summary({}) == {}
+    with pytest.raises(ValueError):
+        L.c4_summary({"bad.csv": a})
+    with pytest.raises(ValueError):
+        L.c4_summary({"ippo_3m_seed0_key1.csv": "a,b\n1,2\n"})
+
+
+def test_write_c4_stores_what_the_summary_needs(monkeypatch, tmp_path):
+    import b0_smax_ippo_vs_mappo as H
+
+    monkeypatch.setattr(H, "C4_DIR", tmp_path / "c4")
+    arr = {"ep_allies_alive": np.array([2, 0]), "ep_enemies_alive": np.array([0, 3]),
+           "ep_length": np.array([30, 40]), "ep_ally_wall_dead": np.array([0, 1]),
+           "ep_enemy_wall_dead": np.array([1, 0])}
+    H.write_c4({"scenario": "3m", "method": "ippo", "training_seed": 4,
+                "evaluation_key": 10004, "_episodes": arr})
+    out = L.c4_summary(H.read_c4_files())
+    assert out["3m"]["ippo"]["wins"] == 1 and out["3m"]["ippo"]["losses"] == 1
+
+
+def test_to_jsonable_converts_numpy_and_non_finite():
+    import json
+
+    obj = {"b": np.float64(0.5), "a": (np.int64(3), np.array([[1.0, float("nan")]])),
+           "c": np.bool_(True), 4: float("inf")}
+    out = L.to_jsonable(obj)
+    assert out == {"b": 0.5, "a": [3, [[1.0, None]]], "c": True, "4": None}
+    assert type(out["b"]) is float and type(out["a"][0]) is int
+    json.dumps(out)
+    s = L.summarise(_full_rows(0.3))
+    text = L.summary_json(s, {})
+    back = json.loads(text)
+    assert back["summary"]["h1_supported"] is True and back["c4"] == {}
+    assert text == json.dumps(back, sort_keys=True, indent=2) + "\n"
+
+
+def test_full_saves_the_summary_json(monkeypatch, tmp_path, capsys):
+    import json
+
+    commit = "c" * 40
+    H = _mock_full(monkeypatch, tmp_path, commit)
+    lookup = _planned_row_lookup(commit)
+    c4 = tmp_path / "ev" / "c4"
+    c4.mkdir(parents=True)
+    (c4 / "ippo_3m_seed0_key10000.csv").write_text(L.c4_csv([2], [0], [9], [0], [0]),
+                                                   encoding="utf-8")
+
+    def fake_run(**kw):
+        control = kw.get("random_control", False)
+        return dict(lookup[("random" if control else kw["method"], kw["scenario"],
+                            -1 if control else kw["seed"])], restarts=0)
+
+    monkeypatch.setattr(H, "run_with_restarts", fake_run)
+    assert H.full(None) == 0
+    saved = (tmp_path / "ev" / L.SUMMARY_NAME).read_text(encoding="utf-8")
+    data = json.loads(saved)
+    assert set(data) == {"c4", "summary"} and data["c4"]["3m"]["ippo"]["wins"] == 1
+    assert "poi_mappo_over_ippo" in data["summary"]
+    assert saved == json.dumps(data, sort_keys=True, indent=2) + "\n"
+    out = capsys.readouterr().out
+    assert saved in out and "run 280/280 ok" in out
+    assert len(H.read_rows()) == 294
+    assert H.full(None) == 0  # a resume of a complete file writes the summary again
+
+
+def test_registration_wording_of_the_fixes():
+    text = (ROOT / "experiments" / "b" / "b0_smax_ippo_vs_mappo.md").read_text(encoding="utf-8")
+    low = text.lower()
+    assert "performance profile" not in low and "profiles" not in low
+    for needle in ("Endpoint convention", "same freeze commit", "M0", "b0_summary.json",
+                   "`--hook-validate` and `--cpu-smoke`", "judged once, after the batch",
+                   "the pipeline is fit", "outnumbered", "RESOURCE_EXHAUSTED"):
+        assert needle in text, needle
+    assert text.isascii()
+    assert text.splitlines().count(L.POST_FREEZE_HEADING) == 1
+    for i in range(len(L.FROZEN_FIELDS)):
+        assert L.frozen_value(text, i) is not None, i

@@ -104,8 +104,13 @@ def test_dirty_paths_and_determinism_compare():
         "?? experiments/a/_evidence/z.txt\n?? experiments/a/new.py\n M README.md\n"
     )
     assert out == ["bots/x.py", "experiments/a/new.py"]
-    a = {"result": h.WIN, "game_length_s": 1.0, "enemy_start_pos": [(1.0, 2.0)]}
+    a = {"result": h.WIN, "game_length_s": 1.0, "start_pos": (3.0, 4.0),
+         "enemy_start_pos": [(1.0, 2.0)]}
     assert h.compare_determinism(a, dict(a))["reproducible"]
+    own = h.compare_determinism(a, {**a, "start_pos": (5.0, 6.0)})
+    assert not own["reproducible"] and not own["start_pos"] and own["enemy_start_pos"]
+    enemy = h.compare_determinism(a, {**a, "enemy_start_pos": [(9.0, 9.0)]})
+    assert not enemy["reproducible"] and not enemy["enemy_start_pos"] and enemy["start_pos"]
     assert not h.compare_determinism(a, {**a, "game_length_s": 2.0})["reproducible"]
     assert h.compare_determinism(a, {**a, "game_length_s": 2.0})["completed"]
     crashed = h.compare_determinism({**a, "result": h.CRASH}, {**a, "result": h.CRASH})
@@ -124,11 +129,17 @@ def test_full_and_determinism_refuse_today(tmp_path, monkeypatch):
 
 
 CM, OTHER = "c" * 40, "d" * 40
+REASON = "harness failure: the SC2 process was killed"
 
 
-def _det(rep="True", commit=CM, done="True"):
+def _restart():
+    return h.full(restart=True, reason=REASON)
+
+
+def _det(rep="True", commit=CM, done="True", ping="9"):
+    ping_line = f"sc2_ping_build: {ping}\n" if ping else ""
     return (f"A1 check\nrun 0: {{}}\nresult: True\nreproducible: {rep}\ncompleted: {done}\n"
-            f"commit: {commit}\n")
+            f"{ping_line}commit: {commit}\n")
 
 
 def test_determinism_gate():
@@ -147,6 +158,10 @@ def test_determinism_gate():
     assert h.determinism_problem(_det().replace(f"commit: {CM}\n", ""), CM, same)  # no commit
     assert h.determinism_problem(_det() + f"commit: {OTHER}\n", CM, same)  # two commits
     assert h.determinism_problem(_det(rep="True") + "reproducible: False\n", CM, same)
+    assert "ping" in h.determinism_problem(_det(ping=""), CM, same)  # no ping build recorded
+    assert h.determinism_problem(_det() + "sc2_ping_build: 10\n", CM, same)  # two of them
+    assert h.d0_ping_build(_det()) == "9" and h.d0_ping_build(_det(ping="")) == ""
+    assert h.d0_ping_build(None) == "" and h.d0_ping_build("run 0: sc2_ping_build: 3\n") == ""
 
 
 SPAN = "## Question\nWhat?\n\n## Kill criteria\n- K1\n"
@@ -211,9 +226,10 @@ def _demo(n, bad_at=-1, level_result=None):
             res = level_result
         if i == bad_at:
             res = h.WIN if res == h.LOSS else h.LOSS
-        out.append({"kind": g.kind, "seed": str(g.seed), "map": g.map_name,
-                    "level": str(g.level), "result": res, "sc2_base_build": "Base1",
-                    "sc2_ping_build": "9", "burnysc2_version": "7", "bot_commit": CM})
+        out.append({**{c: "" for c in h.CSV_FIELDS}, "kind": g.kind, "seed": str(g.seed),
+                    "map": g.map_name, "level": str(g.level), "result": res, "crash": "0",
+                    "sc2_base_build": "Base1", "sc2_ping_build": "9", "burnysc2_version": "7",
+                    "bot_commit": CM})
     return out
 
 
@@ -291,6 +307,19 @@ def test_restart_count_counts_log_lines():
     assert h.restart_count("a\n\nb\n") == 2
 
 
+def _fake_play(played, ping=lambda g: "9", result=None):
+    """A stand-in for play_one: C1b wins, everything else loses, one ping build per game."""
+
+    def fake_play(g, cls, meta, map_path, opp=None):
+        played.append((g.kind, g.seed))
+        res = result(g) if result else (h.WIN if g.kind == "C1b" else h.LOSS)
+        return {**{k: "" for k in h.CSV_FIELDS}, "kind": g.kind, "seed": g.seed,
+                "map": g.map_name, "level": g.level, "result": res,
+                "crash": int(res == h.CRASH), "sc2_ping_build": ping(g), **meta}
+
+    return fake_play
+
+
 def _gates_open(monkeypatch, tmp_path):
     monkeypatch.setattr(h, "RESULTS_CSV", tmp_path / "r.csv")
     monkeypatch.setattr(h, "EVIDENCE_DIR", tmp_path / "ev")
@@ -298,17 +327,18 @@ def _gates_open(monkeypatch, tmp_path):
     monkeypatch.setattr(h, "DETERMINISM_FILE", tmp_path / "ev" / "d.txt")
     monkeypatch.setattr(h, "preflight", lambda *a, **k: None)
     monkeypatch.setattr(h, "determinism_problem", lambda *a, **k: None)
+    monkeypatch.setattr(h, "d0_ping_build", lambda text: "9")
     monkeypatch.setattr(h, "_setup", lambda require_title: (None, None, HERE_META, {}))
 
 
 def test_full_restart_refusals_move_nothing(tmp_path, monkeypatch, capsys):
     _gates_open(monkeypatch, tmp_path)
     csv_path = tmp_path / "r.csv"
-    assert h.full(restart=True) == 2 and "needs a partial" in capsys.readouterr().out
+    assert _restart() == 2 and "needs a partial" in capsys.readouterr().out
     csv_path.write_text("kind,seed\nC1,1350\n", encoding="utf-8")
     assert h.full() == 2 and "--full --restart" in capsys.readouterr().out
     before = csv_path.read_text(encoding="utf-8")
-    assert h.full(restart=True) == 2  # a one-column row cannot be matched to the plan
+    assert _restart() == 2  # a one-column row cannot be matched to the plan
     assert csv_path.read_text(encoding="utf-8") == before
     assert not (tmp_path / "ev").exists()
 
@@ -322,20 +352,13 @@ def test_full_restart_keeps_stages_moves_partial_and_logs(tmp_path, monkeypatch,
     monkeypatch.setattr(h, "make_bots", lambda: (object, object))
     monkeypatch.setattr(h, "same_code", lambda a, b: False)
     played = []
-
-    def fake_play(g, cls, meta, map_path, opp=None):
-        played.append((g.kind, g.seed))
-        res = h.WIN if g.kind == "C1b" else h.LOSS
-        return {**{k: "" for k in h.CSV_FIELDS}, "kind": g.kind, "seed": g.seed,
-                "map": g.map_name, "level": g.level, "result": res, **meta}
-
-    monkeypatch.setattr(h, "play_one", fake_play)
+    monkeypatch.setattr(h, "play_one", _fake_play(played))
     partial = [{**{k: "" for k in h.CSV_FIELDS}, **r} for r in _demo(7)]
     with (tmp_path / "r.csv").open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=h.CSV_FIELDS)
         w.writeheader()
         w.writerows(partial)
-    assert h.full(restart=True) == 0
+    assert _restart() == 0
     # C1 was kept; C1b and level 1 were played; level 1 all losses stops the batch early.
     assert played[0] == ("C1b", 1355) and ("C1", 1350) not in played
     assert len(played) == 3 + 50
@@ -349,7 +372,7 @@ def test_full_restart_keeps_stages_moves_partial_and_logs(tmp_path, monkeypatch,
     assert len(new) == 5 + 3 + 50
     assert "restarts: 1" in capsys.readouterr().out
     # the early-stopped batch is finished: a second restart refuses and moves nothing
-    assert h.full(restart=True) == 2  # level 1 early-stopped: finished, nothing to restart
+    assert _restart() == 2  # level 1 early-stopped: finished, nothing to restart
     assert not (tmp_path / "ev" / "a1_partial_2.csv").exists()
 
 
@@ -362,14 +385,7 @@ def _restartable(tmp_path, monkeypatch, n_rows=7):
         None, None, HERE_META, {"Simple64": None, "AcropolisLE": None}))
     monkeypatch.setattr(h, "make_bots", lambda: (object, object))
     played = []
-
-    def fake_play(g, cls, meta, map_path, opp=None):
-        played.append((g.kind, g.seed))
-        res = h.WIN if g.kind == "C1b" else h.LOSS
-        return {**{k: "" for k in h.CSV_FIELDS}, "kind": g.kind, "seed": g.seed,
-                "map": g.map_name, "level": g.level, "result": res, **meta}
-
-    monkeypatch.setattr(h, "play_one", fake_play)
+    monkeypatch.setattr(h, "play_one", _fake_play(played))
     partial = [{**{k: "" for k in h.CSV_FIELDS}, **r} for r in _demo(n_rows)]
     with (tmp_path / "r.csv").open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=h.CSV_FIELDS)
@@ -389,12 +405,12 @@ def test_restart_survives_an_unwritable_log_and_retries(tmp_path, monkeypatch, c
     played = _restartable(tmp_path, monkeypatch)
     monkeypatch.setattr(h, "RESTART_LOG", tmp_path / "ev" / "missing_dir" / "log.txt")
     before = (tmp_path / "r.csv").read_bytes()
-    assert h.full(restart=True) == 2 and "could not be recorded" in capsys.readouterr().out
+    assert _restart() == 2 and "could not be recorded" in capsys.readouterr().out
     # Nothing moved: the active file is the partial file, no archive, no game played.
     assert (tmp_path / "r.csv").read_bytes() == before and played == []
     assert not list((tmp_path / "ev").glob("a1_partial_*.csv"))
     (tmp_path / "ev" / "missing_dir").mkdir()
-    assert h.full(restart=True) == 0
+    assert _restart() == 0
     assert played[0] == ("C1b", 1355) and ("C1", 1350) not in played  # same stages kept
     assert (tmp_path / "ev" / "a1_partial_1.csv").read_bytes() == before
     assert len(_rows(tmp_path / "r.csv")) == 5 + 3 + 50
@@ -414,11 +430,11 @@ def test_restart_interrupted_while_writing_back_keeps_the_partial_file(tmp_path,
         return real_replace(src, dst)
 
     monkeypatch.setattr(h.os, "replace", flaky)
-    assert h.full(restart=True) == 2
+    assert _restart() == 2
     # The active file still holds every row, completed stages included; nothing was played.
     assert (tmp_path / "r.csv").read_bytes() == before and played == []
     assert (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8") == ""
-    assert h.full(restart=True) == 0
+    assert _restart() == 0
     # The retry reused the archive the failed attempt left, and counted one restart.
     assert [p.name for p in (tmp_path / "ev").glob("a1_partial_*.csv")] == ["a1_partial_1.csv"]
     assert (tmp_path / "ev" / "a1_partial_1.csv").read_bytes() == before
@@ -440,14 +456,14 @@ def test_restart_log_failure_after_the_swap_keeps_the_archive_in_the_audit_trail
         return real_log(lf, line, offset)
 
     monkeypatch.setattr(h, "_log_restart", flaky)
-    assert h.full(restart=True) == 2
+    assert _restart() == 2
     # The swap went through: 5 kept rows are active, the 7 original rows are in archive 1,
     # the log has no entry yet, and the pending record remembers what is owed.
     assert len(_rows(tmp_path / "r.csv")) == 5 and played == []
     assert (tmp_path / "ev" / "a1_partial_1.csv").read_bytes() == before
     assert (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8") == ""
     assert (tmp_path / "ev" / h.PENDING_NAME).exists()
-    assert h.full(restart=True) == 0
+    assert _restart() == 0
     # The retry finished that same entry: one restart, naming the archive with all 7 rows.
     log = (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8").splitlines()
     assert len(log) == 1 and "partial_file=a1_partial_1.csv" in log[0]
@@ -478,7 +494,7 @@ def test_pending_record_survives_a_transient_read_error(tmp_path, monkeypatch, c
     played = _restartable(tmp_path, monkeypatch)
     before = (tmp_path / "r.csv").read_bytes()
     _fail_log_after_swap(monkeypatch)
-    assert h.full(restart=True) == 2  # swapped, log entry owed, pending record on disk
+    assert _restart() == 2  # swapped, log entry owed, pending record on disk
     pending = tmp_path / "ev" / h.PENDING_NAME
     saved = pending.read_bytes()
     real_read, reads = Path.read_text, []
@@ -492,12 +508,12 @@ def test_pending_record_survives_a_transient_read_error(tmp_path, monkeypatch, c
 
     monkeypatch.setattr(Path, "read_text", locked_once)
     capsys.readouterr()
-    assert h.full(restart=True) == 2 and "could not be recorded" in capsys.readouterr().out
+    assert _restart() == 2 and "could not be recorded" in capsys.readouterr().out
     # The record was not readable, so it was left alone: nothing archived, logged or played.
     assert pending.read_bytes() == saved and played == []
     assert (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8") == ""
     assert [p.name for p in (tmp_path / "ev").glob("a1_partial_*.csv")] == ["a1_partial_1.csv"]
-    assert h.full(restart=True) == 0
+    assert _restart() == 0
     log = (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8").splitlines()
     assert len(log) == 1 and "partial_file=a1_partial_1.csv" in log[0]
     assert "partial_rows=7" in log[0]  # the archive with all seven original rows, once
@@ -512,11 +528,11 @@ def test_partly_written_log_entry_is_repaired_on_retry(tmp_path, monkeypatch):
     (tmp_path / "ev").mkdir()
     (tmp_path / "ev" / "log.txt").write_bytes(b"an earlier restart entry\n")
     _fail_log_after_swap(monkeypatch, write_prefix=True)
-    assert h.full(restart=True) == 2
+    assert _restart() == 2
     saved = json.loads((tmp_path / "ev" / h.PENDING_NAME).read_text(encoding="utf-8"))["line"]
     torn = (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8")
     assert torn.startswith("an earlier restart entry\n") and not torn.endswith("\n")
-    assert h.full(restart=True) == 0
+    assert _restart() == 0
     log = (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8")
     # Exactly the earlier entry and the saved line: one timestamp, one head=, no torn prefix.
     assert log == "an earlier restart entry\n" + saved
@@ -560,7 +576,7 @@ def test_pending_record_that_matches_nothing_refuses(tmp_path, monkeypatch, caps
         "original_sha256": "0" * 64, "staged_sha256": "1" * 64, "log_offset": 0}),
         encoding="utf-8")
     before = (tmp_path / "r.csv").read_bytes()
-    assert h.full(restart=True) == 2 and "matches neither" in capsys.readouterr().out
+    assert _restart() == 2 and "matches neither" in capsys.readouterr().out
     assert (tmp_path / "r.csv").read_bytes() == before and played == []
 
 
@@ -568,7 +584,7 @@ def test_pending_record_that_matches_nothing_refuses(tmp_path, monkeypatch, caps
 def test_empty_results_file_is_an_unstarted_batch(tmp_path, monkeypatch, capsys, restart):
     played = _restartable(tmp_path, monkeypatch)
     (tmp_path / "r.csv").write_bytes(b"")  # the run stopped before writing its header
-    assert h.full(restart=restart) == 0
+    assert h.full(restart=restart, reason=REASON if restart else "") == 0
     assert "is empty" in capsys.readouterr().out
     assert played[0] == ("C1", 1350) and len(_rows(tmp_path / "r.csv")) == 5 + 3 + 50
     assert not (tmp_path / "ev").exists()  # no games were discarded: nothing archived or logged
@@ -578,14 +594,14 @@ def test_restart_refuses_a_file_with_other_columns(tmp_path, monkeypatch, capsys
     _restartable(tmp_path, monkeypatch)
     text = (tmp_path / "r.csv").read_text(encoding="utf-8")
     (tmp_path / "r.csv").write_text(text.replace("kind,", "kind,extra,", 1), encoding="utf-8")
-    assert h.full(restart=True) == 2 and "columns" in capsys.readouterr().out
+    assert _restart() == 2 and "columns" in capsys.readouterr().out
     assert not (tmp_path / "ev").exists()
 
 
 def test_full_restart_refuses_while_gates_fail(tmp_path, monkeypatch):
     monkeypatch.setattr(h, "RESULTS_CSV", tmp_path / "r.csv")
     (tmp_path / "r.csv").write_text("x\n", encoding="utf-8")
-    assert h.full(restart=True) == 2  # the draft is not frozen: preflight refuses first
+    assert _restart() == 2  # the draft is not frozen: preflight refuses first
     assert (tmp_path / "r.csv").read_text(encoding="utf-8") == "x\n"
 
 
@@ -593,3 +609,336 @@ def test_l_star_needs_every_level_below():
     by_level = {1: [h.WIN] * 50, 2: [h.LOSS] * 50, 3: [h.WIN] * 50}
     assert h.l_star(by_level) == 1
     assert h.l_star({2: [h.WIN] * 50}) == 0
+
+
+# ---------------------------------------------------------------- fix 1: restart accounting
+
+
+def test_reason_rules():
+    assert h.reason_problem("harness failure x") is None
+    assert h.reason_problem("  0123456789  ") is None
+    for bad in (None, "", "   ", "too short", "   short   ", "line one\nline two is long",
+                "long enough reason\r"):
+        assert h.reason_problem(bad), bad
+    assert h.clean_reason('  the "bad" thing ') == "the 'bad' thing"
+
+
+def test_restart_line_has_discarded_counts_torn_rows_and_a_quoted_reason():
+    discarded = [{"result": r} for r in
+                 (h.WIN, h.WIN, h.LOSS, h.TIE, h.UNDECIDED, h.CRASH, h.CRASH, h.CRASH)]
+    line = h.restart_line("T", "abc", 12, 5, "C1b", "a1_partial_1.csv", 1, discarded, 1,
+                          'it said "boom" twice')
+    fields = dict(f.split("=", 1) for f in line.split()[1:] if "=" in f and '"' not in f)
+    assert fields["discarded_rows"] == "9" and fields["discarded_wins"] == "2"
+    assert fields["discarded_losses"] == "1" and fields["discarded_ties"] == "1"
+    assert fields["discarded_undecided"] == "1" and fields["discarded_crashes"] == "3"
+    assert fields["discarded_stage"] == "C1b" and fields["torn_rows"] == "1"
+    assert fields["partial_rows"] == "12" and fields["kept_rows"] == "5"
+    assert line.endswith("reason=\"it said 'boom' twice\"\n") and line.count("\n") == 1
+
+
+def test_log_line_written_by_a_restart_has_the_discarded_win_count_and_reason(
+        tmp_path, monkeypatch):
+    _restartable(tmp_path, monkeypatch)  # C1 complete, two C1b wins in the partial file
+    assert h.full(restart=True, reason='C1b "game 3" hung the client') == 0
+    (line,) = (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8").splitlines()
+    assert "discarded_wins=2" in line and "discarded_losses=0" in line
+    assert "discarded_rows=2" in line and "torn_rows=0" in line and "discarded_stage=C1b" in line
+    assert line.endswith("reason=\"C1b 'game 3' hung the client\"")
+
+
+@pytest.mark.parametrize("reason", ["", "short", "a valid long reason\nsecond line", None])
+def test_restart_without_a_usable_reason_refuses_and_changes_nothing(
+        tmp_path, monkeypatch, capsys, reason):
+    played = _restartable(tmp_path, monkeypatch)
+    before = (tmp_path / "r.csv").read_bytes()
+    assert h.full(restart=True, reason=reason) == 2
+    assert "--reason" in capsys.readouterr().out
+    assert (tmp_path / "r.csv").read_bytes() == before and played == []
+    assert not (tmp_path / "ev").exists()
+
+
+def test_reason_without_restart_is_a_usage_error_and_restart_alone_refuses(
+        monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["a1", "--full", "--reason", "a long enough reason"])
+    with pytest.raises(SystemExit) as exc:
+        h.main()
+    assert exc.value.code == 2
+    assert "--reason is only valid with --restart" in capsys.readouterr().err
+    monkeypatch.setattr(sys, "argv", ["a1", "--full", "--restart"])
+    assert h.main() == 2
+    assert "--reason" in capsys.readouterr().out
+
+
+def test_fourth_restart_is_refused_and_moves_nothing(tmp_path, monkeypatch, capsys):
+    played = _restartable(tmp_path, monkeypatch)
+    (tmp_path / "ev").mkdir()
+    (tmp_path / "ev" / "log.txt").write_text("e1\ne2\ne3\n", encoding="utf-8")
+    before = (tmp_path / "r.csv").read_bytes()
+    assert h.MAX_BATCH_RESTARTS == 3
+    assert _restart() == 2
+    assert "Post-freeze record" in capsys.readouterr().out
+    assert (tmp_path / "r.csv").read_bytes() == before and played == []
+    assert (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8") == "e1\ne2\ne3\n"
+    assert not list((tmp_path / "ev").glob("a1_partial_*.csv"))
+    assert not (tmp_path / "ev" / h.PENDING_NAME).exists()
+
+
+def test_third_restart_is_allowed(tmp_path, monkeypatch):
+    _restartable(tmp_path, monkeypatch)
+    (tmp_path / "ev").mkdir()
+    (tmp_path / "ev" / "log.txt").write_text("e1\ne2\n", encoding="utf-8")
+    assert _restart() == 0
+    assert h.restart_count((tmp_path / "ev" / "log.txt").read_text(encoding="utf-8")) == 3
+
+
+def test_finishing_a_pending_entry_at_the_cap_is_not_a_new_restart(tmp_path, monkeypatch):
+    played = _restartable(tmp_path, monkeypatch)
+    (tmp_path / "ev").mkdir()
+    (tmp_path / "ev" / "log.txt").write_text("e1\ne2\n", encoding="utf-8")
+    _fail_log_after_swap(monkeypatch)
+    assert _restart() == 2  # the third restart: swapped, log owed
+    assert (tmp_path / "ev" / h.PENDING_NAME).exists() and played == []
+    assert _restart() == 0  # finishes that entry, is not blocked
+    log = (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8")
+    assert h.restart_count(log) == 3 and "discarded_wins=2" in log.splitlines()[2]
+    assert not (tmp_path / "ev" / h.PENDING_NAME).exists() and played[0] == ("C1b", 1355)
+
+
+def test_pending_entry_already_in_a_full_log_is_finished_without_a_second_line(
+        tmp_path, monkeypatch):
+    import json
+
+    _restartable(tmp_path, monkeypatch)
+    (tmp_path / "ev").mkdir()
+    (tmp_path / "ev" / "log.txt").write_text("e1\ne2\n", encoding="utf-8")
+    _fail_log_after_swap(monkeypatch)
+    assert _restart() == 2
+    saved = json.loads((tmp_path / "ev" / h.PENDING_NAME).read_text(encoding="utf-8"))["line"]
+    with (tmp_path / "ev" / "log.txt").open("a", encoding="utf-8") as fh:
+        fh.write(saved)  # the entry reached the log; only the pending record was left behind
+    assert _restart() == 0
+    log = (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8")
+    assert log == "e1\ne2\n" + saved and not (tmp_path / "ev" / h.PENDING_NAME).exists()
+
+
+def test_end_report_prints_every_restart_line(tmp_path, monkeypatch, capsys):
+    _restartable(tmp_path, monkeypatch)
+    assert _restart() == 0
+    out = capsys.readouterr().out
+    assert "restarts: 1" in out and "restart log: " in out
+    assert "discarded_wins=2" in out and REASON in out
+    assert h.restart_lines(None) == [] and h.restart_lines("a\n\n b \n") == ["a", "b"]
+
+
+# ------------------------------------------------------------- fix 2: row validation
+
+
+def _without(row, col):
+    return {k: v for k, v in row.items() if k != col}
+
+
+BAD_ROWS = {
+    "garbage": lambda r: {**r, "result": "garbage"},
+    "none result": lambda r: {**r, "result": None},
+    "missing column": lambda r: _without(r, "bot_commit"),
+    "none cell": lambda r: {**r, "map": None},
+    "extra cells": lambda r: {**r, None: ["x"]},
+}
+
+
+@pytest.mark.parametrize("name", list(BAD_ROWS))
+def test_invalid_row_in_the_middle_refuses_and_is_named(name):
+    rows = _demo(58)
+    rows[20] = BAD_ROWS[name](rows[20])
+    why = _refused(rows)
+    assert "row 21 is invalid" in why
+
+
+def test_crash_column_must_agree_with_the_result():
+    rows = _demo(58)
+    rows[3] = {**rows[3], "crash": "1"}
+    assert "crash column" in _refused(rows)
+    rows = _demo(58)
+    rows[9] = {**rows[9], "result": h.CRASH, "crash": "0"}
+    assert "crash column" in _refused(rows)
+    rows[9] = {**rows[9], "crash": "1"}
+    assert "row 10" not in (_split(rows)[2] or "")  # a consistent crash row is valid
+
+
+@pytest.mark.parametrize("name", ["garbage", "none result", "missing column", "none cell",
+                                  "extra cells"])
+def test_torn_last_row_is_dropped_and_its_stage_replayed(name):
+    rows = _demo(58)  # level 1 complete
+    rows[-1] = BAD_ROWS[name](rows[-1])
+    assert h.is_torn(rows[-1])
+    usable, torn = h.drop_torn_last(rows)
+    assert torn == 1 and len(usable) == 57 and usable == _demo(57)
+    kept, nxt, why = _split(usable)
+    assert why is None and nxt == "L1" and kept == _demo(8)
+    assert _refused(rows)  # handed to restart_split undropped, it refuses
+
+
+def test_drop_torn_last_leaves_good_rows_and_an_inconsistent_crash_column_alone():
+    rows = _demo(58)
+    assert h.drop_torn_last(rows) == (rows, 0) and h.drop_torn_last([]) == ([], 0)
+    rows[-1] = {**rows[-1], "crash": "1"}  # complete but inconsistent: refused, not torn
+    assert h.drop_torn_last(rows)[1] == 0 and "row 58 is invalid" in _refused(rows)
+
+
+def test_full_restart_with_a_torn_last_line_replays_the_stage_and_logs_it(
+        tmp_path, monkeypatch):
+    import csv
+
+    played = _restartable(tmp_path, monkeypatch, n_rows=57)
+    with (tmp_path / "r.csv").open("a", newline="", encoding="utf-8") as fh:
+        fh.write("eval,1049,Simple64\n")  # the 58th game's row was cut short
+    assert _restart() == 0
+    assert played[0] == ("eval", 1000) and ("C1b", 1355) not in played  # L1 replayed in full
+    (line,) = (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8").splitlines()
+    assert "torn_rows=1" in line and "partial_rows=58" in line and "kept_rows=8" in line
+    assert "discarded_rows=50" in line and "discarded_wins=49" in line
+    assert "replayed_stage=L1" in line
+    with (tmp_path / "ev" / "a1_partial_1.csv").open(newline="", encoding="utf-8") as fh:
+        assert len(list(csv.reader(fh))) == 1 + 58  # the archive keeps the torn line too
+
+
+# ------------------------------------------------------ fix 3: game version and ping build
+
+
+def _frozen_text(version):
+    return (f"## Frozen values\n\n- Commit at freeze: {CM}\n"
+            f"- StarCraft II game version: {version}\n- Simple64 sha256: {'a' * 64}\n\n## Next\n")
+
+
+def test_frozen_game_version_parse_missing_malformed_mismatch_match():
+    assert h.frozen_game_version(_frozen_text("Base91115")) == "Base91115"
+    assert h.game_version_problem(_frozen_text("Base91115"), "Base91115") is None
+    assert "differs" in h.game_version_problem(_frozen_text("Base91115"), "Base91116")
+    assert "differs" in h.game_version_problem(_frozen_text("Base91115"), "")
+    for bad in ("TBD-AT-FREEZE", "5.0", "base91115", "Base", "Base91115 extra", "91115", ""):
+        assert h.frozen_game_version(_frozen_text(bad)) == "", bad
+        assert "missing or malformed" in h.game_version_problem(_frozen_text(bad), "Base91115")
+    no_line = "## Frozen values\n\n- Commit at freeze: x\n\n## Next\n"
+    assert "missing or malformed" in h.game_version_problem(no_line, "Base1")
+    outside = "- StarCraft II game version: Base1\n## Frozen values\n- x\n"
+    assert h.frozen_game_version(outside) == ""  # only the Frozen values section counts
+
+
+def _fake_install(tmp_path, build):
+    import hashlib
+
+    root = tmp_path / "sc2"
+    (root / "Versions" / build).mkdir(parents=True)
+    (root / "maps").mkdir()
+    hashes = {}
+    for name in h.MAPS:
+        data = name.encode()
+        (root / "maps" / f"{name}.SC2Map").write_bytes(data)
+        hashes[name] = hashlib.sha256(data).hexdigest()
+    return root, hashes
+
+
+def test_preflight_enforces_the_frozen_game_version(tmp_path, monkeypatch):
+    root, hashes = _fake_install(tmp_path, "Base200")
+    monkeypatch.setattr(h, "sc2_root", lambda: root)
+
+    def prereg(version_line):
+        text = (f"## Frozen values\n\n- Commit at freeze: {CM}\n{version_line}"
+                f"- Simple64 sha256: {hashes['Simple64']}\n"
+                f"- AcropolisLE sha256: {hashes['AcropolisLE']}\n\n## Next\n")
+        (tmp_path / "prereg.md").write_text(text, encoding="utf-8")
+        monkeypatch.setattr(h, "PREREG", tmp_path / "prereg.md")
+
+    prereg("- StarCraft II game version: Base199\n")
+    assert "installed StarCraft II build Base200 differs from frozen Base199" in (
+        h.preflight(require_frozen_title=False))
+    prereg("")
+    assert "missing or malformed" in h.preflight(require_frozen_title=False)
+    prereg("- StarCraft II game version: 5.0\n")
+    assert "missing or malformed" in h.preflight(require_frozen_title=False)
+    prereg("- StarCraft II game version: Base200\n")  # passes the version check
+    assert "StarCraft II build" not in (h.preflight(require_frozen_title=False) or "")
+
+
+def test_ping_build_comparison():
+    assert h.ping_build_problem("9", None, "9") is None
+    assert h.ping_build_problem("9", None, 9) is None
+    assert "first game" in h.ping_build_problem("9", None, "8")
+    assert "first game" in h.ping_build_problem("", None, "8")
+    assert h.ping_build_problem("9", "9", "9") is None
+    assert "differs from the first game's 9" in h.ping_build_problem("9", "9", "10")
+    assert h.ping_build_problem("9", "9", "", crashed=True) is None
+    assert h.ping_build_problem("9", None, "", crashed=True) is None
+    assert "no sc2_ping_build" in h.ping_build_problem("9", "9", "")
+
+
+def test_full_aborts_when_the_first_game_differs_from_d0(tmp_path, monkeypatch, capsys):
+    played = []
+    _gates_open(monkeypatch, tmp_path)
+    monkeypatch.setattr(h, "_setup", lambda require_title: (
+        None, None, HERE_META, {"Simple64": None, "AcropolisLE": None}))
+    monkeypatch.setattr(h, "make_bots", lambda: (object, object))
+    monkeypatch.setattr(h, "play_one", _fake_play(played, ping=lambda g: "8"))
+    assert h.full() == 5
+    assert "first game's ping build 8 differs from D0's 9" in capsys.readouterr().out
+    assert played == [("C1", 1350)]  # nothing after the offending game
+    assert [r["seed"] for r in _rows(tmp_path / "r.csv")] == ["1350"]  # left for --restart
+
+
+def test_full_aborts_mid_batch_and_leaves_the_file_for_a_restart(tmp_path, monkeypatch, capsys):
+    played = []
+    _gates_open(monkeypatch, tmp_path)
+    monkeypatch.setattr(h, "_setup", lambda require_title: (
+        None, None, HERE_META, {"Simple64": None, "AcropolisLE": None}))
+    monkeypatch.setattr(h, "make_bots", lambda: (object, object))
+    monkeypatch.setattr(h, "same_code", lambda a, b: False)
+    monkeypatch.setattr(h, "play_one", _fake_play(
+        played, ping=lambda g: "10" if g.seed >= 1352 else "9"))
+    assert h.full() == 5
+    assert "differs from the first game's 9" in capsys.readouterr().out
+    assert played == [("C1", 1350), ("C1", 1351), ("C1", 1352)]
+    assert [r["seed"] for r in _rows(tmp_path / "r.csv")] == ["1350", "1351", "1352"]
+    # The aborted stage is replayed in full by a restart (the ping builds now agree).
+    played2 = []
+    monkeypatch.setattr(h, "play_one", _fake_play(played2))
+    assert _restart() == 0
+    assert played2[0] == ("C1", 1350)
+    (line,) = (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8").splitlines()
+    assert "discarded_rows=3" in line and "discarded_losses=3" in line
+
+
+def test_a_crash_without_a_ping_build_does_not_abort(tmp_path, monkeypatch):
+    played = []
+    _gates_open(monkeypatch, tmp_path)
+    monkeypatch.setattr(h, "_setup", lambda require_title: (
+        None, None, HERE_META, {"Simple64": None, "AcropolisLE": None}))
+    monkeypatch.setattr(h, "make_bots", lambda: (object, object))
+    monkeypatch.setattr(h, "play_one", _fake_play(
+        played, ping=lambda g: "" if g.seed == 1350 else "9",
+        result=lambda g: h.CRASH if g.seed == 1350 else h.LOSS))
+    assert h.full() == 3  # C1 has a crash, so the batch is void (K2), not a ping failure
+    assert len(played) == 5
+
+
+# ------------------------------------------------------------- fix 4: reporting and wording
+
+
+def test_length_summary_median_and_wins_within_fifteen_minutes():
+    def g(level, result, secs, kind="eval"):
+        return {"kind": kind, "level": str(level), "map": "Simple64", "result": result,
+                "game_length_s": secs}
+
+    rows = [g(1, h.WIN, "300.0"), g(1, h.WIN, "900.0"), g(1, h.WIN, "900.2"),
+            g(1, h.LOSS, "1200.0"), g(1, h.CRASH, "0.0"), g(2, h.WIN, "bad"),
+            g(1, h.WIN, "5.0", kind="C1"), g(3, h.LOSS, "100.0")]
+    t1, t2, t3 = h.length_summary(rows)
+    assert t1["level"] == 1 and t1["games"] == 5 and t1["timed_games"] == 4
+    assert t1["median_s"] == pytest.approx(900.1)
+    assert t1["wins"] == 3 and t1["wins_within_15min"] == 2
+    assert t2["median_s"] is None and t2["wins"] == 1 and t2["wins_within_15min"] == 0
+    assert t3["median_s"] == 100.0 and t3["wins"] == 0
+    lines = h.format_lengths([t1, t2])
+    assert "median game length 900.1 s" in lines[0] and "wins within 15 min 2/3" in lines[0]
+    assert "n/a" in lines[1]
+    assert h.length_summary([]) == []

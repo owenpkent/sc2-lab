@@ -3,17 +3,21 @@
 Spec: experiments/b/b0_smax_ippo_vs_mappo.md (the pre-registration). Modes:
   --quick      offline checks (C2): run plan, key separation, bootstrap against rliable, results
                schema, freeze-gate self test. No GPU. Run it in the WSL venv (needs rliable).
-  --pilot      P0 and C3 (2s3z, seeds 100 and 101, full budget). Refuses unless the GPU is
-               confirmed free by Owen (--gpu-free-confirmed) and a memory fraction is given.
+  --pilot      P0 and C3 (2s3z, seeds 100 and 101, full budget), then M0 (memory probe on the
+               two largest scenarios). Refuses unless the GPU is confirmed free by Owen
+               (--gpu-free-confirmed), a memory fraction is given, and
+               _evidence/b0_hook_validation.txt passes at the same code.
   --full       C1 (14 random evaluations) first, then the 280 registered runs. Refuses unless
-               frozen, vendored trainers verified, pilot evidence ok, git state clean, and the
-               GPU is confirmed free. Prints run index and ok/crash flag only.
+               frozen, vendored trainers verified, pilot and hook-validation evidence ok, git
+               state clean, the results file valid, and the GPU is confirmed free. Prints run
+               index and ok/crash flag only; at the end writes _evidence/b0_summary.json.
   --registration-hash  print the sha256 of the registered text (for the freeze step) and exit.
   --env-hash   print the environment hash (for the freeze step; run in the WSL venv) and exit.
                --full refuses unless the live hash equals the frozen one.
-  --hook-validate  CPU known-positive check of the evaluation hook (scripted policy).
+  --hook-validate  CPU-only known-positive check of the evaluation hook (scripted policy).
   --cpu-smoke  tiny CPU-only end to end check of the edited trainers (not a result). Refuses
                unless JAX_PLATFORMS=cpu.
+Every CPU evidence writer (--quick, --cpu-smoke, --hook-validate) prints its commit on line 1.
 
 jax is imported only inside run_one, after every refusal check has passed.
 """
@@ -66,6 +70,7 @@ def refuse(msg: str, code: int = 2) -> int:
 def quick() -> int:
     import numpy as np
 
+    print(f"quick, commit {git_commit()}")
     problems = []
     problems += L.check_key_separation()
     plan = L.run_plan()
@@ -73,7 +78,7 @@ def quick() -> int:
         problems.append("plan order is not all IPPO then all MAPPO")
     if [r["scenario"] for r in plan[:140:10]] != list(L.SCENARIOS):
         problems.append("scenario order differs from the registration")
-    if len(L.c1_plan()) != 14 or len(L.pilot_plan()) != 5:
+    if len(L.c1_plan()) != 14 or len(L.pilot_plan()) != 5 or len(L.m0_plan()) != 4:
         problems.append("C1 or pilot plan size wrong")
 
     # Own bootstrap sanity on synthetic data with a known answer.
@@ -153,7 +158,8 @@ def quick() -> int:
     v = L.check_vendor(VENDOR)
     print("vendor check:", "OK" if not v else "; ".join(v))
     problems += [f"vendor: {m}" for m in v]
-    fp = L.freeze_problems(PREREG.read_text(encoding="utf-8"), VENDOR, PILOT_FILE)
+    fp = L.freeze_problems(PREREG.read_text(encoding="utf-8"), VENDOR, PILOT_FILE,
+                           hook_file=hook_file(), same_code=same_code)
     print(f"freeze gate today: {len(fp)} reasons to refuse --full (expected while a draft)")
 
     if problems:
@@ -293,10 +299,12 @@ def evaluate_episodes(mod, cfg, params, episodes, eval_key, random_control=False
 
 def run_one(method: str, scenario: str, seed: int, eval_key: int, episodes: int,
             overrides: dict | None = None, random_control: bool = False,
-            require_gpu: bool = True, commit: str | None = None) -> dict:
+            require_gpu: bool = True, commit: str | None = None,
+            budget_updates: int | None = None) -> dict:
     """Train (unless random_control) and evaluate one run. Returns a results row (no crash
     handling here). Training uses PRNGKey(seed); evaluation PRNGKey(eval_key). Environment
-    problems raise EnvironmentAbort or ImportError (never a crash row)."""
+    problems raise EnvironmentAbort or ImportError (never a crash row). `budget_updates` (the M0
+    probe) sets TOTAL_TIMESTEPS to that many updates at the registered NUM_ENVS and NUM_STEPS."""
     import jax
     import jax.numpy as jnp
 
@@ -314,6 +322,9 @@ def run_one(method: str, scenario: str, seed: int, eval_key: int, episodes: int,
     if "NUM_SEEDS" in cfg:
         cfg["NUM_SEEDS"] = 1
     cfg.update(overrides or {})
+    if budget_updates:
+        cfg["TOTAL_TIMESTEPS"] = L.m0_total_timesteps(cfg["NUM_ENVS"], cfg["NUM_STEPS"],
+                                                      budget_updates)
     t0 = time.time()
     flag, params = "ok", None
     if not random_control:
@@ -348,19 +359,43 @@ def run_one(method: str, scenario: str, seed: int, eval_key: int, episodes: int,
     }
 
 
+def _log_restart(kw: dict, attempt: int, what: str) -> None:
+    EVIDENCE.mkdir(exist_ok=True)
+    with RESTART_LOG.open("a", encoding="utf-8") as f:
+        f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} attempt {attempt} "
+                f"{kw['method']} {kw['scenario']} seed {kw['seed']} {what}\n")
+
+
 def run_with_restarts(**kw) -> dict:
-    """A runtime training error restarts the run with the same seed (logged in _evidence/); no
-    run is dropped. Only RuntimeError and ArithmeticError are caught: a missing scenario,
-    ImportError or a non-GPU backend (EnvironmentAbort) aborts the batch."""
+    """A failed attempt restarts the run with the same seed (logged in _evidence/), at most
+    MAX_RESTARTS times; no run is dropped. A failed attempt is a RuntimeError or ArithmeticError,
+    or a returned row whose flag is not ok (NaN parameters, an inconsistent hook count). After
+    the last attempt the last row is kept (flag nan or crash, scored 0, restarts MAX_RESTARTS). A
+    resource error (out of memory, device lost) raises EnvironmentAbort at once: never restarted,
+    never a row. A missing scenario, ImportError or non-GPU backend (EnvironmentAbort) also
+    aborts the batch."""
+    last = None
     for attempt in range(MAX_RESTARTS + 1):
+        last = None
         try:
-            return {**run_one(**kw), "restarts": attempt}
-        except (RuntimeError, ArithmeticError):
-            EVIDENCE.mkdir(exist_ok=True)
-            with RESTART_LOG.open("a", encoding="utf-8") as f:
-                f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} attempt {attempt} "
-                        f"{kw['method']} {kw['scenario']} seed {kw['seed']}\n"
-                        f"{traceback.format_exc()}\n")
+            row = {**run_one(**kw), "restarts": attempt}
+        except EnvironmentAbort:
+            raise
+        except Exception as exc:
+            text = f"{type(exc).__name__}: {exc}"
+            if isinstance(exc, MemoryError) or L.is_resource_error(text):
+                _log_restart(kw, attempt, f"RESOURCE ERROR, aborting: {text[:300]}")
+                raise EnvironmentAbort(f"resource error, batch aborted: {text[:300]}") from exc
+            if not isinstance(exc, (RuntimeError, ArithmeticError)):
+                raise
+            _log_restart(kw, attempt, f"\n{traceback.format_exc()}")
+            continue
+        if row["crash_nan_flag"] == "ok":
+            return row
+        _log_restart(kw, attempt, f"flag {row['crash_nan_flag']}")
+        last = row
+    if last is not None:
+        return {**last, "restarts": MAX_RESTARTS}
     tsha, csha = L.file_hashes(VENDOR, "ippo" if kw.get("random_control") else kw["method"])
     return {
         "method": L.CONTROL_METHOD if kw.get("random_control") else kw["method"],
@@ -426,11 +461,29 @@ def set_gpu_env(args) -> None:
     os.environ["XLA_PYTHON_CLIENT_MEM_FRACTION"] = str(args.mem_fraction)
 
 
+def hook_file() -> Path:
+    return EVIDENCE / L.HOOK_VALIDATION_NAME
+
+
+def same_code(commit: str) -> bool:
+    """True when experiments/b code is unchanged between `commit` and HEAD (documents, the
+    results file and _evidence/ may differ)."""
+    return not code_problems(commit, check_dirty=False)
+
+
+def hook_gate_problems() -> list[str]:
+    """Why the hook-validation evidence does not pass at this code state (empty = passes)."""
+    p = hook_file()
+    if not p.is_file():
+        return ["hook validation evidence does not exist (run --hook-validate on CPU first)"]
+    return L.hook_validation_problems(p.read_text(encoding="utf-8"), same_code)
+
+
 def pilot(args) -> int:
     msg = gpu_gate(args)
     if msg:
         return refuse(msg)
-    bad = L.check_vendor(VENDOR) + code_problems(git_commit())
+    bad = L.check_vendor(VENDOR) + code_problems(git_commit()) + hook_gate_problems()
     if bad:
         return refuse("; ".join(bad))
     set_gpu_env(args)
@@ -468,6 +521,31 @@ def pilot(args) -> int:
     if max_diff is not None:
         lines[-1] += f" c3_max_abs_param_diff={max_diff:.3e}"
     lines[-1] += f" repeats={verdict}"  # always written; pilot_problems refuses not_compared
+    # M0, the memory probe: the registered config except a budget of two updates, on the largest
+    # scenarios, at the command-line memory fraction. No win rate is kept (it is not a result).
+    m0_bad = []
+    for r in L.m0_plan():
+        ident = dict(method=r["method"], scenario=r["scenario"], seed=r["training_seed"],
+                     key=r["evaluation_key"])
+        try:
+            row = run_with_restarts(**{
+                "method": r["method"], "scenario": r["scenario"], "seed": r["training_seed"],
+                "eval_key": r["evaluation_key"], "episodes": L.M0_EPISODES,
+                "budget_updates": L.M0_UPDATES, "commit": head})
+        except EnvironmentAbort as exc:
+            kind = "resource_error" if L.is_resource_error(exc) else "abort"
+            lines.append(L.pilot_line(
+                "M0", **ident, flag=kind,
+                mem_fraction=os.environ.get("XLA_PYTHON_CLIENT_MEM_FRACTION", "unset"),
+                commit=head))
+            m0_bad.append(f"{r['method']} {r['scenario']}: {kind}: {str(exc)[:200]}")
+            break
+        lines.append(L.pilot_line(
+            "M0", **ident, flag=row["crash_nan_flag"], wallclock_s=row["wallclock_s"],
+            backend=row["backend"], driver=row["driver"], mem_fraction=row["mem_fraction"],
+            commit=row["commit"]))
+        if row["crash_nan_flag"] != "ok":
+            m0_bad.append(f"{r['method']} {r['scenario']}: flag {row['crash_nan_flag']}")
     p0 = [rw for role, rw in rows if role == "P0" and rw["crash_nan_flag"] == "ok"]
     if p0:
         est = L.batch_estimate([rw["wallclock_s"] for rw in p0], [rw["_eval_s"] for rw in p0])
@@ -482,6 +560,10 @@ def pilot(args) -> int:
     PILOT_FILE.write_text(text, encoding="utf-8")
     print(text, end="")
     status = 0
+    if m0_bad:
+        print("MEMORY PROBE (M0) FAILED, pick a larger --mem-fraction or a smaller footprint "
+              "before the freeze: " + "; ".join(m0_bad))
+        status = 1
     if hook_bad:
         print("HOOK CHECK FAILED (P0 fails closed): " + "; ".join(hook_bad))
         status = 1
@@ -493,9 +575,27 @@ def pilot(args) -> int:
     return status
 
 
+def read_c4_files() -> dict:
+    """The C4 sidecar files written by write_c4: name -> CSV text (empty if none)."""
+    if not C4_DIR.is_dir():
+        return {}
+    return {f.name: f.read_text(encoding="utf-8") for f in sorted(C4_DIR.glob("*.csv"))}
+
+
+def write_summary(rows: list) -> str:
+    """Summarise the complete results, add the C4 summary, save both as JSON under _evidence/
+    (sorted keys, plain floats and lists) and return the JSON text."""
+    text = L.summary_json(L.summarise(rows), L.c4_summary(read_c4_files()))
+    EVIDENCE.mkdir(parents=True, exist_ok=True)
+    (EVIDENCE / L.SUMMARY_NAME).write_text(text, encoding="utf-8")
+    return text
+
+
 def full(args) -> int:
-    problems = L.freeze_problems(PREREG.read_text(encoding="utf-8"), VENDOR, PILOT_FILE)
-    text = PREREG.read_text(encoding="utf-8")
+    ptext = PREREG.read_text(encoding="utf-8")
+    problems = L.freeze_problems(ptext, VENDOR, PILOT_FILE, hook_file=hook_file(),
+                                 same_code=same_code)
+    text = ptext
     frozen = L.frozen_value(text, 0)
     if not problems:
         problems += [m for m in [L.env_problem(L.frozen_value(text, L.ENV_FIELD),
@@ -503,13 +603,23 @@ def full(args) -> int:
         problems += code_problems(frozen)
         problems += code_problems(L.pilot_commit(PILOT_FILE.read_text(encoding="utf-8")),
                                   check_dirty=False)
-        problems += L.resume_problems(read_rows(), frozen)
+        existing = read_rows()
+        problems += L.resume_problems(existing, frozen)
+        problems += L.results_problems(existing)  # before any run starts, so on a resume too
     if problems:
         return refuse("; ".join(problems) + ". Nothing played.")
     msg = gpu_gate(args)
     if msg:
         return refuse(msg)
     set_gpu_env(args)
+    try:
+        return full_batch(frozen)
+    except EnvironmentAbort as exc:
+        return refuse(f"the batch aborted, no row was written for the run that failed: {exc}. "
+                      "Rows already written are kept; fix the environment and resume.", 4)
+
+
+def full_batch(frozen: str) -> int:
     done = {L.row_id(r) for r in read_rows()}
     # Registered order: C1 (14 random evaluations) first, then all IPPO runs, then all MAPPO.
     for i, r in enumerate(L.c1_plan()):
@@ -535,7 +645,8 @@ def full(args) -> int:
         append_row(row)
         # No win rate on the console: results are not looked at before the last run.
         print(f"run {r['run_index'] + 1}/{L.TOTAL_RUNS} {row['crash_nan_flag']}")
-    print(L.summarise(read_rows()))  # the first look at results, after the last run
+    # The first look at results, after the last run: saved to _evidence/, then printed.
+    print(write_summary(read_rows()), end="")
     return 0
 
 
@@ -604,7 +715,8 @@ def cpu_smoke(args) -> int:
     import jax
     if jax.default_backend() != "cpu":
         return refuse(f"jax backend is {jax.default_backend()}, not cpu.")
-    print("backend:", jax.default_backend(), jax.devices())
+    print(f"cpu smoke, backend {jax.default_backend()}, commit {git_commit()}")
+    print("devices:", jax.devices())
     over = {"NUM_ENVS": 4, "NUM_STEPS": 32, "TOTAL_TIMESTEPS": 4 * 32 * 2}
     for method in L.METHODS:
         row = run_one(method, "3m", seed=1000, eval_key=args.smoke_key,

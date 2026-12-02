@@ -19,9 +19,15 @@ Registration sha256: TBD-AT-FREEZE
 - AcropolisLE map pack: TBD-AT-FREEZE
 - AcropolisLE sha256: TBD-AT-FREEZE
 
-"Commit at freeze" is the last commit before the freeze commit; the harness refuses unless `bots/`
-and the harness file are unchanged between it and HEAD, and no other file under `bots/` or
-`experiments/a/` is modified or untracked (the results file and `_evidence/` excepted).
+"Commit at freeze" is HEAD at the moment "Frozen values" are filled in, that is the parent of the
+commit that records them; the harness refuses unless `bots/` and the harness file are unchanged
+between it and HEAD, and no other file under `bots/` or `experiments/a/` is modified or untracked
+(the results file and `_evidence/` excepted).
+
+"StarCraft II game version" is the base build folder name exactly as the harness reads it from the
+installed game (`Base` followed by digits, the highest `Base<build>` folder under `Versions`). The
+harness refuses `--determinism` and `--full` when this value is missing, malformed or differs from
+the installed one.
 
 ## Question
 
@@ -51,7 +57,9 @@ least about 70 per cent at level 4; a true rate between 0.5 and 0.65 will usuall
   `ATTACK_SUPPLY = 30`, `MAX_GATEWAYS = 3`. Tuning history (gate 7): both were set by hand when the
   bot was written in the scaffold commit (1f69ed6, 2026-11-30) and have never been tried against any
   opponent, since no game has been played on this machine. Configurations tried before this
-  experiment: 1. No tuning after the first evaluation game.
+  experiment: 1. No change is made to the bot after the freeze (the harness refuses to play if
+  `bots/` differs from the freeze commit); a level flagged map-dependent, or one that fails, is
+  only reported.
 - Baseline: none (this experiment establishes it). Control bots: see Controls.
 
 ## Opponent pool
@@ -87,29 +95,34 @@ them per game.
   to 1357. Development seeds: 0 to 999 (the determinism check D0 uses 999). The ranges never overlap.
 - The game seed is passed to python-sc2 and also seeds Python's `random` (and NumPy's global RNG),
   since the bot draws random units.
-- python-sc2 (`burnysc2`) 7.3.0, as pinned in `uv.lock`. Game version in "Frozen values", and
-  recorded per game.
+- python-sc2 (`burnysc2`) 7.3.0, as pinned in `uv.lock`. Game version (the base build folder name)
+  in "Frozen values", and recorded per game.
 - Game time limit: 30 minutes of game time, after which the game is a tie (the SC2LE convention,
   Vinyals et al. 2017). Pang et al. 2018 used 15 minutes, so a slow win here could be a tie there;
   game lengths are reported so that a 15-minute reading can be given as secondary. Not realtime.
-  Games run one at a time.
+  Games run one at a time. There is no wall-clock limit per game (see "Primary metric").
 
 ## Primary metric
 
 Win rate = wins / games per level, pooled over maps, with a 95 per cent Wilson interval
 (`bots.helpers.wilson_interval`). A tie, or an Undecided result, counts as a loss for the win rate;
-both are counted and reported. A crash, timeout or disconnect counts as a loss and is reported
-separately; a bot exception during game start, which python-sc2 reports as a defeat, is recorded as
-a crash. Higher is better.
+both are counted and reported. A crash counts as a loss and is reported separately. A crash is a
+game that python-sc2 ends with an error (a game crash, a connection loss, or its own timeout error
+raised from `run_game`); a bot exception during game start, which python-sc2 reports as a defeat,
+is also recorded as a crash. The 30 minute game-time limit ends a game as a tie, not a crash. There
+is no wall-clock watchdog: a game that hangs without returning is a harness failure, handled by
+the restart rule under "Stopping rule". Higher is better.
 
-Secondary (descriptive, not tested): win rate per level per map, median game length, wins within 15
-minutes, and the win-condition mix from the replay audit.
+Secondary (descriptive, not tested): win rate per level per map; per level, the median game length
+(game seconds, over games that did not crash) and the number of wins within 15 minutes of game
+time, both computed from the `game_length_s` column and printed in the end-of-batch report beside
+the per-map table; and the win-condition mix from the replay audit.
 
 The per-map split is reported beside every pooled level: wins and games per map with a Wilson
 interval each, to three decimals. A level whose two per-map intervals do not overlap is flagged
 "map-dependent", and L* is then reported with that flag on every level it rests on. The flag is
-descriptive: it changes no pass or fail and no kill criterion. A flagged level is where losses
-are looked at first before any change to the bot. (A level passes pooled at 32 of 50, which can
+descriptive: it changes no pass or fail and no kill criterion. A flagged level is only reported;
+no change is made to the bot after the freeze. (A level passes pooled at 32 of 50, which can
 be 25 of 25 on one map and 7 of 25 on the other.)
 
 ## Stopping rule
@@ -125,21 +138,32 @@ results changes what is played.
 
 A harness failure (not a result) may stop the batch; a restart replays the affected stage in full with
 the same seeds. The harness refuses to overwrite an existing results file, so a restart is an
-explicit, logged step: `--full --restart` keeps the completed stages, replays the affected stage (a
-control set or a level) in full with the same seeds, archives the partial file in `_evidence/`, and logs
-each restart; the report names every partial file and gives the restart count. A results file
-with no bytes in it (a run that stopped before its header) holds no games and is treated as a
-batch that has not started. There is no cap on
-restarts. A restart is refused when a kept control stage is void, a kept level already triggers the
-early stop, every stage is complete, a row does not match the plan, or the kept rows disagree with
-the current run on game version, python-sc2 version or code.
+explicit, logged step: `--full --restart --reason "<text>"` keeps the completed stages, replays the
+affected stage (a control set or a level) in full with the same seeds, archives the partial file in
+`_evidence/`, and logs each restart. `--restart` is for a harness failure only, never for a result.
+Every restart must give a reason (one line, at least 10 characters) and records, in the restart
+log, the wins, losses, ties, undecided and crashes of every discarded row; the report lists every
+restart with its reason and discarded outcomes, names every partial file and gives the restart
+count. At most 3 restarts are allowed per batch; after that the batch stops and needs a dated
+amendment under "Post-freeze record". A results file with no bytes in it (a run that stopped
+before its header) holds no games and is treated as a batch that has not started. A restart is
+refused when a kept control stage is void, a kept level already triggers the early stop, every
+stage is complete, a row does not match the plan, a row of the partial file other than the last is
+invalid, or the kept rows disagree with the current run on game version, python-sc2 version or
+code. A row is invalid when a column is missing, its result is not one of win, loss, tie,
+undecided or crash, or its crash column disagrees with its result. A final row that is invalid or
+cut short is a game that did not finish: it is dropped before the split, its stage is replayed in
+full, and the restart log records `torn_rows=1`.
 
 ## Controls
 
 - D0, determinism: before the batch, development seed 999 is played twice (macro bot vs VeryEasy on
-  Simple64). Result, game length and start positions are compared and written to
-  `_evidence/a1_determinism.txt`. If they differ, seeds are reported as labels for each game, not as
-  a guarantee that a game can be replayed, and the report says so.
+  Simple64). Result, game length, the bot's start position and the enemy's start position are
+  compared and written to `_evidence/a1_determinism.txt`, together with the ping build both games
+  report. If they differ, seeds are reported as labels for each game, not as a guarantee that a
+  game can be replayed, and the report says so. The ping build of every `--full` game must equal
+  the one D0 recorded; the first game that differs aborts the batch as a harness failure (its row
+  stays in the results file), and the batch continues only through the restart rule.
 - C1, negative control: a bot that does nothing, 5 games against VeryEasy on Simple64 (seeds 1350 to
   1354). Every game must end in a Defeat. Any win, tie, Undecided or crash means result recording is
   broken; the batch is void.
@@ -150,7 +174,12 @@ the current run on game version, python-sc2 version or code.
 - C3, replay audit: up to 10 wins drawn at random (seed 4242) from all evaluation wins across all
   levels; fewer if fewer exist, and the audited n is reported. For each, record how the game ended
   (all enemy structures destroyed, opponent left, time limit) and whether the win depends on one
-  exploit (a pathing bug, a stuck unit, a map quirk). Report the mix by level.
+  exploit (a pathing bug, a stuck unit, a map quirk). Report the mix by level. The audit table is
+  written by hand after the batch to the tracked file `experiments/a/_evidence/a1_c3_audit.md`,
+  one row per audited win: seed, level, map, how the game ended, exploit yes or no, and one line
+  of what was seen. Rubric: a win "rests on a single exploit" when the replay shows it came from
+  one opponent malfunction and not from army strength: units stuck or idle while being killed, a
+  pathing failure, or the opponent not rebuilding after an early loss it could afford to replace.
 
 ## Multiple-testing accounting
 
@@ -159,7 +188,9 @@ per-map intervals are descriptive and carry no claim of significance.
 
 ## Kill criteria (any one ends the experiment)
 
-- K1. Crash, timeout or disconnect rate above 5 per cent of games: result not interpretable.
+- K1. Crash rate above 5 per cent of games (a crash is as defined under "Primary metric": a game
+  python-sc2 ends with an error; the game-time limit is a tie and does not count): result not
+  interpretable.
 - K2. C1 records anything but Defeat, or C1b anything but three wins: recording broken, batch void.
 - K3. The replay audit finds that more than half of the audited wins rest on a single exploit: L* is
   not reported as strength.
@@ -181,12 +212,15 @@ are not resolved. A larger follow-up is justified only to place L* more precisel
   `a1_macro_vs_builtin_results.csv`, one row per game: kind (eval, C1 or C1b), seed, map, level,
   opponent, start positions, result, game length, crash flag, StarCraft II game version, python-sc2
   version and bot commit (gate 5).
-- `--full --restart`: continues a partial batch as described under "Stopping rule"; it runs every
-  `--full` gate first.
+- `--full --restart --reason "<text>"`: continues a partial batch as described under "Stopping
+  rule"; it runs every `--full` gate first. `--reason` is required with `--restart` and is an
+  error without it.
 
 Both game modes refuse to run unless StarCraft II and both maps are present with the frozen hashes,
-no placeholder remains, and the freeze-commit check passes; `--full` also requires the FROZEN title,
-a matching registration hash and the D0 evidence file.
+the installed game version equals the frozen one, no placeholder remains, and the freeze-commit
+check passes; `--full` also requires the FROZEN title, a matching registration hash and the D0
+evidence file (which must record the ping build). The ping build of every `--full` game must equal
+D0's (see control D0).
 
 ## Post-freeze record
 
@@ -204,7 +238,7 @@ To do, in this order:
 1. Install StarCraft II and the two map packs ([SETUP.md](../../SETUP.md)).
 2. A short adversary re-check of the fixes.
 3. Fill "Frozen values": "Commit at freeze" is HEAD at this point (bots and harness final), plus the
-   game version, map packs and hashes. Run
+   game version (`Base<digits>`, the installed base build folder name), map packs and hashes. Run
    `uv run python experiments/a/a1_macro_vs_builtin.py --registration-hash`, paste the printed hash
    on the `Registration sha256:` header line, and commit with the title still DRAFT.
 4. Run D0 (`--determinism`) and commit `_evidence/a1_determinism.txt`. `--full` reads it back and
