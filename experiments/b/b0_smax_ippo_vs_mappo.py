@@ -70,7 +70,7 @@ def refuse(msg: str, code: int = 2) -> int:
 def quick() -> int:
     import numpy as np
 
-    print(f"quick, commit {git_commit()}")
+    print(f"quick, commit {commit_label()}")
     problems = []
     problems += L.check_key_separation()
     plan = L.run_plan()
@@ -135,7 +135,7 @@ def quick() -> int:
         "mem_fraction": "0.5", "jax_version": "x", "jaxlib_version": "x",
         "jaxmarl_version": "x", "flax_version": "x", "optax_version": "x",
         "distrax_version": "x", "numpy_version": "x", "trainer_sha256": "x",
-        "config_sha256": "x", "commit": "x", "head_commit": "x",
+        "config_sha256": "x", "commit": "a" * 40, "head_commit": "b" * 40,
     }
     if set(good) != set(L.RESULT_COLUMNS):
         problems.append("the synthetic row does not have exactly the result columns")
@@ -145,8 +145,11 @@ def quick() -> int:
         problems.append("a row with a wrong evaluation key was accepted")
     if not L.validate_row({**good, "restarts": 3}) or not L.validate_row({**good, "restarts": ""}):
         problems.append("a row with restarts outside 0..2 was accepted")
-    if not L.validate_row({**good, "head_commit": ""}):
+    if not L.validate_row({**good, "head_commit": ""}) \
+            or not L.validate_row({**good, "head_commit": None}):
         problems.append("a row without a head commit was accepted")
+    if not L.validate_row({**good, "commit": "x"}):
+        problems.append("a row with a commit that is not 40 hex was accepted")
     reps = [L.repeat_verdict(0.0, True), L.repeat_verdict(1e-6, True), L.repeat_verdict(None, True)]
     if reps != ["exactly", "approximately", "not_compared"]:
         problems.append(f"C3 repeat verdicts wrong: {reps}")
@@ -228,6 +231,30 @@ def git_commit() -> str:
 def git_lines(*args) -> list[str]:
     out = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True)
     return [x for x in out.stdout.splitlines() if x]
+
+
+def tree_dirty() -> bool:
+    """True when experiments/b has uncommitted changes (the results file and _evidence/ aside),
+    or when git cannot say."""
+    try:
+        return bool(L.dirty_problems(git_lines("status", "--porcelain", "--", "experiments/b")))
+    except Exception:
+        return True
+
+
+def commit_label() -> str:
+    """The commit an evidence line names: the bare sha, or the sha marked DIRTY."""
+    sha = git_commit()
+    if tree_dirty():
+        return f"{sha} (DIRTY: uncommitted changes under experiments/b)"
+    return sha
+
+
+def evidence_gate_problems() -> list[str]:
+    """Why a gate-bearing evidence file (--hook-validate) may not be written: the code it would
+    certify must be the committed code (clean tree under experiments/b, HEAD a 40-hex commit)
+    and the vendored files must match their pinned hashes."""
+    return code_problems(git_commit()) + L.check_vendor(VENDOR)
 
 
 def code_problems(commit: str, check_dirty: bool = True) -> list[str]:
@@ -429,7 +456,7 @@ def append_row(row: dict) -> None:
     bad = L.validate_row(row)
     if bad:
         raise ValueError(f"invalid row {row}: {bad}")
-    new = not RESULTS_CSV.exists()
+    new = not RESULTS_CSV.exists() or RESULTS_CSV.stat().st_size == 0
     with RESULTS_CSV.open("a", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=L.RESULT_COLUMNS)
         if new:
@@ -479,6 +506,21 @@ def hook_gate_problems() -> list[str]:
     return L.hook_validation_problems(p.read_text(encoding="utf-8"), same_code)
 
 
+def keep_previous_pilot() -> Path | None:
+    """Move an existing pilot file aside to the first free _evidence/b0_pilot_prev_<n>.txt, so
+    that every pilot attempt is kept and an aborted attempt cannot leave an older passing file
+    in place for the freeze gate to accept."""
+    if not PILOT_FILE.exists():
+        return None
+    n = 1
+    while (EVIDENCE / f"b0_pilot_prev_{n}.txt").exists():
+        n += 1
+    dest = EVIDENCE / f"b0_pilot_prev_{n}.txt"
+    PILOT_FILE.replace(dest)
+    print(f"previous pilot evidence moved to {dest.name}")
+    return dest
+
+
 def pilot(args) -> int:
     msg = gpu_gate(args)
     if msg:
@@ -488,12 +530,24 @@ def pilot(args) -> int:
         return refuse("; ".join(bad))
     set_gpu_env(args)
     EVIDENCE.mkdir(exist_ok=True)
+    keep_previous_pilot()
     head = git_commit()
     lines, rows, hook_bad = [], [], []
     for r in L.pilot_plan():
-        row = run_with_restarts(method=r["method"], scenario=r["scenario"], seed=r["training_seed"],
-                                eval_key=r["evaluation_key"], episodes=L.EVAL_EPISODES,
-                                commit=head)
+        try:
+            row = run_with_restarts(
+                method=r["method"], scenario=r["scenario"], seed=r["training_seed"],
+                eval_key=r["evaluation_key"], episodes=L.EVAL_EPISODES, commit=head)
+        except EnvironmentAbort as exc:
+            kind = "resource_error" if L.is_resource_error(exc) else "abort"
+            lines.append(f"ABORT role={r['role']} method={r['method']} scenario={r['scenario']} "
+                         f"seed={r['training_seed']} reason={kind}")
+            PILOT_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            print("\n".join(lines))
+            print(f"PILOT ABORTED in {r['role']} ({kind}): {str(exc)[:300]}. The evidence was "
+                  "written with an ABORT line and fails the freeze gate; the previous pilot "
+                  "file, if any, is kept under its prev name.")
+            return 1
         flag = row["crash_nan_flag"]
         why = L.hook_problem(row["win_rate"], row["train_win_rate_last"]) if flag == "ok" else None
         if why and r["role"] == "P0":
@@ -585,9 +639,13 @@ def read_c4_files() -> dict:
 def write_summary(rows: list) -> str:
     """Summarise the complete results, add the C4 summary, save both as JSON under _evidence/
     (sorted keys, plain floats and lists) and return the JSON text."""
-    text = L.summary_json(L.summarise(rows), L.c4_summary(read_c4_files()))
+    c4 = L.c4_summary(rows, read_c4_files())
+    text = L.summary_json(L.summarise(rows), c4)
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     (EVIDENCE / L.SUMMARY_NAME).write_text(text, encoding="utf-8")
+    odd = {k: len(c4[k]) for k in L.C4_LIST_KEYS if c4[k]}
+    if odd:  # the primary summary is written regardless; the C4 audit lists the exceptions
+        print(f"C4 audit: sidecar exceptions listed in the summary: {odd}")
     return text
 
 
@@ -597,20 +655,34 @@ def full(args) -> int:
                                  same_code=same_code)
     text = ptext
     frozen = L.frozen_value(text, 0)
+    add_newline, data = False, b""
     if not problems:
+        pilot_text = PILOT_FILE.read_text(encoding="utf-8")
         problems += [m for m in [L.env_problem(L.frozen_value(text, L.ENV_FIELD),
                                                live_env_hash())] if m]
         problems += code_problems(frozen)
-        problems += code_problems(L.pilot_commit(PILOT_FILE.read_text(encoding="utf-8")),
-                                  check_dirty=False)
-        existing = read_rows()
-        problems += L.resume_problems(existing, frozen)
-        problems += L.results_problems(existing)  # before any run starts, so on a resume too
+        problems += code_problems(L.pilot_commit(pilot_text), check_dirty=False)
+        # The batch may not run at a memory budget the M0 probe never covered.
+        problems += L.memory_problems(pilot_text, getattr(args, "mem_fraction", None))
+        # The results file bytes first: a truncated last record must stop the batch before any
+        # run is scheduled, on a fresh start and on a resume.
+        data = RESULTS_CSV.read_bytes() if RESULTS_CSV.exists() else b""
+        file_bad, add_newline = L.results_file_check(data)
+        problems += file_bad
+        if not file_bad:
+            existing = read_rows()
+            problems += L.resume_problems(existing, frozen)
+            problems += L.results_problems(existing)  # before any run starts, so on a resume too
     if problems:
         return refuse("; ".join(problems) + ". Nothing played.")
     msg = gpu_gate(args)
     if msg:
         return refuse(msg)
+    if add_newline:
+        with RESULTS_CSV.open("ab") as f:
+            f.write(b"\r\n" if b"\r\n" in data else b"\n")
+        print("results file: the last record was complete but had no final newline; "
+              "appended one before any new row")
     set_gpu_env(args)
     try:
         return full_batch(frozen)
@@ -672,6 +744,13 @@ def hook_validate(args) -> int:
     the won-battle bonus; smax_env.compute_reward) for both trainers."""
     if os.environ.get("JAX_PLATFORMS") != "cpu":
         return refuse("--hook-validate needs JAX_PLATFORMS=cpu; not touching the GPU.")
+    # The evidence names the commit it certifies, so that commit must be the code that runs:
+    # refuse before running anything and leave any existing evidence file untouched.
+    bad = evidence_gate_problems()
+    if bad:
+        return refuse("hook validation certifies the committed code, so the tree under "
+                      "experiments/b must be clean and the vendored files intact: "
+                      + "; ".join(bad) + ". The existing evidence file is untouched.")
     import jax
     if jax.default_backend() != "cpu":
         return refuse(f"jax backend is {jax.default_backend()}, not cpu.")
@@ -715,7 +794,7 @@ def cpu_smoke(args) -> int:
     import jax
     if jax.default_backend() != "cpu":
         return refuse(f"jax backend is {jax.default_backend()}, not cpu.")
-    print(f"cpu smoke, backend {jax.default_backend()}, commit {git_commit()}")
+    print(f"cpu smoke, backend {jax.default_backend()}, commit {commit_label()}")
     print("devices:", jax.devices())
     over = {"NUM_ENVS": 4, "NUM_STEPS": 32, "TOTAL_TIMESTEPS": 4 * 32 * 2}
     for method in L.METHODS:

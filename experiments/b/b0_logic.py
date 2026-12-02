@@ -5,8 +5,10 @@ numpy only (plus the standard library), so it imports on Windows without jax. Th
 """
 from __future__ import annotations
 
+import csv
 import datetime
 import hashlib
+import io
 import json
 import math
 import re
@@ -285,6 +287,8 @@ def boot_scenario_means(scores, reps: int = BOOT_REPS, seed: int = BOOT_SEED):
 def validate_row(row: Mapping) -> list[str]:
     """Problems with one results row (empty list = valid)."""
     bad = [f"missing column {c}" for c in RESULT_COLUMNS if c not in row]
+    bad += [f"column {c} is missing from the record (None)" for c in RESULT_COLUMNS
+            if c in row and row[c] is None]
     if bad:
         return bad
     method, scen = row["method"], row["scenario"]
@@ -296,8 +300,9 @@ def validate_row(row: Mapping) -> list[str]:
         bad.append(f"bad crash_nan_flag {row['crash_nan_flag']!r}")
     if str(row["restarts"]).strip() not in {str(i) for i in range(MAX_RESTARTS + 1)}:
         bad.append(f"restarts is not an integer in 0..{MAX_RESTARTS}")
-    if not str(row["head_commit"]).strip():
-        bad.append("head_commit is empty")
+    for col in ("commit", "head_commit"):
+        if HEX40.match(str(row[col])) is None:
+            bad.append(f"{col} is not 40 lowercase hex")
     try:
         wr = float(row["win_rate"])
         if not 0.0 <= wr <= 1.0:
@@ -432,6 +437,46 @@ def results_problems(rows: Sequence[Mapping]) -> list[str]:
             bad.append(f"{tag}: duplicate row")
         seen.add(rid)
     return bad
+
+
+INCOMPLETE_RECORD_MSG = (
+    "the last record of the results file is incomplete (cut before its final field); the file "
+    "must not be appended to. Recovery is a manual, logged step: remove the incomplete last "
+    "line, note it under 'Post-freeze record', then repeat the run for that row with its "
+    "registered seed")
+
+
+def results_file_check(data: bytes) -> tuple[list[str], bool]:
+    """Checks on the results file bytes, before anything is scheduled. Returns (problems,
+    add_newline). An empty file is fine. Otherwise the header must be exactly the registered one
+    and every record must have every column. A file that does not end with a newline is a write
+    cut short: if its last record is fully valid (`validate_row`) only the newline is missing
+    (add_newline True, the harness appends it); otherwise the file is refused."""
+    if not data:
+        return [], False
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return ["the results file is not valid UTF-8"], False
+    records = list(csv.reader(io.StringIO(text, newline="")))
+    if not records or records[0] != list(RESULT_COLUMNS):
+        return ["the results file header is not the registered header"], False
+    n = len(RESULT_COLUMNS)
+    cut = not text.endswith("\n")
+    bad = []
+    for i, rec in enumerate(records[1:], start=1):
+        if cut and i == len(records) - 1:
+            continue  # judged below
+        if len(rec) != n:
+            bad.append(f"record {i} has {len(rec)} fields, expected {n}")
+    if not cut:
+        return bad, False
+    if len(records) == 1:
+        return bad, True  # header only
+    last = records[-1]
+    if len(last) != n or validate_row(dict(zip(RESULT_COLUMNS, last))):
+        return bad + [INCOMPLETE_RECORD_MSG], False
+    return bad, True
 
 
 def summarise(rows: Sequence[Mapping]) -> dict:
@@ -738,6 +783,43 @@ def _planned(plan: Sequence[Mapping], role: str) -> list[tuple]:
             for r in plan if r["role"] == role]
 
 
+def m0_fraction(lines: Sequence[Mapping]) -> tuple[float | None, str | None]:
+    """(fraction, problem) from the M0 lines: all must carry one parseable `mem_fraction` in
+    (0, 1], all equal."""
+    m0 = [d for d in lines if d.get("role") == "M0"]
+    raw = {d.get("mem_fraction") for d in m0}
+    if len(raw) != 1 or None in raw:
+        return None, f"the M0 lines do not share one mem_fraction: {sorted(map(str, raw))}"
+    try:
+        v = float(next(iter(raw)))
+    except ValueError:
+        return None, f"the M0 mem_fraction is not a number: {next(iter(raw))!r}"
+    if not 0.0 < v <= 1.0:  # false for NaN as well
+        return None, f"the M0 mem_fraction {v} is outside (0, 1]"
+    return v, None
+
+
+def memory_problems(pilot_text: str, requested) -> list[str]:
+    """`--full` must run at least the memory fraction the M0 probe passed at (more memory than
+    was probed is covered, less is not). `requested` is the --mem-fraction value."""
+    lines = parse_pilot(pilot_text)
+    if sum(1 for d in lines if d["role"] == "M0") != 4:
+        return ["the pilot evidence does not have the four M0 lines to take a memory fraction from"]
+    probed, why = m0_fraction(lines)
+    if why:
+        return [why]
+    try:
+        req = float(requested)
+    except (TypeError, ValueError):
+        return [f"--mem-fraction {requested!r} is not a number; the M0 probe passed at {probed}"]
+    if not 0.0 < req <= 1.0:
+        return [f"--mem-fraction {req} is outside (0, 1]"]
+    if req < probed:
+        return [f"--mem-fraction {req} is below the {probed} the M0 memory probe passed at: the "
+                "batch would run at a budget the probe never covered"]
+    return []
+
+
 def pilot_problems(text: str) -> list[str]:
     """The pilot file must hold the four planned P0 lines, the C3 line (the first P0 run
     repeated) and the four planned M0 lines (memory probe), each with flag ok, a 40-hex commit
@@ -746,6 +828,10 @@ def pilot_problems(text: str) -> list[str]:
     `repeats=approximately` (the comparison happened; it need not be exact)."""
     lines = parse_pilot(text)
     bad = []
+    if any(ln.startswith("ABORT ") for ln in text.splitlines()):
+        bad.append("pilot evidence records an ABORT line: the pilot did not finish")
+    if any(d["role"] == "M0" for d in lines):
+        bad.extend(m for m in [m0_fraction(lines)[1]] if m)
     p0 = [d for d in lines if d["role"] == "P0"]
     c3 = [d for d in lines if d["role"] == "C3"]
     m0 = [d for d in lines if d["role"] == "M0"]
@@ -847,10 +933,12 @@ def pilot_frozen_problems(prereg_text: str, pilot_text: str) -> list[str]:
         wall = float(str(raw).rstrip("s"))
     except ValueError:
         wall = None
-    if wall is None or not wall > 0:
+    if wall is None or not math.isfinite(wall) or not wall > 0:
         bad.append(f"frozen pilot wall-clock is not a positive number ({raw!r})")
     elif est is None:
         bad.append("pilot evidence has no ESTIMATE per_run_s to check the frozen wall-clock")
+    elif not math.isfinite(est) or not est > 0:
+        bad.append(f"pilot ESTIMATE per_run_s is not a finite positive number ({est})")
     elif abs(wall - est) > 1.0:
         bad.append(f"frozen pilot wall-clock {wall} disagrees with the pilot ESTIMATE {est} "
                    "by more than 1 second")
@@ -935,33 +1023,80 @@ def outcome_counts(allies, enemies, finished) -> dict:
     }
 
 
-C4_NAME_RE = re.compile(r"^(ippo|mappo)_(.+)_seed(-?\d+)_key(\d+)\.csv$")
+C4_METHODS = METHODS + (CONTROL_METHOD,)
+C4_LIST_KEYS = ("missing_sidecars", "mismatched_sidecars", "ignored_files")
 
 
-def c4_summary(files: Mapping[str, str]) -> dict:
-    """Per scenario and method, pooled over the C4 sidecar files (name -> CSV text): episode
-    counts, the outcome mix from end states (win: all enemies dead and an ally alive; loss;
-    draw: both dead; timeout: both alive), the mix of wins by margin (allies left alive), the
-    win rate recomputed from the sidecars, and the boundary proxy (units dead on the map
-    boundary, which cannot tell a wall kill from a damage kill at the wall): mean per episode for
-    each side and the number of wins with at least one enemy boundary death. Keys are strings
-    (JSON-ready). Files with an unreadable name or columns raise ValueError."""
+def expected_c4_sidecars(rows: Sequence[Mapping]) -> dict[str, Mapping]:
+    """The sidecars the results rows say must exist: name -> row, for every row with flag `ok`
+    whose scenario is a C4 scenario, for the trained methods and the random control. The rows
+    decide which sidecars count; a file on disk that no such row names is not evidence."""
+    out = {}
+    for r in rows:
+        try:
+            if r["crash_nan_flag"] != "ok" or r["scenario"] not in C4_SCENARIOS \
+                    or r["method"] not in C4_METHODS:
+                continue
+            name = c4_sidecar_name(r["method"], r["scenario"], int(r["training_seed"]),
+                                   int(r["evaluation_key"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+        out[name] = r
+    return out
+
+
+def _parse_sidecar(text: str) -> list[tuple[int, int, int, int]]:
+    """(ally, enemy, ally_wall, enemy_wall) per episode; ValueError on any malformed content."""
+    lines = text.strip().splitlines()
+    if not lines or lines[0].split(",") != list(C4_COLUMNS):
+        raise ValueError(f"columns are not {C4_COLUMNS}")
+    eps = []
+    for ln in lines[1:]:
+        _, ally, enemy, _, aw, ew = (int(v) for v in ln.split(","))
+        eps.append((ally, enemy, aw, ew))
+    return eps
+
+
+def c4_summary(rows: Sequence[Mapping], files: Mapping[str, str]) -> dict:
+    """Per scenario and method (the random control as its own method), pooled over the sidecar
+    files the results rows expect (`expected_c4_sidecars`): episode counts, the outcome mix from
+    end states (win: all enemies dead and an ally alive; loss; draw: both dead; timeout: both
+    alive), the mix of wins by margin (allies left alive), the win rate recomputed from the
+    sidecars, and the boundary proxy (units dead on the map boundary, which cannot tell a wall
+    kill from a damage kill at the wall): mean per episode for each side and the number of wins
+    with at least one enemy boundary death. Each expected file is checked against its row: its
+    episode count must equal the row's `episodes` and its win count the row's `wins`. Never
+    raises on a file problem. Besides the per-scenario entries (keys are strings, JSON-ready) it
+    returns `missing_sidecars` (expected, not on disk), `mismatched_sidecars` (disagree with
+    their row; excluded from the pooled numbers; reasons in `mismatch_detail`) and
+    `ignored_files` (on disk, not expected: stale attempts or unknown names)."""
+    expected = expected_c4_sidecars(rows)
     acc: dict = {}
-    for name in sorted(files):
-        m = C4_NAME_RE.match(name)
-        if m is None:
-            raise ValueError(f"C4 sidecar name not understood: {name!r}")
-        method, scen = m.group(1), m.group(2)
-        lines = files[name].strip().splitlines()
-        if not lines or lines[0].split(",") != list(C4_COLUMNS):
-            raise ValueError(f"C4 sidecar {name!r} does not have the columns {C4_COLUMNS}")
-        a = acc.setdefault(scen, {}).setdefault(method, {
+    missing, mismatched, detail = [], [], {}
+    for name in sorted(expected):
+        if name not in files:
+            missing.append(name)
+            continue
+        row = expected[name]
+        try:
+            eps = _parse_sidecar(files[name])
+            want_n, want_w = int(row["episodes"]), int(row["wins"])
+        except (ValueError, TypeError) as exc:
+            mismatched.append(name)
+            detail[name] = f"unreadable: {exc}"
+            continue
+        wins = sum(1 for ally, enemy, _, _ in eps if enemy == 0 and ally > 0)
+        if len(eps) != want_n or wins != want_w:
+            mismatched.append(name)
+            detail[name] = (f"sidecar has {len(eps)} episodes and {wins} wins, the row says "
+                            f"{want_n} and {want_w}")
+            continue
+        a = acc.setdefault(row["scenario"], {}).setdefault(row["method"], {
             "runs": 0, "episodes": 0, "wins": 0, "losses": 0, "draws": 0, "timeouts": 0,
             "win_margin_counts": {}, "ally_boundary_dead": 0, "enemy_boundary_dead": 0,
             "wins_with_enemy_boundary_death": 0})
         a["runs"] += 1
-        for ln in lines[1:]:
-            _, ally, enemy, _, aw, ew = (int(v) for v in ln.split(","))
+        for ally, enemy, aw, ew in eps:
             a["episodes"] += 1
             a["ally_boundary_dead"] += aw
             a["enemy_boundary_dead"] += ew
@@ -988,6 +1123,10 @@ def c4_summary(files: Mapping[str, str]) -> dict:
                 "ally_boundary_dead_per_episode": a["ally_boundary_dead"] / n if n else 0.0,
                 "enemy_boundary_dead_per_episode": a["enemy_boundary_dead"] / n if n else 0.0,
             }
+    out["missing_sidecars"] = missing
+    out["mismatched_sidecars"] = mismatched
+    out["mismatch_detail"] = detail
+    out["ignored_files"] = sorted(n for n in files if n not in expected)
     return out
 
 

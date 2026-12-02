@@ -27,7 +27,11 @@ between it and HEAD, and no other file under `bots/` or `experiments/a/` is modi
 "StarCraft II game version" is the base build folder name exactly as the harness reads it from the
 installed game (`Base` followed by digits, the highest `Base<build>` folder under `Versions`). The
 harness refuses `--determinism` and `--full` when this value is missing, malformed or differs from
-the installed one.
+the installed one. The installation is resolved the way python-sc2 resolves it: `SC2PATH`, then the
+user's `ExecuteInfo.txt` install, then the default folder; the harness checks the installation that
+python-sc2 will launch. D0's recorded ping build must equal the number in this value (`Base91115`
+means 91115); `--full` refuses a D0 file recorded against another build, and `--determinism` says
+so when it writes the file.
 
 ## Question
 
@@ -151,16 +155,28 @@ refused when a kept control stage is void, a kept level already triggers the ear
 stage is complete, a row does not match the plan, a row of the partial file other than the last is
 invalid, or the kept rows disagree with the current run on game version, python-sc2 version or
 code. A row is invalid when a column is missing, its result is not one of win, loss, tie,
-undecided or crash, or its crash column disagrees with its result. A final row that is invalid or
-cut short is a game that did not finish: it is dropped before the split, its stage is replayed in
-full, and the restart log records `torn_rows=1`.
+undecided or crash, or its crash column disagrees with its result. A final row is torn, and is
+dropped as a game that did not finish, when the partial file does not end with a line terminator
+(rows are written whole, so without the terminator the row is not known to be complete, even if
+every column is filled) or when that row is invalid; its stage is replayed in full, and the restart
+log records `torn_rows=1`. Before the split, the first row that fails the ping rule against D0's
+ping build (see control D0) and every row after it are discarded, so a stage whose last game caused
+the abort is replayed from its first seed; they stay in the archive, count in the discarded
+outcomes, and the restart log records `ping_failed_rows=<count>`.
+
+The restart log belongs to one batch. A fresh start (a `--full` that begins a new results file)
+moves an earlier batch's restart log to `_evidence/a1_restart_log_prev_<n>.txt` and a leftover
+pending restart record to `_evidence/a1_restart_pending_prev_<n>.json`, so the three-restart cap and
+the report count the new batch only; the partial-file archives are kept and their numbering
+continues.
 
 ## Controls
 
 - D0, determinism: before the batch, development seed 999 is played twice (macro bot vs VeryEasy on
   Simple64). Result, game length, the bot's start position and the enemy's start position are
   compared and written to `_evidence/a1_determinism.txt`, together with the ping build both games
-  report. If they differ, seeds are reported as labels for each game, not as a guarantee that a
+  report; that ping build must equal the frozen game version's build number, or `--full` refuses the
+  file. If the two games differ, seeds are reported as labels for each game, not as a guarantee that a
   game can be replayed, and the report says so. The ping build of every `--full` game must equal
   the one D0 recorded; the first game that differs aborts the batch as a harness failure (its row
   stays in the results file), and the batch continues only through the restart rule.

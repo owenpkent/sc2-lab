@@ -1,6 +1,7 @@
 """Unit tests for experiments/b/b0_logic.py (pure logic; no jax, no GPU)."""
 import shutil
 import sys
+import types
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +13,7 @@ sys.path.insert(0, str(ROOT / "experiments" / "b"))
 import b0_logic as L  # noqa: E402
 
 VENDOR = ROOT / L.VENDOR_REL
+ARGS = types.SimpleNamespace(mem_fraction=0.5)  # the pilot evidence below probes at 0.5
 GOOD_TITLE = "# B0: smax_ippo_vs_mappo. PRE-REGISTRATION (FROZEN 2026-12-02)"
 
 
@@ -108,7 +110,7 @@ def _row(**kw):
         "mem_fraction": "0.5", "jax_version": "x", "jaxlib_version": "x",
         "jaxmarl_version": "x", "flax_version": "x", "optax_version": "x",
         "distrax_version": "x", "numpy_version": "x", "trainer_sha256": "x",
-        "config_sha256": "x", "commit": "x", "head_commit": "x",
+        "config_sha256": "x", "commit": "c" * 40, "head_commit": "d" * 40,
     }
     row.update(kw)
     return row
@@ -661,7 +663,7 @@ def test_full_stops_before_training_when_the_2s3z_control_failed(tmp_path, monke
                     crash_nan_flag="crash" if failed else "ok", commit=commit,
                     restarts=2 if failed else 0)
 
-    (tmp_path / "pilot.txt").write_text("x", encoding="utf-8")
+    (tmp_path / "pilot.txt").write_text(_pilot_text(), encoding="utf-8")
     monkeypatch.setattr(L, "freeze_problems", lambda *a, **k: [])
     monkeypatch.setattr(L, "frozen_value", lambda text, i: commit)
     monkeypatch.setattr(L, "env_problem", lambda *a, **k: None)
@@ -674,12 +676,12 @@ def test_full_stops_before_training_when_the_2s3z_control_failed(tmp_path, monke
     monkeypatch.setattr(H, "run_with_restarts", fake_run)
     monkeypatch.setattr(H, "PILOT_FILE", tmp_path / "pilot.txt")
     monkeypatch.setattr(H, "RESULTS_CSV", tmp_path / "results.csv")
-    assert H.full(None) == 3
+    assert H.full(ARGS) == 3
     out = capsys.readouterr().out
     assert "2s3z" in out and "no training run is started" in out
     assert len(calls) == len(L.SCENARIOS)  # the 14 controls ran; none of the 280 training runs
     assert len(H.read_rows()) == len(L.SCENARIOS)
-    assert H.full(None) == 3  # a resume stops at the same place and plays nothing more
+    assert H.full(ARGS) == 3  # a resume stops at the same place and plays nothing more
     assert len(calls) == len(L.SCENARIOS) and len(H.read_rows()) == len(L.SCENARIOS)
 
 
@@ -687,8 +689,6 @@ def test_full_stops_before_training_when_the_2s3z_control_failed(tmp_path, monke
 
 
 def _mock_pilot(monkeypatch, tmp_path, c3_crashes, m0_abort=None, hook=HOOK_OK, rows=None):
-    import types
-
     import b0_smax_ippo_vs_mappo as H
 
     commit = HEX
@@ -802,12 +802,12 @@ def test_pilot_refuses_without_a_passing_hook_validation(tmp_path, monkeypatch, 
 
 
 def test_quick_and_cpu_smoke_print_their_commit_first(monkeypatch, capsys):
-    import types
-
     import b0_smax_ippo_vs_mappo as H
 
     commit = "d" * 40
     monkeypatch.setattr(H, "git_commit", lambda: commit)
+    dirty = []
+    monkeypatch.setattr(H, "tree_dirty", lambda: bool(dirty))
 
     def stop(*a, **k):
         raise KeyboardInterrupt("stop after the first line")
@@ -824,6 +824,16 @@ def test_quick_and_cpu_smoke_print_their_commit_first(monkeypatch, capsys):
     with pytest.raises(KeyboardInterrupt):
         H.cpu_smoke(types.SimpleNamespace(smoke_key=1, smoke_episodes=1))
     assert capsys.readouterr().out.splitlines()[0] == f"cpu smoke, backend cpu, commit {commit}"
+
+    # A dirty tree is named on the first line; neither mode is a gate, so both still run.
+    dirty.append(1)
+    label = f"{commit} (DIRTY: uncommitted changes under experiments/b)"
+    with pytest.raises(KeyboardInterrupt):
+        H.quick()
+    assert capsys.readouterr().out.splitlines()[0] == f"quick, commit {label}"
+    with pytest.raises(KeyboardInterrupt):
+        H.cpu_smoke(types.SimpleNamespace(smoke_key=1, smoke_episodes=1))
+    assert capsys.readouterr().out.splitlines()[0] == f"cpu smoke, backend cpu, commit {label}"
 
 
 # ---------- R3: NaN and inconsistent-hook runs restart ----------
@@ -906,7 +916,7 @@ def test_resource_error_aborts_and_other_runtime_errors_restart(monkeypatch, tmp
     assert H.run_with_restarts(**KW)["restarts"] == 1
 
 
-def _mock_full(monkeypatch, tmp_path, commit):
+def _mock_full(monkeypatch, tmp_path, commit, real_c4=False):
     import b0_smax_ippo_vs_mappo as H
 
     monkeypatch.setattr(L, "freeze_problems", lambda *a, **k: [])
@@ -917,8 +927,9 @@ def _mock_full(monkeypatch, tmp_path, commit):
     monkeypatch.setattr(H, "code_problems", lambda *a, **k: [])
     monkeypatch.setattr(H, "gpu_gate", lambda args: None)
     monkeypatch.setattr(H, "set_gpu_env", lambda args: None)
-    monkeypatch.setattr(H, "write_c4", lambda row: None)
-    (tmp_path / "pilot.txt").write_text("x", encoding="utf-8")
+    if not real_c4:
+        monkeypatch.setattr(H, "write_c4", lambda row: None)
+    (tmp_path / "pilot.txt").write_text(_pilot_text(), encoding="utf-8")
     monkeypatch.setattr(H, "PILOT_FILE", tmp_path / "pilot.txt")
     monkeypatch.setattr(H, "RESULTS_CSV", tmp_path / "results.csv")
     monkeypatch.setattr(H, "EVIDENCE", tmp_path / "ev")
@@ -949,7 +960,7 @@ def test_resource_error_stops_full_with_no_row_for_that_run(monkeypatch, tmp_pat
                             -1 if control else kw["seed"])])
 
     monkeypatch.setattr(H, "run_one", fake_run_one)
-    assert H.full(None) == 4
+    assert H.full(ARGS) == 4
     assert len(calls) == len(L.SCENARIOS) + 6  # not restarted
     assert len(H.read_rows()) == len(L.SCENARIOS) + 5  # no row for the failed run
     assert "no row was written" in capsys.readouterr().out
@@ -1072,7 +1083,7 @@ def test_full_refuses_invalid_results_at_resume(name, monkeypatch, tmp_path, cap
         w.writerows(rows)
     calls = []
     monkeypatch.setattr(H, "run_with_restarts", lambda **kw: calls.append(kw))
-    assert H.full(None) == 2 and calls == []
+    assert H.full(ARGS) == 2 and calls == []
     assert "Nothing played" in capsys.readouterr().out
 
 
@@ -1116,8 +1127,12 @@ def test_c4_summary_from_sidecars():
     a = L.c4_csv([2, 0, 0, 3, 1], [0, 1, 0, 0, 2], [10, 20, 30, 40, 50], [0, 1, 0, 0, 0],
                  [1, 0, 0, 0, 0])
     b = L.c4_csv([4], [0], [12], [0], [0])
-    out = L.c4_summary({"ippo_3m_seed0_key10000.csv": a, "ippo_3m_seed1_key10001.csv": b,
-                        "mappo_27m_vs_30m_seed0_key10200.csv": b})
+    rows = [_c4_row("ippo", "3m", 0, 10000, 5, 2), _c4_row("ippo", "3m", 1, 10001, 1, 1),
+            _c4_row("mappo", "27m_vs_30m", 0, 10200, 1, 1)]
+    out = L.c4_summary(rows, {"ippo_3m_seed0_key10000.csv": a, "ippo_3m_seed1_key10001.csv": b,
+                              "mappo_27m_vs_30m_seed0_key10200.csv": b})
+    assert not out["missing_sidecars"] and not out["mismatched_sidecars"]
+    assert out["ignored_files"] == []
     x = out["3m"]["ippo"]
     assert (x["runs"], x["episodes"], x["wins"], x["losses"], x["draws"], x["timeouts"]) == (
         2, 6, 3, 1, 1, 1)
@@ -1128,11 +1143,26 @@ def test_c4_summary_from_sidecars():
     assert x["enemy_boundary_dead_per_episode"] == pytest.approx(1 / 6)
     assert x["ally_boundary_dead_per_episode"] == pytest.approx(1 / 6)
     assert out["27m_vs_30m"]["mappo"]["wins"] == 1 and "ippo" not in out["27m_vs_30m"]
-    assert L.c4_summary({}) == {}
-    with pytest.raises(ValueError):
-        L.c4_summary({"bad.csv": a})
-    with pytest.raises(ValueError):
-        L.c4_summary({"ippo_3m_seed0_key1.csv": "a,b\n1,2\n"})
+    empty = L.c4_summary([], {})
+    assert empty == {"missing_sidecars": [], "mismatched_sidecars": [], "mismatch_detail": {},
+                     "ignored_files": []}
+    # Nothing raises: an unknown name or unreadable columns is listed, not fatal.
+    out = L.c4_summary(rows[:1], {"bad.csv": a, "ippo_3m_seed0_key10000.csv": "a,b\n1,2\n"})
+    assert out["ignored_files"] == ["bad.csv"]
+    assert out["mismatched_sidecars"] == ["ippo_3m_seed0_key10000.csv"] and "3m" not in out
+
+
+def _c4_row(method, scenario, seed, key, episodes, wins, flag="ok"):
+    return _row(method=method, scenario=scenario, training_seed=seed, evaluation_key=key,
+                episodes=episodes, wins=wins, losses=episodes - wins, draws=0, timeouts=0,
+                win_rate=wins / episodes, crash_nan_flag=flag)
+
+
+def _episode_arrays(n, wins):
+    return {"ep_allies_alive": np.array([2] * wins + [0] * (n - wins)),
+            "ep_enemies_alive": np.array([0] * wins + [3] * (n - wins)),
+            "ep_length": np.full(n, 30), "ep_ally_wall_dead": np.zeros(n, dtype=int),
+            "ep_enemy_wall_dead": np.zeros(n, dtype=int)}
 
 
 def test_write_c4_stores_what_the_summary_needs(monkeypatch, tmp_path):
@@ -1144,8 +1174,37 @@ def test_write_c4_stores_what_the_summary_needs(monkeypatch, tmp_path):
            "ep_enemy_wall_dead": np.array([1, 0])}
     H.write_c4({"scenario": "3m", "method": "ippo", "training_seed": 4,
                 "evaluation_key": 10004, "_episodes": arr})
-    out = L.c4_summary(H.read_c4_files())
+    out = L.c4_summary([_c4_row("ippo", "3m", 4, 10004, 2, 1)], H.read_c4_files())
     assert out["3m"]["ippo"]["wins"] == 1 and out["3m"]["ippo"]["losses"] == 1
+
+
+def test_c4_expected_sidecars_come_from_the_rows():
+    rows = [_c4_row("ippo", "3m", 0, 10000, 4, 2), _c4_row("random", "27m_vs_30m", -1, 20007, 4, 0),
+            _c4_row("mappo", "3m", 1, 10141, 4, 2, flag="nan"),  # not ok: no sidecar expected
+            _c4_row("ippo", "8m", 0, 10040, 4, 2)]  # not a C4 scenario
+    assert sorted(L.expected_c4_sidecars(rows)) == [
+        "ippo_3m_seed0_key10000.csv", "random_27m_vs_30m_seed-1_key20007.csv"]
+
+
+def test_c4_summary_sidecar_checks_against_rows():
+    good = L.c4_csv([2, 0, 2, 2], [0, 3, 0, 0], [30] * 4, [0] * 4, [0] * 4)  # 3 wins of 4
+    rows = [_c4_row("ippo", "3m", 0, 10000, 4, 3), _c4_row("ippo", "3m", 1, 10001, 4, 3),
+            _c4_row("random", "3m", -1, 20000, 4, 3), _c4_row("mappo", "3m", 0, 10140, 4, 3),
+            _c4_row("ippo", "3m", 2, 10002, 4, 3, flag="nan")]
+    files = {
+        "ippo_3m_seed0_key10000.csv": good,                              # fine
+        "ippo_3m_seed1_key10001.csv": L.c4_csv([2, 0], [0, 3], [30] * 2, [0] * 2, [0] * 2),
+        "random_3m_seed-1_key20000.csv": good.replace("2,0,", "2,1,", 1),  # wins disagree (2 vs 3)
+        "ippo_3m_seed2_key10002.csv": good,                              # stale: the row is nan
+        "notes.csv": "x",
+    }
+    out = L.c4_summary(rows, files)
+    assert out["missing_sidecars"] == ["mappo_3m_seed0_key10140.csv"]
+    assert out["mismatched_sidecars"] == ["ippo_3m_seed1_key10001.csv",
+                                          "random_3m_seed-1_key20000.csv"]
+    assert out["ignored_files"] == ["ippo_3m_seed2_key10002.csv", "notes.csv"]
+    assert out["3m"]["ippo"]["runs"] == 1 and out["3m"]["ippo"]["episodes"] == 4
+    assert "random" not in out["3m"] and "mappo" not in out["3m"]
 
 
 def test_to_jsonable_converts_numpy_and_non_finite():
@@ -1168,29 +1227,77 @@ def test_full_saves_the_summary_json(monkeypatch, tmp_path, capsys):
     import json
 
     commit = "c" * 40
-    H = _mock_full(monkeypatch, tmp_path, commit)
-    lookup = _planned_row_lookup(commit)
-    c4 = tmp_path / "ev" / "c4"
-    c4.mkdir(parents=True)
-    (c4 / "ippo_3m_seed0_key10000.csv").write_text(L.c4_csv([2], [0], [9], [0], [0]),
-                                                   encoding="utf-8")
-
-    def fake_run(**kw):
-        control = kw.get("random_control", False)
-        return dict(lookup[("random" if control else kw["method"], kw["scenario"],
-                            -1 if control else kw["seed"])], restarts=0)
-
-    monkeypatch.setattr(H, "run_with_restarts", fake_run)
-    assert H.full(None) == 0
-    saved = (tmp_path / "ev" / L.SUMMARY_NAME).read_text(encoding="utf-8")
+    H = _mock_full(monkeypatch, tmp_path, commit, real_c4=True)
+    calls = _install_fake_run(monkeypatch, H, _planned_row_lookup(commit))
+    assert H.full(ARGS) == 0
+    summary = tmp_path / "ev" / L.SUMMARY_NAME
+    saved = summary.read_text(encoding="utf-8")
     data = json.loads(saved)
-    assert set(data) == {"c4", "summary"} and data["c4"]["3m"]["ippo"]["wins"] == 1
-    assert "poi_mappo_over_ippo" in data["summary"]
+    assert set(data) == {"c4", "summary"} and "poi_mappo_over_ippo" in data["summary"]
+    c4 = data["c4"]
+    # The C1 controls and the trained runs all went through the real write_c4.
+    assert c4["3m"]["ippo"]["runs"] == 10 and c4["3m"]["mappo"]["runs"] == 10
+    assert set(c4["3m"]) == {"ippo", "mappo", "random"} and c4["3m"]["random"]["runs"] == 1
+    assert c4["27m_vs_30m"]["random"]["episodes"] == 1024
+    assert c4["missing_sidecars"] == [] and c4["mismatched_sidecars"] == []
+    assert c4["ignored_files"] == []
+    assert len(list((tmp_path / "ev" / "c4").glob("*.csv"))) == 3 * 21
     assert saved == json.dumps(data, sort_keys=True, indent=2) + "\n"
     out = capsys.readouterr().out
     assert saved in out and "run 280/280 ok" in out
-    assert len(H.read_rows()) == 294
-    assert H.full(None) == 0  # a resume of a complete file writes the summary again
+    assert len(H.read_rows()) == 294 and len(calls) == 294
+    # A resume of a complete batch writes the summary again and runs nothing.
+    summary.unlink()
+    assert H.full(ARGS) == 0 and len(calls) == 294
+    assert summary.read_text(encoding="utf-8") == saved
+
+
+def _install_fake_run(monkeypatch, H, lookup, nan=(), short=()):
+    """Mock run_with_restarts: rows from `lookup`, each with real episode arrays (so the real
+    write_c4 writes real sidecars). `nan` run ids end as NaN rows with no arrays; `short` run
+    ids pass 1000 episode arrays under a row that says 1024."""
+    calls = []
+
+    def fake_run(**kw):
+        calls.append(kw)
+        control = kw.get("random_control", False)
+        rid = ("random" if control else kw["method"], kw["scenario"], -1 if control else kw["seed"])
+        row = dict(lookup[rid], restarts=0)
+        if rid in nan:
+            row.update(crash_nan_flag="nan", win_rate=0.0, wins=0, losses=0, draws=0,
+                       timeouts=0, episodes=0, mean_episode_length=0.0, restarts=2)
+            row["_episodes"] = None
+        else:
+            n = 1000 if rid in short else int(row["episodes"])
+            row["_episodes"] = _episode_arrays(n, int(row["wins"]))
+        return row
+
+    monkeypatch.setattr(H, "run_with_restarts", fake_run)
+    return calls
+
+
+def test_stale_and_wrong_sidecars_are_listed_and_never_stop_the_summary(
+        monkeypatch, tmp_path):
+    import json
+
+    commit = "c" * 40
+    H = _mock_full(monkeypatch, tmp_path, commit, real_c4=True)
+    c4dir = tmp_path / "ev" / "c4"
+    c4dir.mkdir(parents=True)
+    lookup = _planned_row_lookup(commit)
+    # A stale sidecar from an interrupted attempt of a run whose final row is NaN.
+    stale = "ippo_3m_seed2_key10002.csv"
+    (c4dir / stale).write_text(L.c4_csv([2] * 1024, [0] * 1024, [30] * 1024, [0] * 1024,
+                                        [0] * 1024), encoding="utf-8")
+    _install_fake_run(monkeypatch, H, lookup, nan={("ippo", "3m", 2)},
+                      short={("mappo", "5m_vs_6m", 4)})
+    assert H.full(ARGS) == 0
+    c4 = json.loads((tmp_path / "ev" / L.SUMMARY_NAME).read_text(encoding="utf-8"))["c4"]
+    assert c4["ignored_files"] == [stale]
+    assert c4["mismatched_sidecars"] == [L.c4_sidecar_name("mappo", "5m_vs_6m", 4, 10000 + 140
+                                                           + 5 * 10 + 4)]
+    assert c4["3m"]["ippo"]["runs"] == 9 and c4["3m"]["ippo"]["episodes"] == 9 * 1024
+    assert c4["5m_vs_6m"]["mappo"]["runs"] == 9
 
 
 def test_registration_wording_of_the_fixes():
@@ -1205,3 +1312,267 @@ def test_registration_wording_of_the_fixes():
     assert text.splitlines().count(L.POST_FREEZE_HEADING) == 1
     for i in range(len(L.FROZEN_FIELDS)):
         assert L.frozen_value(text, i) is not None, i
+    for needle in ("b0_pilot_prev_", "DIRTY", "at least as large", "manual, logged step",
+                   "ABORT", "never stop it"):
+        assert needle in text, needle
+
+
+# ---------- review round 2: truncated results file (finding 2) ----------
+
+
+def _csv_bytes(rows):
+    import csv
+    import io
+
+    buf = io.StringIO(newline="")
+    w = csv.DictWriter(buf, fieldnames=L.RESULT_COLUMNS)
+    w.writeheader()
+    w.writerows(rows)
+    return buf.getvalue().encode("utf-8")
+
+
+def test_validate_row_needs_every_field_and_40_lowercase_hex_commits():
+    assert L.validate_row(_row()) == []
+    for col in L.RESULT_COLUMNS:
+        assert L.validate_row(_row(**{col: None})), col  # what DictReader gives a short record
+    for col in ("commit", "head_commit"):
+        for bad in ("x", "", "A" * 40, "a" * 39, "a" * 41, "g" * 40):
+            assert L.validate_row(_row(**{col: bad})), (col, bad)
+
+
+def test_results_file_check_on_real_bytes():
+    rows = [_row(), _row(training_seed=1, evaluation_key=10001)]
+    good = _csv_bytes(rows)
+    assert L.results_file_check(b"") == ([], False)
+    assert L.results_file_check(good) == ([], False)
+    body = good.rstrip(b"\r\n")
+    assert L.results_file_check(body) == ([], True)  # complete last row, newline missing
+    header_only = _csv_bytes([]).rstrip(b"\r\n")
+    assert L.results_file_check(header_only) == ([], True)
+    for cut in (20, 41, 150):  # inside head_commit, after commit, in the middle of the row
+        bad, add = L.results_file_check(body[:-cut])
+        assert add is False and any("incomplete" in m for m in bad), cut
+    joined = good.replace(b"\r\n", b"", 2)  # two runs on one physical line (a header break too)
+    assert L.results_file_check(joined)[0]
+    first_nl = good.index(b"\r\n", good.index(b"\r\n") + 2)
+    joined = good[:first_nl] + good[first_nl + 2:]  # rows 1 and 2 on one line, newline at end
+    assert any("fields" in m for m in L.results_file_check(joined)[0])
+    renamed = good.replace(b"method", b"mathod", 1)
+    assert any("header" in m for m in L.results_file_check(renamed)[0])
+    assert L.results_file_check(b"\xff\xfe")[0]
+
+
+def _partial_results(H, lookup, n_train=3):
+    """Real append_row writes: the 14 C1 rows and the first n_train IPPO runs."""
+    for r in L.c1_plan():
+        H.append_row(dict(lookup[("random", r["scenario"], -1)]))
+    for r in L.run_plan()[:n_train]:
+        H.append_row(dict(lookup[(r["method"], r["scenario"], r["training_seed"])]))
+
+
+@pytest.mark.parametrize("cut", [20, 41, 150])
+def test_full_refuses_a_truncated_last_record_and_runs_nothing(
+        cut, monkeypatch, tmp_path, capsys):
+    commit = "c" * 40
+    H = _mock_full(monkeypatch, tmp_path, commit)
+    calls = []
+    monkeypatch.setattr(H, "run_with_restarts", lambda **kw: calls.append(kw))
+    _partial_results(H, _planned_row_lookup(commit))
+    path = tmp_path / "results.csv"
+    path.write_bytes(path.read_bytes().rstrip(b"\r\n")[:-cut])
+    before = path.read_bytes()
+    assert H.full(ARGS) == 2
+    assert calls == [] and path.read_bytes() == before  # nothing ran, nothing appended
+    out = capsys.readouterr().out
+    assert "incomplete" in out and "must not be appended to" in out and "manual" in out
+
+
+def test_full_appends_the_missing_newline_to_a_complete_last_record(
+        monkeypatch, tmp_path, capsys):
+    import csv
+
+    commit = "c" * 40
+    H = _mock_full(monkeypatch, tmp_path, commit)
+    lookup = _planned_row_lookup(commit)
+    _partial_results(H, lookup)  # 17 rows
+    path = tmp_path / "results.csv"
+    path.write_bytes(path.read_bytes().rstrip(b"\r\n"))  # cut right after the last field
+    calls = _install_fake_run(monkeypatch, H, lookup)
+    assert H.full(ARGS) == 0
+    assert "appended one" in capsys.readouterr().out
+    assert len(calls) == 280 - 3  # the 14 controls and 3 runs were already done
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 295 and all(len(next(csv.reader([ln]))) == 30 for ln in lines)
+    assert len(H.read_rows()) == 294 and (tmp_path / "ev" / L.SUMMARY_NAME).is_file()
+
+
+# ---------- review round 2: hook validation is bound to committed code (finding 4) ----------
+
+
+def _hook_env(monkeypatch, tmp_path, dirty):
+    import b0_smax_ippo_vs_mappo as H
+
+    monkeypatch.setenv("JAX_PLATFORMS", "cpu")
+    monkeypatch.setitem(sys.modules, "jax", types.SimpleNamespace(default_backend=lambda: "cpu"))
+    monkeypatch.setattr(H, "EVIDENCE", tmp_path)
+    monkeypatch.setattr(H, "git_commit", lambda: HEX)
+    monkeypatch.setattr(H, "code_problems", lambda commit, check_dirty=True: (
+        ["uncommitted files under experiments/b: ['b0_logic.py']"] if dirty else []))
+
+    def no_trainer(method):
+        raise AssertionError("the evaluator must not run")
+
+    monkeypatch.setattr(H, "load_trainer", no_trainer)
+    return H
+
+
+def test_hook_validate_refuses_on_a_dirty_tree_and_keeps_the_evidence(
+        monkeypatch, tmp_path, capsys):
+    H = _hook_env(monkeypatch, tmp_path, dirty=True)
+    f = tmp_path / L.HOOK_VALIDATION_NAME
+    f.write_bytes(HOOK_OK.encode("utf-8"))
+    before = f.read_bytes()
+    args = types.SimpleNamespace(validate_scenario="3m", validate_episodes=2, smoke_key=1)
+    assert H.hook_validate(args) != 0
+    assert f.read_bytes() == before
+    assert "uncommitted" in capsys.readouterr().out
+    # vendored files that fail their pinned hashes refuse as well
+    H = _hook_env(monkeypatch, tmp_path, dirty=False)
+    monkeypatch.setattr(H, "VENDOR", tmp_path / "no_vendor")
+    assert H.hook_validate(args) != 0 and f.read_bytes() == before
+    assert "missing" in capsys.readouterr().out
+
+
+def test_hook_validate_proceeds_on_a_clean_tree(monkeypatch, tmp_path):
+    H = _hook_env(monkeypatch, tmp_path, dirty=False)
+    arr = {"ep_allies_alive": np.array([1, 0]), "ep_enemies_alive": np.array([0, 1]),
+           "ep_finished": np.array([True, True]), "ep_enemy_wall_dead": np.zeros(2),
+           "ep_ally_wall_dead": np.zeros(2)}
+    res = {"win_rate": 0.5, "wins": 1, "wins_state": 1, "losses": 1, "draws": 0, "timeouts": 0,
+           "mean_episode_length": 10.0, "consistent": True, "episode_arrays": arr}
+
+    class FakeEnv:
+        num_movement_actions = 5
+
+        def __init__(self, **kw):
+            pass
+
+    smax = types.ModuleType("jaxmarl.environments.smax")
+    smax.HeuristicEnemySMAX = FakeEnv
+    smax.map_name_to_scenario = lambda name: name
+    for name, mod in (("jaxmarl", types.ModuleType("jaxmarl")),
+                      ("jaxmarl.environments", types.ModuleType("jaxmarl.environments")),
+                      ("jaxmarl.environments.smax", smax)):
+        monkeypatch.setitem(sys.modules, name, mod)
+    monkeypatch.setattr(H, "load_trainer", lambda m: (object(), {"ENV_KWARGS": {}}, None))
+    monkeypatch.setattr(H, "scripted_attack_policy", lambda n: None)
+    monkeypatch.setattr(H, "evaluate_episodes", lambda *a, **k: dict(res))
+    args = types.SimpleNamespace(validate_scenario="3m", validate_episodes=2, smoke_key=1)
+    assert H.hook_validate(args) == 0
+    text = (tmp_path / L.HOOK_VALIDATION_NAME).read_text(encoding="utf-8")
+    assert text.splitlines()[0].endswith(f"commit {HEX}") and "overall: PASS" in text
+
+
+# ---------- review round 2: memory fraction (finding 5) ----------
+
+
+def _m0_pilot(*fracs):
+    def edit(role, i, f):
+        if role == "M0" and fracs[i] is None:
+            f.pop("mem_fraction")
+        elif role == "M0":
+            f["mem_fraction"] = fracs[i]
+    return _pilot_text(edit=edit)
+
+
+def test_memory_problems_requested_fraction_must_cover_the_probe():
+    probed = _m0_pilot("0.8", "0.8", "0.8", "0.8")
+    assert L.memory_problems(probed, 0.1)  # less memory than was probed
+    assert L.memory_problems(probed, 0.79)
+    assert L.memory_problems(probed, 0.8) == []
+    assert L.memory_problems(probed, 0.9) == []
+    assert L.memory_problems(probed, None) and L.memory_problems(probed, 1.5)
+    for mixed in (("0.8", "0.8", "0.8", "0.9"), ("0.8", "0.8", None, "0.8"),
+                  ("0.8", "0.8", "0.8", "nan"), ("0", "0", "0", "0"), ("2", "2", "2", "2"),
+                  ("x", "x", "x", "x")):
+        text = _m0_pilot(*mixed)
+        assert L.memory_problems(text, 1.0), mixed
+        assert any("mem_fraction" in m for m in L.pilot_problems(text)), mixed
+    assert L.memory_problems(_pilot_text(m0=False), 0.9)
+    assert L.pilot_problems(probed) == []
+
+
+def test_full_refuses_a_memory_fraction_below_the_probe_on_a_fresh_start_and_a_resume(
+        monkeypatch, tmp_path, capsys):
+    commit = "c" * 40
+    H = _mock_full(monkeypatch, tmp_path, commit)  # the pilot probed at 0.5
+    calls = []
+    monkeypatch.setattr(H, "run_with_restarts", lambda **kw: calls.append(kw))
+    low = types.SimpleNamespace(mem_fraction=0.1)
+    assert H.full(low) == 2 and calls == []
+    assert "M0" in capsys.readouterr().out
+    _partial_results(H, _planned_row_lookup(commit))
+    assert H.full(low) == 2 and calls == []
+
+
+# ---------- review round 2: an aborted pilot cannot leave the old evidence in place (6) ----------
+
+
+def test_pilot_abort_in_p0_fails_the_gate_and_keeps_every_attempt(
+        monkeypatch, tmp_path, capsys):
+    H = _mock_pilot(monkeypatch, tmp_path, c3_crashes=False)
+    pilot_file = tmp_path / "b0_pilot.txt"
+    pilot_file.write_text(_pilot_text(), encoding="utf-8")
+    old = pilot_file.read_bytes()
+    assert L.pilot_problems(pilot_file.read_text(encoding="utf-8")) == []
+    seen = []
+
+    def boom(**kw):
+        seen.append(kw)
+        raise H.EnvironmentAbort("resource error, batch aborted: RESOURCE_EXHAUSTED: out of memory")
+
+    monkeypatch.setattr(H, "run_with_restarts", boom)
+    assert H.pilot(None) == 1 and len(seen) == 1
+    new = pilot_file.read_text(encoding="utf-8")
+    assert "ABORT role=P0 method=ippo scenario=2s3z seed=100 reason=resource_error" in new
+    assert L.pilot_problems(new)  # the freeze gate would refuse it
+    assert (tmp_path / "b0_pilot_prev_1.txt").read_bytes() == old
+    assert "PILOT ABORTED" in capsys.readouterr().out
+    # a second attempt keeps the first abort too; a non-resource abort says so
+    first_abort = pilot_file.read_bytes()
+
+    def second_attempt(**kw):
+        if kw["seed"] == 101:
+            raise H.EnvironmentAbort("jax backend is 'cpu', not 'gpu'")
+        return _ok_pilot_row(kw)
+
+    monkeypatch.setattr(H, "run_with_restarts", second_attempt)
+    assert H.pilot(None) == 1
+    assert (tmp_path / "b0_pilot_prev_2.txt").read_bytes() == first_abort
+    assert "reason=abort" in pilot_file.read_text(encoding="utf-8")
+
+
+def _ok_pilot_row(kw):
+    return {"method": kw["method"], "scenario": kw["scenario"], "training_seed": kw["seed"],
+            "evaluation_key": kw["eval_key"], "win_rate": 0.5, "train_win_rate_last": 0.5,
+            "wins": 512, "losses": 512, "draws": 0, "timeouts": 0, "mean_episode_length": 40.0,
+            "crash_nan_flag": "ok", "wallclock_s": 1.0, "_eval_s": 0.5, "backend": "gpu",
+            "device_name": "x", "driver": "1", "mem_fraction": "0.5", "commit": HEX,
+            "_params": None}
+
+
+# ---------- review round 2: a NaN wall-clock estimate (finding 7) ----------
+
+
+@pytest.mark.parametrize("est", ["nan", "inf", "-inf", "-5", "0"])
+def test_a_non_finite_or_non_positive_pilot_estimate_is_refused(tmp_path, vendor, est):
+    pilot = tmp_path / "pilot.txt"
+    pilot.write_text(_pilot_text(estimate=est), encoding="utf-8")
+    assert any("ESTIMATE" in m for m in _fp(_frozen(), vendor, pilot)), est
+
+
+def test_a_non_finite_frozen_wall_clock_is_refused():
+    for bad in ("inf", "nan", "-1"):
+        prereg = _frozen(w=bad, sign=False)
+        text = _pilot_text(estimate="inf" if bad == "inf" else "123.4")
+        assert any("positive" in m for m in L.pilot_frozen_problems(prereg, text)), bad

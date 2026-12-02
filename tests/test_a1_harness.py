@@ -771,19 +771,20 @@ def test_crash_column_must_agree_with_the_result():
 def test_torn_last_row_is_dropped_and_its_stage_replayed(name):
     rows = _demo(58)  # level 1 complete
     rows[-1] = BAD_ROWS[name](rows[-1])
-    assert h.is_torn(rows[-1])
-    usable, torn = h.drop_torn_last(rows)
+    assert h.row_problem(rows[-1])
+    usable, torn = h.drop_torn_last(rows, True)
     assert torn == 1 and len(usable) == 57 and usable == _demo(57)
     kept, nxt, why = _split(usable)
     assert why is None and nxt == "L1" and kept == _demo(8)
     assert _refused(rows)  # handed to restart_split undropped, it refuses
 
 
-def test_drop_torn_last_leaves_good_rows_and_an_inconsistent_crash_column_alone():
+def test_drop_torn_last_leaves_good_rows_alone_and_drops_an_inconsistent_crash_column():
     rows = _demo(58)
-    assert h.drop_torn_last(rows) == (rows, 0) and h.drop_torn_last([]) == ([], 0)
-    rows[-1] = {**rows[-1], "crash": "1"}  # complete but inconsistent: refused, not torn
-    assert h.drop_torn_last(rows)[1] == 0 and "row 58 is invalid" in _refused(rows)
+    assert h.drop_torn_last(rows, True) == (rows, 0) and h.drop_torn_last([], False) == ([], 0)
+    assert h.drop_torn_last(rows, False) == (rows[:-1], 1)  # no line terminator: not known whole
+    rows[-1] = {**rows[-1], "crash": "1"}  # invalid final row: a game that did not finish
+    assert h.drop_torn_last(rows, True)[1] == 1 and "row 58 is invalid" in _refused(rows)
 
 
 def test_full_restart_with_a_torn_last_line_replays_the_stage_and_logs_it(
@@ -942,3 +943,274 @@ def test_length_summary_median_and_wins_within_fifteen_minutes():
     assert "median game length 900.1 s" in lines[0] and "wins within 15 min 2/3" in lines[0]
     assert "n/a" in lines[1]
     assert h.length_summary([]) == []
+
+
+# ------------------------------------------------ review fixes: ping cut, install, torn bytes, log
+
+
+def _write_rows(path, rows):
+    import csv
+
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=h.CSV_FIELDS)
+        w.writeheader()
+        w.writerows(rows)
+    return path.read_bytes()
+
+
+def _log_lines(tmp_path):
+    return (tmp_path / "ev" / "log.txt").read_text(encoding="utf-8").splitlines()
+
+
+def test_first_ping_failure_rule():
+    rows = _demo(10)
+    assert h.first_ping_failure(rows, "9") is None and h.first_ping_failure([], "9") is None
+    rows[6] = {**rows[6], "sc2_ping_build": "10"}
+    assert h.first_ping_failure(rows, "9") == 6
+    rows[3] = {**rows[3], "sc2_ping_build": ""}  # a non-crash row with no ping build
+    assert h.first_ping_failure(rows, "9") == 3
+    rows[3] = {**rows[3], "result": h.CRASH, "crash": "1"}  # a crash with none is not a failure
+    assert h.first_ping_failure(rows, "9") == 6
+    rows[3] = {**rows[3], "sc2_ping_build": "10"}  # but a crash with another build is
+    assert h.first_ping_failure(rows, "9") == 3
+
+
+@pytest.mark.parametrize("ping", ["8", ""])
+def test_restart_cuts_the_row_that_aborted_the_batch_even_if_it_closes_a_stage(
+        tmp_path, monkeypatch, ping):
+    played = _restartable(tmp_path, monkeypatch, n_rows=5)
+    rows = _demo(5)
+    rows[4]["sc2_ping_build"] = ping  # the fifth C1 game (seed 1354) broke the ping rule
+    before = _write_rows(tmp_path / "r.csv", rows)
+    assert _restart() == 0
+    assert played[0] == ("C1", 1350)  # C1 replayed from its first seed, not kept
+    assert (tmp_path / "ev" / "a1_partial_1.csv").read_bytes() == before
+    (line,) = _log_lines(tmp_path)
+    assert "ping_failed_rows=1" in line and "discarded_rows=5" in line
+    assert "kept_rows=0" in line and "replayed_stage=C1" in line and "discarded_losses=5" in line
+
+
+def test_restart_cuts_from_a_ping_failure_in_the_middle_of_a_level(tmp_path, monkeypatch):
+    played = _restartable(tmp_path, monkeypatch, n_rows=58)
+    rows = _demo(58)
+    rows[30]["sc2_ping_build"] = "10"
+    before = _write_rows(tmp_path / "r.csv", rows)
+    assert _restart() == 0
+    assert played[0] == ("eval", 1000) and ("C1b", 1355) not in played  # L1 replayed in full
+    (line,) = _log_lines(tmp_path)
+    assert "ping_failed_rows=28" in line and "kept_rows=8" in line and "discarded_rows=50" in line
+    assert (tmp_path / "ev" / "a1_partial_1.csv").read_bytes() == before
+
+
+def test_a_restart_without_a_ping_failure_logs_zero_ping_failed_rows(tmp_path, monkeypatch):
+    _restartable(tmp_path, monkeypatch)
+    assert _restart() == 0
+    assert "ping_failed_rows=0" in _log_lines(tmp_path)[0]
+
+
+def test_ping_cut_still_refuses_an_invalid_row_after_it(tmp_path, monkeypatch, capsys):
+    _restartable(tmp_path, monkeypatch, n_rows=58)
+    rows = _demo(58)
+    rows[30]["sc2_ping_build"] = "10"
+    rows[40]["result"] = "garbage"
+    before = _write_rows(tmp_path / "r.csv", rows)
+    assert _restart() == 2 and "row 41 is invalid" in capsys.readouterr().out
+    assert (tmp_path / "r.csv").read_bytes() == before and not (tmp_path / "ev").exists()
+
+
+# finding: the installation python-sc2 launches
+
+
+def _install(base, build):
+    (base / "Versions" / build).mkdir(parents=True)
+    return base
+
+
+def test_sc2_root_resolves_like_python_sc2(tmp_path, monkeypatch):
+    import sc2.paths as sp
+
+    env_root = _install(tmp_path / "env", "Base1")
+    user_root = _install(tmp_path / "user", "Base2")
+    default_root = _install(tmp_path / "default", "Base3")
+    monkeypatch.setattr(sp, "get_user_sc2_install", lambda: str(user_root))
+    monkeypatch.setitem(sp.BASEDIR, sp.PF, str(default_root))
+    monkeypatch.setenv("SC2PATH", str(env_root))
+    assert h.sc2_root() == env_root
+    monkeypatch.delenv("SC2PATH")
+    assert h.sc2_root() == user_root  # the ExecuteInfo.txt install, not the default
+    monkeypatch.setattr(sp, "get_user_sc2_install", lambda: None)
+    assert h.sc2_root() == default_root
+    monkeypatch.setitem(sp.BASEDIR, sp.PF, str(tmp_path / "nowhere"))
+    assert h.sc2_root() is None  # no Versions folder
+    monkeypatch.setattr(sp, "get_user_sc2_install", lambda: str(tmp_path / "nowhere2"))
+    assert h.sc2_root() is None
+
+    def boom():
+        raise RuntimeError("unreadable ExecuteInfo.txt")
+
+    monkeypatch.setattr(sp, "get_user_sc2_install", boom)
+    assert h.sc2_root() is None  # fail closed
+
+
+def test_sc2_base_build_picks_what_latest_executeble_picks(tmp_path):
+    root = tmp_path / "sc2"
+    for name in ("Base9", "Base91115", "Base100000x", "Base", "Other99"):
+        (root / "Versions" / name).mkdir(parents=True)
+    (root / "Versions" / "Base999999").write_text("a file, not a build", encoding="utf-8")
+    assert h.sc2_base_build(root) == "Base91115"  # numeric, directories only
+
+
+def test_d0_ping_build_must_equal_the_frozen_build_number():
+    def same(a, b):
+        return True
+
+    assert h.build_number("Base91115") == "91115"
+    why = h.determinism_problem(_det(ping="90000"), CM, same, "Base91115")
+    assert why and "90000" in why and "91115" in why
+    assert h.determinism_problem(_det(ping="91115"), CM, same, "Base91115") is None
+    assert h.determinism_problem(_det(ping="91115"), CM, same, "TBD-AT-FREEZE")  # malformed
+    assert h.determinism_problem(_det(ping="9"), CM, same) is None  # check is opt-in here
+
+
+def test_full_refuses_d0_recorded_against_another_build(tmp_path, monkeypatch, capsys):
+    real_problem, real_ping = h.determinism_problem, h.d0_ping_build
+    _gates_open(monkeypatch, tmp_path)
+    monkeypatch.setattr(h, "determinism_problem", real_problem)
+    monkeypatch.setattr(h, "d0_ping_build", real_ping)
+    text = ("## Frozen values\n\n- Commit at freeze: " + CM
+            + "\n- StarCraft II game version: Base91115\n\n## Next\n")
+    (tmp_path / "prereg.md").write_text(text, encoding="utf-8")
+    monkeypatch.setattr(h, "PREREG", tmp_path / "prereg.md")
+    monkeypatch.setattr(h, "same_code", lambda a, b: True)
+    (tmp_path / "ev").mkdir()
+    (tmp_path / "ev" / "d.txt").write_text(_det(ping="90000"), encoding="utf-8")
+    assert h.full() == 2
+    assert "90000" in capsys.readouterr().out and not (tmp_path / "r.csv").exists()
+
+
+def _fake_det_play(ping):
+    def fake(g, cls, meta, map_path, opp=None):
+        return {"result": h.LOSS, "game_length_s": 100.0, "start_pos": (1.0, 2.0),
+                "enemy_start_pos": [(3.0, 4.0)], "sc2_ping_build": ping}
+
+    return fake
+
+
+@pytest.mark.parametrize("ping,code", [("90000", 6), ("91115", 0)])
+def test_determinism_notes_and_fails_when_the_ping_build_is_not_the_frozen_one(
+        tmp_path, monkeypatch, ping, code):
+    (tmp_path / "prereg.md").write_text(
+        "## Frozen values\n\n- StarCraft II game version: Base91115\n\n## Next\n",
+        encoding="utf-8")
+    monkeypatch.setattr(h, "PREREG", tmp_path / "prereg.md")
+    monkeypatch.setattr(h, "EVIDENCE_DIR", tmp_path / "ev")
+    monkeypatch.setattr(h, "DETERMINISM_FILE", tmp_path / "ev" / "d.txt")
+    monkeypatch.setattr(h, "_setup", lambda require_title: (
+        None, None, HERE_META, {"Simple64": None, "AcropolisLE": None}))
+    monkeypatch.setattr(h, "make_bots", lambda: (object, object))
+    monkeypatch.setattr(h, "play_one", _fake_det_play(ping))
+    assert h.determinism() == code
+    written = (tmp_path / "ev" / "d.txt").read_text(encoding="utf-8")
+    assert f"sc2_ping_build: {ping}" in written
+    assert ("note: " in written and "91115" in written) == (code == 6)
+
+
+# finding: a torn final row, with real bytes
+
+
+@pytest.mark.parametrize("cut", [40, 2])
+def test_a_cut_fifth_c1_row_is_torn_and_c1_is_replayed(tmp_path, monkeypatch, cut):
+    played = _restartable(tmp_path, monkeypatch, n_rows=5)
+    data = _write_rows(tmp_path / "r.csv", _demo(5))
+    assert data.endswith(CM.encode() + b"\r\n")
+    cut_data = data[:-cut]  # 40: two characters into bot_commit; 2: the whole row, no newline
+    assert cut_data.endswith(b",cc" if cut == 40 else CM.encode())
+    (tmp_path / "r.csv").write_bytes(cut_data)
+    assert _restart() == 0
+    assert played[0] == ("C1", 1350)
+    (line,) = _log_lines(tmp_path)
+    assert "torn_rows=1" in line and "partial_rows=5" in line and "kept_rows=0" in line
+    assert (tmp_path / "ev" / "a1_partial_1.csv").read_bytes() == cut_data
+
+
+def test_a_whole_final_row_with_its_terminator_is_not_torn(tmp_path, monkeypatch):
+    played = _restartable(tmp_path, monkeypatch, n_rows=5)
+    assert _restart() == 0 and "torn_rows=0" in _log_lines(tmp_path)[0]
+    assert played[0] == ("C1b", 1355)  # C1 complete and kept
+
+
+def test_a_crash_column_mismatch_on_the_final_row_is_dropped(tmp_path, monkeypatch):
+    played = _restartable(tmp_path, monkeypatch, n_rows=58)
+    rows = _demo(58)
+    rows[-1]["crash"] = "1"
+    _write_rows(tmp_path / "r.csv", rows)
+    assert _restart() == 0
+    assert played[0] == ("eval", 1000)  # L1 replayed in full
+    assert "torn_rows=1" in _log_lines(tmp_path)[0]
+
+
+def test_a_crash_column_mismatch_in_the_middle_refuses(tmp_path, monkeypatch, capsys):
+    _restartable(tmp_path, monkeypatch, n_rows=58)
+    rows = _demo(58)
+    rows[20]["crash"] = "1"
+    before = _write_rows(tmp_path / "r.csv", rows)
+    assert _restart() == 2 and "row 21 is invalid" in capsys.readouterr().out
+    assert (tmp_path / "r.csv").read_bytes() == before and not (tmp_path / "ev").exists()
+
+
+# finding: the restart cap counts one batch
+
+
+def _fresh(tmp_path, monkeypatch, played, ping=lambda g: "9"):
+    _gates_open(monkeypatch, tmp_path)
+    monkeypatch.setattr(h, "_setup", lambda require_title: (
+        None, None, HERE_META, {"Simple64": None, "AcropolisLE": None}))
+    monkeypatch.setattr(h, "make_bots", lambda: (object, object))
+    monkeypatch.setattr(h, "play_one", _fake_play(played, ping=ping))
+
+
+def test_an_earlier_batchs_log_is_rotated_on_a_fresh_start(tmp_path, monkeypatch, capsys):
+    _fresh(tmp_path, monkeypatch, [], ping=lambda g: "10" if g.seed >= 1352 else "9")
+    (tmp_path / "ev").mkdir()
+    old = b"e1\ne2\ne3\n"
+    (tmp_path / "ev" / "log.txt").write_bytes(old)
+    (tmp_path / "ev" / h.PENDING_NAME).write_bytes(b'{"line": "x')
+    (tmp_path / "ev" / "a1_partial_1.csv").write_bytes(b"kept archive")
+    assert h.full() == 5  # the new batch aborts at a ping failure
+    out = capsys.readouterr().out
+    assert "a1_restart_log_prev_1.txt" in out and "a1_restart_pending_prev_1.json" in out
+    assert (tmp_path / "ev" / "a1_restart_log_prev_1.txt").read_bytes() == old
+    assert (tmp_path / "ev" / "a1_restart_pending_prev_1.json").read_bytes() == b'{"line": "x'
+    assert not (tmp_path / "ev" / "log.txt").exists()
+    assert not (tmp_path / "ev" / h.PENDING_NAME).exists()
+    assert (tmp_path / "ev" / "a1_partial_1.csv").read_bytes() == b"kept archive"
+    played2 = []
+    monkeypatch.setattr(h, "play_one", _fake_play(played2))
+    assert _restart() == 0  # the first restart of this batch, not a fourth
+    out = capsys.readouterr().out
+    assert "restarts: 1" in out and out.count("restart log: ") == 1
+    assert "e1" not in out and "partial_file=a1_partial_2.csv" in out  # numbering continues
+    assert (tmp_path / "ev" / "a1_restart_log_prev_1.txt").read_bytes() == old
+    assert not (tmp_path / "ev" / "a1_restart_log_prev_2.txt").exists()  # a restart never rotates
+
+
+def test_rotation_takes_the_first_free_name_and_ignores_a_blank_log(tmp_path, monkeypatch):
+    _fresh(tmp_path, monkeypatch, [])
+    (tmp_path / "ev").mkdir()
+    (tmp_path / "ev" / "a1_restart_log_prev_1.txt").write_bytes(b"older\n")
+    (tmp_path / "ev" / "log.txt").write_bytes(b"newer\n")
+    assert h.rotate_previous_batch() == ["a1_restart_log_prev_2.txt"]
+    assert (tmp_path / "ev" / "a1_restart_log_prev_1.txt").read_bytes() == b"older\n"
+    assert (tmp_path / "ev" / "a1_restart_log_prev_2.txt").read_bytes() == b"newer\n"
+    (tmp_path / "ev" / "log.txt").write_bytes(b"\n \n")
+    assert h.rotate_previous_batch() == [] and (tmp_path / "ev" / "log.txt").exists()
+
+
+def test_empty_results_file_start_rotates_an_earlier_log(tmp_path, monkeypatch):
+    played = _restartable(tmp_path, monkeypatch)
+    (tmp_path / "r.csv").write_bytes(b"")
+    (tmp_path / "ev").mkdir()
+    (tmp_path / "ev" / "log.txt").write_bytes(b"e1\ne2\ne3\n")
+    assert _restart() == 0 and played[0] == ("C1", 1350)
+    assert (tmp_path / "ev" / "a1_restart_log_prev_1.txt").read_bytes() == b"e1\ne2\ne3\n"
+    assert not (tmp_path / "ev" / "log.txt").exists()

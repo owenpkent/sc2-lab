@@ -185,6 +185,17 @@ freeze commit. On every start, a resume included, it refuses a results file with
 a duplicate, a row that is not a planned run or whose evaluation key is not the planned one, or
 a row without a commit.
 
+Before any run is scheduled, on a fresh start and on a resume, the harness also checks the bytes
+of an existing, non-empty results file: it must have exactly the registered header, every record
+must have every column, and `commit` and `head_commit` must be 40 lowercase hex. A file that
+does not end with a newline is a write cut short. If its last record is fully valid, the harness
+appends the missing newline before any new row is written and says so on the console. If the
+last record is not fully valid, `--full` refuses before any run starts: the file must not be
+appended to, and the recovery is a manual, logged step (remove the incomplete last line, note it
+under "Post-freeze record"), after which the run for that row is repeated with its registered
+seed. `--full` must also be given a memory fraction (`--mem-fraction`) at least as large as the
+one the pilot's M0 probe passed at; it refuses otherwise, before any run.
+
 ## Controls
 
 - P0, pilot: IPPO and MAPPO on 2s3z with pilot seeds 100 and 101 at the full budget. Checks that both
@@ -201,7 +212,12 @@ a row without a commit.
   and commit, and no win rate (it is not a result). Why: MAPPO's world-state critic is larger, and
   a crash that hit one method only would bias D. The pilot needs all four M0 runs to finish with
   flag ok; a resource error during M0 fails the pilot with a message, and the evidence file is
-  still written.
+  still written. The four M0 lines must carry one memory fraction in (0, 1], all equal; `--full`
+  must be given at least that fraction (more memory than was probed is covered, less is not).
+  An existing pilot file is moved aside to `_evidence/b0_pilot_prev_<n>.txt` when a pilot starts,
+  so every pilot attempt is kept and counted. A resource error or other abort during P0 or C3
+  ends the pilot with a nonzero exit: the lines collected so far and one `ABORT` line are written
+  to the pilot file, which then fails the freeze gate.
 - Hook validation (before P0): on CPU, a scripted policy that sometimes wins must give a win rate
   above 0, equal to an independent count from the final environment state
   (`_evidence/b0_hook_validation.txt`). This is a gate: `--pilot` and `--full` refuse unless that
@@ -221,7 +237,11 @@ a row without a commit.
   (wins, losses, draws, timeouts), the mix of wins by margin (allies left alive), and the boundary
   proxy beside the win rates (mean units dead on the boundary per episode for each side, and the
   number of wins with at least one enemy boundary death). It is computed from the sidecar files
-  by the harness and saved with the summary. Wall deaths are unmeasured:
+  by the harness and saved with the summary. The results rows decide which sidecars count: those
+  of rows with flag ok on these scenarios, for both methods and the random control (reported as
+  its own method), each checked against its row (episode count and win count). Sidecars that are
+  missing, that disagree with their row (excluded) or that no row names (stale attempts) are
+  listed in the summary and never stop it. Wall deaths are unmeasured:
   SMAX keeps no cause of death (walls set health to zero in `_kill_agents_touching_walls`, then the
   usual dead-unit update runs). The sidecars record a proxy, dead units lying on the map boundary,
   which cannot tell a wall kill from a damage kill at the wall; it is reported as a proxy only.
@@ -256,7 +276,12 @@ shared config), not to rescue H1.
 
 - `--quick`: offline checks (C2), no GPU. Its first output line names the commit.
 - `--hook-validate` and `--cpu-smoke`: CPU-only (they refuse unless `JAX_PLATFORMS=cpu`). Each prints
-  its commit on its first line. `--hook-validate` writes `_evidence/b0_hook_validation.txt`.
+  its commit on its first line. `--hook-validate` writes `_evidence/b0_hook_validation.txt`; it
+  refuses, before running anything and leaving any existing evidence file untouched, when the
+  tree under experiments/b has uncommitted changes or the vendored files fail their pinned
+  hashes, so a PASS certifies the committed code. `--quick` and `--cpu-smoke` are not gates and
+  still run on a dirty tree, but then print `commit <sha> (DIRTY: uncommitted changes under
+  experiments/b)` instead of a bare sha.
 - `--pilot`: refuses without a passing hook-validation file recorded at the same code (see
   Controls); then P0, C3 and the M0 memory probe. It exits nonzero unless its evidence would
   pass the freeze gate. The C3 evidence line records `repeats=exactly` or

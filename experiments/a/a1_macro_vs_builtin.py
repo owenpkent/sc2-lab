@@ -16,9 +16,9 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import io
 import json
 import os
-import platform
 import random
 import re
 import statistics
@@ -325,14 +325,35 @@ def registration_hash_problem(text: str) -> str | None:
     return None
 
 
+def build_number(base_name: str) -> str:
+    """The digits of a 'Base<digits>' folder name ('' when there are none)."""
+    return re.sub(r"\D", "", base_name or "")
+
+
+def d0_build_problem(ping: str, frozen_version: str) -> str | None:
+    """Refusal message unless D0's engine ping build equals the number in the frozen
+    'Base<digits>' game version. D0 and the batch compare ping builds only with each other, so
+    this is what ties them to the build the registration froze."""
+    ok = re.fullmatch(r"Base[0-9]+", frozen_version or "") is not None
+    if not ok:
+        return "the frozen game version is missing or malformed, so D0's ping build is unchecked"
+    want = build_number(frozen_version)
+    if str(ping).strip() != want:
+        return (f"D0 recorded ping build {str(ping).strip() or 'none'}, but the frozen game "
+                f"version {frozen_version} means build {want}; rerun D0 against the frozen build")
+    return None
+
+
 def determinism_problem(
-    text: str | None, freeze_commit: str, same_code: Callable[[str, str], bool]
+    text: str | None, freeze_commit: str, same_code: Callable[[str, str], bool],
+    frozen_version: str | None = None,
 ) -> str | None:
     """Refusal message unless the D0 file records a completed comparison (both games finished)
     with one `reproducible:` outcome, at a commit whose bots/ and harness file are identical to
     the freeze commit's (`same_code(a, b)` answers that; the caller supplies git, tests supply a
-    stub). `reproducible: False` is accepted: the registration reports it (seeds are then labels,
-    not a replay guarantee). A crashed, stale or unreadable D0 is not."""
+    stub). When `frozen_version` (the frozen 'Base<digits>') is given, D0's ping build must equal
+    its number. `reproducible: False` is accepted: the registration reports it (seeds are then
+    labels, not a replay guarantee). A crashed, stale or unreadable D0 is not."""
     if text is None:
         return f"{DETERMINISM_FILE.name} missing; record D0 (--determinism) first."
     rep = re.findall(r"^reproducible: (True|False)[ \t]*$", text, re.MULTILINE)
@@ -343,6 +364,10 @@ def determinism_problem(
     if not d0_ping_build(text):
         return (f"{DETERMINISM_FILE.name} has no single 'sc2_ping_build:' line (rerun D0; the "
                 "two D0 games must report one ping build).")
+    if frozen_version is not None:
+        why = d0_build_problem(d0_ping_build(text), frozen_version)
+        if why:
+            return f"{DETERMINISM_FILE.name}: {why}."
     com = re.findall(r"^commit: (\S+)[ \t]*$", text, re.MULTILINE)
     if len(com) != 1 or HEX40.match(com[0]) is None:
         return f"{DETERMINISM_FILE.name} has no single 40-hex 'commit:' line (rerun D0)."
@@ -397,19 +422,28 @@ def clean_reason(reason: str) -> str:
     return reason.strip().replace('"', "'")
 
 
-def is_torn(row: Mapping) -> bool:
-    """A row cut short: a column missing (None), cells beyond the header, or a result that is
-    not one of the registered outcomes."""
-    return (None in row or any(row.get(c) is None for c in CSV_FIELDS)
-            or row.get("result") not in OUTCOMES)
-
-
-def drop_torn_last(rows: Sequence[Mapping]) -> tuple[list[Mapping], int]:
+def drop_torn_last(
+    rows: Sequence[Mapping], ends_with_newline: bool
+) -> tuple[list[Mapping], int]:
     """(rows without a torn final row, 1 if one was dropped else 0). Only the last row can be a
-    game that did not finish writing; a torn row anywhere else is left for restart_split."""
-    if rows and is_torn(rows[-1]):
+    game that did not finish writing. It is torn when the file does not end with a line
+    terminator (a row is written whole, so a complete one ends with a newline; a cut can still
+    leave every column filled), or when `row_problem` reports anything for it. An invalid row
+    anywhere else is left for restart_split, which refuses."""
+    if rows and (not ends_with_newline or row_problem(rows[-1])):
         return list(rows[:-1]), 1
     return list(rows), 0
+
+
+def first_ping_failure(rows: Sequence[Mapping], d0: str) -> int | None:
+    """Index of the first row that fails the ping rule against D0's ping build (a non-crash row
+    with no ping build, or any row whose ping build differs from D0's; a crashed row with an
+    empty ping build is not a failure), or None. `run()` writes the offending row before it
+    aborts, so a restart must cut from here, whatever stage the row closes."""
+    for i, row in enumerate(rows):
+        if ping_build_problem(d0, d0, row.get("sc2_ping_build"), row.get("result") == CRASH):
+            return i
+    return None
 
 
 def row_problem(row: Mapping) -> str | None:
@@ -430,7 +464,7 @@ def row_problem(row: Mapping) -> str | None:
 
 def restart_line(
     stamp: str, head: str, n_partial: int, kept_rows: int, start: str, archive: str, n: int,
-    discarded: Sequence[Mapping], torn: int, reason: str,
+    discarded: Sequence[Mapping], torn: int, reason: str, ping_failed: int = 0,
 ) -> str:
     """One restart log entry: key=value fields, the reason quoted last. The discarded outcome
     counts cover every row of the partial file that is not kept; a torn row is counted in
@@ -441,7 +475,7 @@ def restart_line(
             f"discarded_rows={len(discarded) + torn} discarded_wins={d[WIN]} "
             f"discarded_losses={d[LOSS]} discarded_ties={d[TIE]} "
             f"discarded_undecided={d[UNDECIDED]} discarded_crashes={d[CRASH]} "
-            f"torn_rows={torn} reason=\"{clean_reason(reason)}\"\n")
+            f"torn_rows={torn} ping_failed_rows={ping_failed} reason=\"{clean_reason(reason)}\"\n")
 
 
 def restart_lines(log_text: str | None) -> list[str]:
@@ -532,6 +566,32 @@ def restart_count(log_text: str | None) -> int:
 
 
 PENDING_NAME = "a1_restart_pending.json"
+
+
+def _first_free(prefix: str, suffix: str) -> Path:
+    n = 1
+    while (EVIDENCE_DIR / f"{prefix}{n}{suffix}").exists():
+        n += 1
+    return EVIDENCE_DIR / f"{prefix}{n}{suffix}"
+
+
+def rotate_previous_batch() -> list[str]:
+    """Called when a new batch starts: the restart log (if it has entries) and a leftover pending
+    restart record belong to an earlier batch. Move them to the first free
+    `a1_restart_log_prev_<n>.txt` and `a1_restart_pending_prev_<n>.json` under _evidence/ so the
+    three-restart cap and the end report count the new batch only. Returns the new names."""
+    moved: list[str] = []
+    if RESTART_LOG.exists() and restart_count(
+            RESTART_LOG.read_text(encoding="utf-8", errors="replace")):
+        dest = _first_free("a1_restart_log_prev_", ".txt")
+        os.replace(RESTART_LOG, dest)
+        moved.append(dest.name)
+    pending = EVIDENCE_DIR / PENDING_NAME
+    if pending.exists():
+        dest = _first_free("a1_restart_pending_prev_", ".json")
+        os.replace(pending, dest)
+        moved.append(dest.name)
+    return moved
 PENDING_KEYS = {"line", "n", "archive", "original_sha256", "staged_sha256", "log_offset"}
 
 
@@ -568,7 +628,7 @@ def _log_restart(lf, line: bytes, offset: int) -> None:
 
 def commit_restart(
     n_partial: int, kept: Sequence[Mapping], start: str, head: str,
-    discarded: Sequence[Mapping] = (), torn: int = 0, reason: str = "",
+    discarded: Sequence[Mapping] = (), torn: int = 0, reason: str = "", ping_failed: int = 0,
 ) -> tuple[int, str]:
     """Make a restart durable without ever leaving the batch without its results file, and
     without ever leaving a swapped file whose archive the log does not name.
@@ -627,7 +687,7 @@ def commit_restart(
             os.fsync(fh.fileno())
         stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         line = restart_line(stamp, head, n_partial, len(kept), start, archive.name, n,
-                            discarded, torn, reason)
+                            discarded, torn, reason, ping_failed)
         with pending_path.open("w", encoding="utf-8") as pf:
             json.dump({"line": line, "n": n, "archive": archive.name,
                        "original_sha256": _sha(data),
@@ -933,12 +993,37 @@ def quick() -> int:
     mid_bad = [dict(r) for r in demo(58)]
     mid_bad[20]["result"] = None
     short = {k: v for k, v in demo(1)[0].items() if k != "bot_commit"}
-    rows_t, n_torn = drop_torn_last(torn_last)
+    rows_t, n_torn = drop_torn_last(torn_last, True)
+    crash_bad = [dict(r) for r in demo(58)]
+    crash_bad[-1]["crash"] = "1"
     check(
         "torn last row is dropped, an invalid middle row refuses",
         n_torn == 1 and len(rows_t) == 57 and split(rows_t) == (8, "L1", False)
         and split(mid_bad)[2] and split(torn_last)[2]
-        and row_problem(short) is not None and drop_torn_last(demo(58))[1] == 0,
+        and row_problem(short) is not None and drop_torn_last(demo(58), True)[1] == 0
+        and drop_torn_last(demo(58), False)[1] == 1 and drop_torn_last(crash_bad, True)[1] == 1,
+    )
+    pings = demo(58)
+    pings[4]["sc2_ping_build"] = "8"
+    nop = demo(58)
+    nop[4]["sc2_ping_build"] = ""
+    nop[6]["sc2_ping_build"] = ""
+    nop[6]["result"], nop[6]["crash"] = CRASH, "1"
+    check(
+        "first ping failure is found against D0",
+        first_ping_failure(demo(58), "9") is None and first_ping_failure(pings, "9") == 4
+        and first_ping_failure(nop, "9") == 4 and first_ping_failure(nop[5:], "9") is None
+        and first_ping_failure([], "9") is None,
+    )
+    check(
+        "D0 ping build must equal the frozen build number",
+        d0_build_problem("91115", "Base91115") is None
+        and d0_build_problem("90000", "Base91115") is not None
+        and d0_build_problem("91115", "TBD-AT-FREEZE") is not None
+        and determinism_problem(det_ok.replace(": 91\n", ": 90000\n"), cm, lambda a, b: True,
+                                "Base91115") is not None
+        and determinism_problem(det_ok.replace(": 91\n", ": 91115\n"), cm, lambda a, b: True,
+                                "Base91115") is None,
     )
     line = restart_line("T", "h", 9, 5, "C1b", "a1_partial_1.csv", 1,
                         [{"result": WIN}, {"result": LOSS}], 1, 'because "x" broke')
@@ -975,21 +1060,29 @@ def quick() -> int:
 # ------------------------------------------------------------------- full run
 
 def sc2_root() -> Path | None:
-    """Locate StarCraft II without touching sc2.paths.Paths (it exits the process if absent)."""
-    env = os.environ.get("SC2PATH")
-    if env:
-        base = Path(env).expanduser()
-    else:
-        from sc2.paths import BASEDIR
+    """Locate StarCraft II the way python-sc2 does (SC2PATH, then the user's ExecuteInfo.txt,
+    then the default folder), without touching sc2.paths.Paths (it exits the process if absent).
+    Fails closed: any error in the lookup means no installation."""
+    try:
+        env = os.environ.get("SC2PATH")
+        if env:
+            base = Path(env).expanduser()
+        else:
+            import sc2.paths as sc2_paths
 
-        base = Path(BASEDIR.get(platform.system(), "")).expanduser()
-    return base if (base / "Versions").is_dir() else None
+            base = Path(sc2_paths.get_user_sc2_install()
+                        or sc2_paths.BASEDIR[sc2_paths.PF]).expanduser()
+        return base if (base / "Versions").is_dir() else None
+    except Exception:
+        return None
 
 
 def sc2_base_build(root: Path) -> str:
-    """Highest Base<build> folder under Versions, the build python-sc2 launches by default."""
-    builds = [p.name for p in (root / "Versions").iterdir() if p.name.startswith("Base")]
-    return max(builds, key=lambda n: int(re.sub(r"\D", "", n) or 0)) if builds else ""
+    """Highest numeric Base<digits> folder under Versions, the build python-sc2's
+    `latest_executeble` launches by default (directories only)."""
+    builds = [p.name for p in (root / "Versions").iterdir()
+              if p.is_dir() and re.fullmatch(r"Base[0-9]+", p.name)]
+    return max(builds, key=lambda n: int(n[4:])) if builds else ""
 
 
 def map_files(root: Path, name: str) -> list[Path]:
@@ -1214,13 +1307,22 @@ def determinism() -> int:
     lines += [f"{k}: {v}" for k, v in cmp.items()]
     pings = {str(r.get("sc2_ping_build", "")).strip() for r in rows}
     if len(pings) == 1 and "" not in pings:
-        lines.append(f"sc2_ping_build: {pings.pop()}")  # every --full game must report this
+        lines.append(f"sc2_ping_build: {next(iter(pings))}")  # every --full game must report this
     else:
         lines.append(f"note: the two D0 games reported ping builds {sorted(pings)}; no "
                      "sc2_ping_build line is written, so --full refuses until D0 is rerun")
+    wrong = None
+    if len(pings) == 1 and "" not in pings:
+        frozen_v = frozen_game_version(PREREG.read_text(encoding="utf-8"))
+        wrong = d0_build_problem(next(iter(pings)), frozen_v)
+        if wrong:
+            lines.append(f"note: {wrong}; --full refuses this file")
     lines.append(f"commit: {meta['bot_commit']}")
     DETERMINISM_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"determinism: reproducible={cmp['reproducible']}; wrote {DETERMINISM_FILE.name}")
+    if wrong:
+        print(f"NOTE: {wrong}")
+        return 6
     return 0 if cmp["reproducible"] else 4
 
 
@@ -1239,8 +1341,9 @@ def full(restart: bool = False, reason: str = "") -> int:
         print(f"REFUSED: {refusal}")
         return 2
     det_text = DETERMINISM_FILE.read_text(encoding="utf-8") if DETERMINISM_FILE.exists() else None
-    why = determinism_problem(det_text, frozen_commit(PREREG.read_text(encoding="utf-8")),
-                              same_code)
+    prereg_text = PREREG.read_text(encoding="utf-8")
+    why = determinism_problem(det_text, frozen_commit(prereg_text), same_code,
+                              frozen_game_version(prereg_text))
     if why:
         print(f"REFUSED: {why}")
         return 2
@@ -1263,16 +1366,29 @@ def full(restart: bool = False, reason: str = "") -> int:
     kept: list[dict] = []
     start = "C1"
     if restart:
-        with RESULTS_CSV.open(newline="", encoding="utf-8") as fh:
-            reader = csv.DictReader(fh)
-            partial = list(reader)
-            header = list(reader.fieldnames or [])
+        raw = RESULTS_CSV.read_bytes()
+        reader = csv.DictReader(io.StringIO(raw.decode("utf-8", errors="replace"), newline=""))
+        partial = list(reader)
+        header = list(reader.fieldnames or [])
         if header != list(CSV_FIELDS):
             print(f"REFUSED: cannot restart: {RESULTS_CSV.name} does not have the columns this "
                   "harness writes. Nothing changed, nothing played.")
             return 2
-        usable, torn = drop_torn_last(partial)  # a torn last row is a game that did not finish
-        kept, nxt, problem = restart_split(usable, meta, same_code)
+        # a torn last row is a game that did not finish
+        usable, torn = drop_torn_last(partial, raw.endswith(b"\n"))
+        cut = first_ping_failure(usable, d0_ping)
+        ping_failed = 0
+        split_rows = usable
+        if cut is not None:  # the row that aborted the batch, and all after it, are replayed
+            for j in range(cut, len(usable)):
+                bad_row = row_problem(usable[j])
+                if bad_row:
+                    print(f"REFUSED: cannot restart: row {j + 1} is invalid: {bad_row}. "
+                          "Nothing changed, nothing played.")
+                    return 2
+            ping_failed = len(usable) - cut
+            split_rows = usable[:cut]
+        kept, nxt, problem = restart_split(split_rows, meta, same_code)
         if problem or nxt is None:
             print(f"REFUSED: cannot restart: {problem}. Nothing changed, nothing played.")
             return 2
@@ -1288,7 +1404,7 @@ def full(restart: bool = False, reason: str = "") -> int:
                   "it is dropped and its stage is replayed in full.")
         try:
             n, archive = commit_restart(len(partial), kept, start, meta["bot_commit"],
-                                        usable[len(kept):], torn, reason)
+                                        usable[len(kept):], torn, reason, ping_failed)
         except RestartRefused as exc:
             print(f"REFUSED: {exc}. Nothing changed, nothing played.")
             return 2
@@ -1299,6 +1415,9 @@ def full(restart: bool = False, reason: str = "") -> int:
             return 2
         print(f"restart {n}: archived the partial file as {archive}; kept {len(kept)} rows; "
               f"replaying from stage {start}.")
+    if not restart:  # a fresh batch: the restart evidence on disk belongs to an earlier one
+        for name in rotate_previous_batch():
+            print(f"note: evidence of an earlier batch kept as _evidence/{name}")
     macro_cls, nothing_cls = make_bots()
     rows: list[dict] = [dict(r) for r in kept]
     by_level: dict[int, list[str]] = {}
