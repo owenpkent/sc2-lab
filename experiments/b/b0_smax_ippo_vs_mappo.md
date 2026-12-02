@@ -70,6 +70,10 @@ Our own practical margin (not taken from a source) is 0.05, i.e. 5 points of win
   says.
 - Otherwise: a small or uncertain difference, reported as such.
 
+Endpoint convention: "wholly inside [-0.05, 0.05]" includes the endpoints; "wholly outside" means
+strictly beyond them. An interval that touches an endpoint from outside (a lower end of exactly
+0.05, or an upper end of exactly -0.05) is therefore small or uncertain.
+
 ## What the result decides
 
 B0 decides two things for track B and nothing about the full-game bot's macro (production,
@@ -78,10 +82,15 @@ attack timing), which SMAX does not contain.
 1. Whether our SMAX pipeline is fit to judge a new method. It is if K1 and K2 stay clear and
    both methods' mean win rates on 2s3z are above the random floor. If not, no new method is
    tried on SMAX until the cause is found, and no trainer is chosen under point 2. Scenarios
-   where a method's mean win rate is below 0.5 are listed beside this verdict: Rutherford et al.
-   2023 state that 50 per cent is in principle always achievable against the SMAX heuristic and
-   anything below it is a failure to learn
-   ([smac-testbeds](../../docs/research/smac-testbeds.md)). The list is descriptive.
+   where a method's mean win rate is below 0.5 are listed beside this verdict. Rutherford et al.
+   2023 state that 50 per cent is in principle always achievable against the SMAX heuristic
+   (by copying it) and anything below it is a failure to learn
+   ([smac-testbeds](../../docs/research/smac-testbeds.md)). That reading applies only to the
+   eight scenarios where both sides field the same force: 3m, 2s3z, 25m, 3s5z, 8m and the three
+   smacv2 scenarios (taking smacv2 as symmetric in expectation, which is our reading). For the
+   six outnumbered scenarios (5m_vs_6m, 10m_vs_11m, 27m_vs_30m, 3s5z_vs_3s6z, 3s_vs_5z, 6h_vs_8z)
+   copying the heuristic does not give 50 per cent, so the list is shown for them without that
+   reading. The list is descriptive.
 2. Which reference trainer later SMAX experiments start from, only once point 1 holds:
    - Meaningful difference: the method with the higher mean win rate, that is the sign of D, is
      the default baseline. The baseline is chosen on expected win rate, so D decides and the
@@ -128,7 +137,7 @@ If a scenario name is missing from the installed package, the harness abstains (
   Gorsane et al. 2022 protocol default.
 - Training seeds: 0 to 9. Pilot seeds (P0): 100 and 101. Evaluation keys: 10000 + run index, used only
   for the final evaluation. Random-policy keys (C1): 20000 + scenario index. Pilot evaluation keys:
-  30000 and up. The ranges never overlap.
+  30000 and up. Memory-probe (M0) keys: 40000 to 40003. The ranges never overlap.
 - Final evaluation: after training, each run's final parameters play 1024 episodes against the
   heuristic enemy with the run's evaluation key, sampling actions from the policy as in training. The
   evaluation set is touched once. Gate 6 is met for seeds only: the evaluation uses the same scenarios
@@ -146,14 +155,14 @@ If a scenario name is missing from the installed package, the harness abstains (
 
 ## Primary metric
 
-Per run: final evaluation win rate (higher is better). A run that crashes or produces NaN parameters
-after its restarts scores 0 and is reported separately.
+Per run: final evaluation win rate (higher is better). A run that crashes, produces NaN parameters
+or fails the hook's consistency check after its restarts scores 0 and is reported separately.
 
 Primary: average probability of improvement P(MAPPO > IPPO) over scenarios, 95 per cent stratified
 bootstrap interval (10,000 resamples, seed 7), read together with D as registered above. Secondary
 (descriptive): interquartile mean of win rate per method across all runs, with stratified bootstrap
-intervals; per-scenario mean win rate per method with a bootstrap interval over the 10 seeds;
-performance profiles. Episodes within a run are not independent, so no interval is computed over
+intervals; per-scenario mean win rate per method with a bootstrap interval over the 10 seeds.
+Episodes within a run are not independent, so no interval is computed over
 pooled episodes.
 
 The bootstrap code is checked against the `rliable` library on synthetic data in `--quick` (points
@@ -163,23 +172,57 @@ within 1e-9, interval ends within 0.003); if the two disagree, the harness absta
 
 Fixed N, no interim looks at evaluation results: the batch prints only run index and an ok or crash
 flag, never a win rate, until the batch ends. Order: P0 and C3 in `--pilot`; then in `--full`, C1
-first, then all IPPO runs, then all MAPPO runs, each scenario in the listed order. A crash restarts
-that run with the same seed, at most twice; restarts are logged in `_evidence/`. No run is dropped.
+first, then all IPPO runs, then all MAPPO runs, each scenario in the listed order. A crash, NaN
+parameters or an inconsistent hook count restart that run with the same seed, at most twice;
+restarts are logged in `_evidence/`. No run is dropped. A GPU resource error (out of memory,
+device lost, `RESOURCE_EXHAUSTED`, CUDA error) is not a crash: it aborts the batch, is never
+restarted and never becomes a row.
 
 If the GPU is needed back mid-batch, the batch is stopped and later resumed from the runs already
-written; the harness resumes only at the same commit and refuses a results file from a different
-one.
+written; the harness resumes only at the same freeze commit (the `commit` column of the rows),
+with code under experiments/b unchanged since it, and refuses a results file from a different
+freeze commit. On every start, a resume included, it refuses a results file with an invalid row,
+a duplicate, a row that is not a planned run or whose evaluation key is not the planned one, or
+a row without a commit.
+
+Before any run is scheduled, on a fresh start and on a resume, the harness also checks the bytes
+of an existing, non-empty results file: it must have exactly the registered header, every record
+must have every column, and `commit` and `head_commit` must be 40 lowercase hex. A file that
+does not end with a newline is a write cut short. If its last record is fully valid, the harness
+appends the missing newline before any new row is written and says so on the console. If the
+last record is not fully valid, `--full` refuses before any run starts: the file must not be
+appended to, and the recovery is a manual, logged step (remove the incomplete last line, note it
+under "Post-freeze record"), after which the run for that row is repeated with its registered
+seed. `--full` must also be given a memory fraction (`--mem-fraction`) at least as large as the
+one the pilot's M0 probe passed at; it refuses otherwise, before any run.
 
 ## Controls
 
 - P0, pilot: IPPO and MAPPO on 2s3z with pilot seeds 100 and 101 at the full budget. Checks that both
   trainers run, that the evaluation hook's win rate is within 0.15 of the run's last training win
-  rate (otherwise the pilot fails and nothing is frozen), and records wall-clock per run and an
-  estimate for the whole batch. Pilot results are not part of the analysis and change no registered
-  setting except the GPU memory fraction and the time estimate.
+  rate and that both are finite (otherwise the pilot fails and nothing is frozen), and records
+  wall-clock per run and an estimate for the whole batch. Pilot results are not part of the
+  analysis and change no registered setting except the GPU memory fraction and the time estimate.
+- M0, memory probe (pilot, after P0 and C3): for each method, one run on 27m_vs_30m and one on
+  smacv2_20_units, the largest scenarios, with the registered config except a budget of two updates
+  (`TOTAL_TIMESTEPS` = 2 x `NUM_ENVS` x `NUM_STEPS`, so the memory footprint is the full run's), at
+  the memory fraction given on the command line, the registered 1,024 evaluation episodes (so the
+  evaluation phase has the full run's footprint too) and an evaluation key outside every
+  registered range. Each M0 line records method, scenario, flag, wall-clock, memory fraction
+  and commit, and no win rate (it is not a result). Why: MAPPO's world-state critic is larger, and
+  a crash that hit one method only would bias D. The pilot needs all four M0 runs to finish with
+  flag ok; a resource error during M0 fails the pilot with a message, and the evidence file is
+  still written. The four M0 lines must carry one memory fraction in (0, 1], all equal; `--full`
+  must be given at least that fraction (more memory than was probed is covered, less is not).
+  An existing pilot file is moved aside to `_evidence/b0_pilot_prev_<n>.txt` when a pilot starts,
+  so every pilot attempt is kept and counted. A resource error or other abort during P0 or C3
+  ends the pilot with a nonzero exit: the lines collected so far and one `ABORT` line are written
+  to the pilot file, which then fails the freeze gate.
 - Hook validation (before P0): on CPU, a scripted policy that sometimes wins must give a win rate
   above 0, equal to an independent count from the final environment state
-  (`_evidence/b0_hook_validation.txt`).
+  (`_evidence/b0_hook_validation.txt`). This is a gate: `--pilot` and `--full` refuse unless that
+  file has exactly one line `overall: PASS` and a 40-hex commit on its first line, and the code
+  under experiments/b is unchanged between that commit and HEAD.
 - C1, random policy: 1024 episodes per scenario with the uniform available-action policy, keys 20000
   plus scenario index. A method whose mean win rate on a scenario is not above the random policy's is
   flagged on that scenario. This is a floor check: on hard scenarios both methods may score 0.
@@ -190,7 +233,15 @@ one.
   only approximately.
 - C4, outcome audit (gate 9): for every evaluation episode on 3m, 5m_vs_6m and 27m_vs_30m, the end
   state (allies alive, enemies alive, episode length) is recorded per run. The report gives, per
-  method, the mix of wins by margin (allies left alive) and of timeouts and draws. Wall deaths are unmeasured:
+  scenario and method, pooled over the 10 seeds: the outcome mix computed from the end states
+  (wins, losses, draws, timeouts), the mix of wins by margin (allies left alive), and the boundary
+  proxy beside the win rates (mean units dead on the boundary per episode for each side, and the
+  number of wins with at least one enemy boundary death). It is computed from the sidecar files
+  by the harness and saved with the summary. The results rows decide which sidecars count: those
+  of rows with flag ok on these scenarios, for both methods and the random control (reported as
+  its own method), each checked against its row (episode count and win count). Sidecars that are
+  missing, that disagree with their row (excluded) or that no row names (stale attempts) are
+  listed in the summary and never stop it. Wall deaths are unmeasured:
   SMAX keeps no cause of death (walls set health to zero in `_kill_agents_touching_walls`, then the
   usual dead-unit update runs). The sidecars record a proxy, dead units lying on the map boundary,
   which cannot tell a wall kill from a damage kill at the wall; it is reported as a proxy only.
@@ -204,7 +255,8 @@ significance.
 ## Kill criteria (any one ends the experiment)
 
 - K1. More than 5 per cent of runs crash or produce NaN after up to 2 restarts with the same seed:
-  result not interpretable. Restarts are logged; only final failures count toward K1.
+  result not interpretable. Restarts are logged; only final failures count toward K1. K1 is
+  judged once, after the batch; it is not an early stop.
 - K2. Neither method beats the random policy on 2s3z, the scenario both reference configs name: the
   pipeline is suspect, not the methods.
 - K3. Not applicable: wall deaths are unmeasured (see C4). The report says that win rates may include
@@ -212,19 +264,30 @@ significance.
 
 ## Null result plan
 
-If H0 stands, or D falls inside the practical margin, bank in LEARNINGS: the PoI interval, D with its
-interval, the IQM per method, the per-scenario table and the random-policy floor, as the calibrated
-SMAX baseline for later B-track work. A null is reported with the same prominence as a difference. A
+If H0 stands, or D falls inside the practical margin, and the pipeline is fit as defined under
+"What the result decides", bank in LEARNINGS: the PoI interval, D with its interval, the IQM per
+method, the per-scenario table and the random-policy floor, as the calibrated SMAX baseline for
+later B-track work. If the pipeline is not fit, what is banked is the pipeline failure and its
+cause, with no baseline, whatever the PoI and D say. A null is reported with the same prominence as a difference. A
 follow-up is justified only to separate algorithm from hyperparameters and critic (both methods on a
 shared config), not to rescue H1.
 
 ## Modes
 
-- `--quick`: offline checks (C2), no GPU.
-- `--pilot`: hook validation, P0 and C3; it exits nonzero unless its evidence would pass the
-  freeze gate. The C3 evidence line records `repeats=exactly` or
+- `--quick`: offline checks (C2), no GPU. Its first output line names the commit.
+- `--hook-validate` and `--cpu-smoke`: CPU-only (they refuse unless `JAX_PLATFORMS=cpu`). Each prints
+  its commit on its first line. `--hook-validate` writes `_evidence/b0_hook_validation.txt`; it
+  refuses, before running anything and leaving any existing evidence file untouched, when the
+  tree under experiments/b has uncommitted changes or the vendored files fail their pinned
+  hashes, so a PASS certifies the committed code. `--quick` and `--cpu-smoke` are not gates and
+  still run on a dirty tree, but then print `commit <sha> (DIRTY: uncommitted changes under
+  experiments/b)` instead of a bare sha.
+- `--pilot`: refuses without a passing hook-validation file recorded at the same code (see
+  Controls); then P0, C3 and the M0 memory probe. It exits nonzero unless its evidence would
+  pass the freeze gate. The C3 evidence line records `repeats=exactly` or
   `repeats=approximately`; an exact repeat is not required, but a comparison that did not run
-  (`repeats=not_compared`) fails the pilot.
+  (`repeats=not_compared`) fails the pilot. The pilot lines must be exactly the planned runs
+  (method, scenario, seed and evaluation key), all on the GPU, with one driver.
 - `--env-hash`: prints the environment hash and exits; `--full` refuses unless the live hash equals
   the frozen one.
 - `--full`: C1 (rows with method `random`) and the 280 registered runs. If the 2s3z control
@@ -233,11 +296,15 @@ shared config), not to rescue H1.
   FROZEN, no placeholder remains and each frozen value has its registered form, the registration
   hash matches the registered text, the vendored upstream
   and edited trainer files match their pinned sha256, the pilot evidence is complete and passed, the
-  freeze-commit check passes, and the backend is the GPU. Writes `b0_smax_ippo_vs_mappo_results.csv`,
+  hook-validation file passes at the same code, the frozen driver is the pilot's driver, the
+  frozen wall-clock agrees with the pilot's estimate within one second, the GPU confirmation is a
+  real date, the results file is valid, the freeze-commit check passes, and the backend is the GPU. Writes `b0_smax_ippo_vs_mappo_results.csv`,
   one row per run: method, scenario, training seed, evaluation key, final win rate, wins, losses,
   draws, timeouts, mean episode length, crash or NaN flag, restarts, wall-clock, backend, device,
   driver, memory fraction, package versions, trainer and config hashes, the freeze commit and the
   HEAD commit that ran.
+  At the end it saves the summary (the registered quantities, the kill criteria and the C4
+  summary) as `_evidence/b0_summary.json`, sorted keys, and prints it.
 
 ## Post-freeze record
 
@@ -252,8 +319,12 @@ fixes applied in this revision and the harness.
 
 To do, in this order:
 1. A short adversary re-check of the fixes.
-2. When Owen says the GPU is free: `--pilot` (hook validation, P0, C3); commit the evidence.
-3. Fill "Frozen values" ("Commit at freeze" is HEAD at that point). In the WSL venv run
+2. At the final code and commit, in the WSL venv on CPU (`JAX_PLATFORMS=cpu`): run
+   `--hook-validate`, `--cpu-smoke` and `--quick`; commit their output under `_evidence/` (each
+   names its commit on its first line).
+3. When Owen says the GPU is free: `--pilot` (refuses without the passing hook-validation file;
+   P0, C3, M0); commit the evidence.
+4. Fill "Frozen values" ("Commit at freeze" is HEAD at that point). In the WSL venv run
    `python experiments/b/b0_smax_ippo_vs_mappo.py --env-hash` and paste the printed environment
    hash into "Frozen values". Then run
    `uv run python experiments/b/b0_smax_ippo_vs_mappo.py --registration-hash`, paste the printed hash
