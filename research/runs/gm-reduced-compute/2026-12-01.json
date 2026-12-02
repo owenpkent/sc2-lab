@@ -1,0 +1,237 @@
+{
+ "slug": "gm-reduced-compute",
+ "date": "2026-12-01",
+ "seeds": [
+  {
+   "source": "arxiv",
+   "query": "ti:\"AlphaStar Unplugged\"",
+   "max_docs": 3,
+   "error": "403 Client Error: Forbidden for url: https://export.arxiv.org/api/query?search_query=ti%3A%22AlphaStar+Unplugged%22&start=0&max_results=3&sortBy=relevance"
+  },
+  {
+   "source": "arxiv",
+   "query": "ti:\"mini-AlphaStar\"",
+   "max_docs": 3,
+   "error": "403 Client Error: Forbidden for url: https://export.arxiv.org/api/query?search_query=ti%3A%22mini-AlphaStar%22&start=0&max_results=3&sortBy=relevance"
+  },
+  {
+   "source": "arxiv",
+   "query": "ti:\"TStarBot-X\"",
+   "max_docs": 3,
+   "error": "403 Client Error: Forbidden for url: https://export.arxiv.org/api/query?search_query=ti%3A%22TStarBot-X%22&start=0&max_results=3&sortBy=relevance"
+  },
+  {
+   "source": "arxiv",
+   "query": "ti:SCC AND ti:\"StarCraft II\"",
+   "max_docs": 3,
+   "error": "403 Client Error: Forbidden for url: https://export.arxiv.org/api/query?search_query=ti%3ASCC+AND+ti%3A%22StarCraft+II%22&start=0&max_results=3&sortBy=relevance"
+  },
+  {
+   "source": "arxiv",
+   "query": "abs:\"StarCraft II\" AND abs:Grandmaster",
+   "max_docs": 10,
+   "error": "403 Client Error: Forbidden for url: https://export.arxiv.org/api/query?search_query=abs%3A%22StarCraft+II%22+AND+abs%3AGrandmaster&start=0&max_results=10&sortBy=relevance"
+  },
+  {
+   "source": "arxiv",
+   "query": "abs:\"StarCraft II\" AND abs:\"human players\" AND abs:\"full game\"",
+   "max_docs": 8,
+   "error": "403 Client Error: Forbidden for url: https://export.arxiv.org/api/query?search_query=abs%3A%22StarCraft+II%22+AND+abs%3A%22human+players%22+AND+abs%3A%22full+game%22&start=0&max_results=8&sortBy=relevance"
+  },
+  {
+   "source": "arxiv",
+   "query": "abs:\"StarCraft II\" AND abs:\"offline reinforcement learning\"",
+   "max_docs": 6,
+   "error": "403 Client Error: Forbidden for url: https://export.arxiv.org/api/query?search_query=abs%3A%22StarCraft+II%22+AND+abs%3A%22offline+reinforcement+learning%22&start=0&max_results=6&sortBy=relevance"
+  },
+  {
+   "source": "arxiv",
+   "query": "abs:\"StarCraft II\" AND abs:\"imitation learning\" AND abs:replays",
+   "max_docs": 6,
+   "error": "403 Client Error: Forbidden for url: https://export.arxiv.org/api/query?search_query=abs%3A%22StarCraft+II%22+AND+abs%3A%22imitation+learning%22+AND+abs%3Areplays&start=0&max_results=6&sortBy=relevance"
+  },
+  {
+   "source": "openalex",
+   "query": "StarCraft II agent grandmaster level limited computational resources",
+   "max_docs": 8,
+   "found": 8,
+   "stored": 8,
+   "new": 0
+  },
+  {
+   "source": "semanticscholar",
+   "query": "StarCraft II full game agent defeats professional human players reduced computation",
+   "max_docs": 10,
+   "found": 10,
+   "stored": 7,
+   "new": 0
+  },
+  {
+   "source": "semanticscholar",
+   "query": "robust opponent-aware league training StarCraft II",
+   "max_docs": 5,
+   "found": 5,
+   "stored": 5,
+   "new": 0
+  },
+  {
+   "source": "semanticscholar",
+   "query": "AlphaStar Unplugged large-scale offline reinforcement learning",
+   "max_docs": 3,
+   "found": 3,
+   "stored": 3,
+   "new": 2
+  },
+  {
+   "source": "semanticscholar",
+   "query": "An Introduction of mini-AlphaStar",
+   "max_docs": 3,
+   "found": 1,
+   "stored": 1,
+   "new": 0
+  },
+  {
+   "source": "openalex",
+   "query": "StarCraft II agent human evaluation Master Grandmaster players imitation learning replays",
+   "max_docs": 8,
+   "found": 8,
+   "stored": 8,
+   "new": 1
+  }
+ ],
+ "found": 35,
+ "new": 3,
+ "duplicates": 29,
+ "excluded_no_text": 3,
+ "complete": true,
+ "docs_total": 25,
+ "fulltext": 8,
+ "abstract_only": 17,
+ "docs": {
+  "s2:9646fc35fabeb072c2884730a8c31c811720019d": {
+   "tier": "book",
+   "kind": "abstract",
+   "sha256": "a0f8b899ab61474a74cc6c8ffa16babc7a973b52721c6108e39aac60c433509b"
+  },
+  "arxiv:2401.17749": {
+   "tier": "preprint",
+   "kind": "abstract",
+   "sha256": "e16bd39bfa88acb7c1c0a2a2d5ded8141b5ad4e7298aaaef1146a67be8211da0"
+  },
+  "arxiv:2308.03526": {
+   "tier": "preprint",
+   "kind": "fulltext",
+   "sha256": "fdaea9acb2cece338dcf326711dceccb25aa629dceab08d59fc211469484bdb5"
+  },
+  "arxiv:2104.06890": {
+   "tier": "preprint",
+   "kind": "fulltext",
+   "sha256": "1ef4866d71afe3e707248c4b2c359be5283d3108c06ad28a87860019c0f67b66"
+  },
+  "arxiv:2109.12691": {
+   "tier": "preprint",
+   "kind": "abstract",
+   "sha256": "616a6c070af2b143453ceb881e9613a57ff55fcb06cae554fb95431048551904"
+  },
+  "arxiv:2011.13729": {
+   "tier": "preprint",
+   "kind": "fulltext",
+   "sha256": "36bd275cb38b9400eaab2b426e0637ba07f791db7f4ca2178d3865b296bad793"
+  },
+  "arxiv:1809.07193": {
+   "tier": "preprint",
+   "kind": "fulltext",
+   "sha256": "373e4990a4cef59507b37e3d9f3b786f7fb9499930611ee274ab8473d4b3d43f"
+  },
+  "arxiv:1708.04782": {
+   "tier": "preprint",
+   "kind": "fulltext",
+   "sha256": "692c01fe1b07c620ec0206a19d22ddf2ef853583bf543dfc006409d499f2ea36"
+  },
+  "arxiv:2503.05383": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "e6cbd8c01854d88e522a1b1b652a1caf39014b42dd942c983eb387eccc2f6953"
+  },
+  "arxiv:2602.14857": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "3a3883fd5f19cabc1ffa93705412af37b69921bd54aac5a7e3c868b955d84e77"
+  },
+  "s2:db2d05321dd24517f43f75dbd3fe6b99472d59e0": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "6e09f1ebee022b0ac1099ef1ddee92264efc45c6f3dd70d233c5a71160bcde21"
+  },
+  "s2:0f9cc7016ed54fdc9be67532d419388349f30370": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "7eed88a6f46310b48405eb05cffb52a3c2aa83291b2ca8bc67b35c69c6ec69b7"
+  },
+  "s2:a85d2d8a359bdb930b729568d9963b21e8635a47": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "71afba5478bf9211a4861f51888e2a3784176343cb1848af7bffd187a532a72a"
+  },
+  "s2:c641200c8a651d122f33c9fcd2a6d8dba8006339": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "e17ee0a319d7faaf6aaafe2952dd766cb44f152b004483845fe96768508c24fa"
+  },
+  "arxiv:2312.11865": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "c389f099d98bb0b9e7a025b4f82f8a537eaa33746d786e2f33455b0b45c188fb"
+  },
+  "s2:90895a914b4df1aabd7a5dacbd7bc72fbdc25cd9": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "3b016c79827eeff85d90d6f7afbfdb579e930f752c539224319005b3a0619f4d"
+  },
+  "doi:10.52202/075280-2060": {
+   "tier": "primary",
+   "kind": "fulltext",
+   "sha256": "5afd5861006316c05adcb20a61922689e7709441d214d9b62f555d3381f86538"
+  },
+  "arxiv:2209.11553": {
+   "tier": "primary",
+   "kind": "fulltext",
+   "sha256": "f7839beb539f5bee104f1d8c17202f4df7e644862cfadd7f826ac7752a4d0c8e"
+  },
+  "arxiv:1903.00715": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "f25159627673e3e383e55b3aae4a96a0210f0f96c235c37293d41e8e018ecbda"
+  },
+  "arxiv:2105.13807": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "7112389b98b1eaf83b5696dd7b763284e34914eec1a384ef505858ee54ab3c26"
+  },
+  "openalex:W3160366202": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "53533336d4591a62c50516bd0293a2fd0e84879cb1341ecc71c7baebbf16a33e"
+  },
+  "arxiv:2006.04109": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "300ec50c59fdfab36e2720c0a6bc2ae8c2c8e2a2c3570f8498fc805ccb321867"
+  },
+  "arxiv:2012.13169": {
+   "tier": "primary",
+   "kind": "fulltext",
+   "sha256": "142f011cb1ad415918716e72fe0ad4c6df578285392d4298dfa6a88313e37b0b"
+  },
+  "openalex:W3035301684": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "ad5bd302af64aeaee9e48df76103610d6fe07bf86c4b7017a38c4543112bdea6"
+  },
+  "s2:82be28297887c593f4a495faa8ac1e4c254de03d": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "8d78fd0b2400f4cff3e00cd62af7fd4aa4100618c7c3e4e6718bbaf67d3cb6c0"
+  }
+ }
+}

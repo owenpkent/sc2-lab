@@ -95,6 +95,25 @@ def test_page_matches_claims():
     assert cr.page_problems("q", data, page([c1, c3], (3, 2, 1))) == []
 
 
+def test_page_counts_claims_removed_during_checking():
+    c1, c2 = make("c1"), make("c2")
+    data = {"claims": [c1, c2], "removed": ["c3"]}
+    line = "4 extracted, 1 removed during checking (c3; reasons under Open questions), 2 retained:"
+    good = page([c1, c2], (2, 2, 0)).replace("2 extracted,", line, 1)
+    # page() hashes the body it builds, so rebuild the footer after the substitution
+    body = good.rsplit("<!-- page", 1)[0]
+    assert any("counts" in p for p in cr.page_problems("q", data, body + (
+        f"<!-- page sha256: {render.page_hash(body)} -->\n")))
+    line = "3 extracted, 1 removed during checking (c3; reasons under Open questions), 2 retained:"
+    body = page([c1, c2], (2, 2, 0)).replace("2 extracted,", line, 1).rsplit("<!-- page", 1)[0]
+    fixed = body + f"<!-- page sha256: {render.page_hash(body)} -->\n"
+    assert cr.page_problems("q", data, fixed) == []
+    plain = page([c1, c2], (2, 2, 0))  # the old format no longer fits once ids are removed
+    assert any("counts" in p for p in cr.page_problems("q", data, plain))
+    swapped = dict(data, removed=["c9"])  # same count, different id
+    assert any("removed claims c3" in p for p in cr.page_problems("q", swapped, fixed))
+
+
 def test_page_text_that_looks_like_a_claim_id_is_not_one():
     c1 = make("c1")
     with_control = page([c1], (1, 1, 0), extra=" Was a baseline run (control)")

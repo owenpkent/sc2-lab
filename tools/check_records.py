@@ -32,7 +32,12 @@ VERDICT = re.compile(rf"^\W*({TOKEN})")
 # part of it) is a report that has not chosen: not a pass.
 MARKUP = r"[\s*_`]*"  # spaces and emphasis marks around a verdict
 ALTERNATIVES = re.compile(rf"^\W*{TOKEN}{MARKUP}(?:/|\||\bor\b){MARKUP}{TOKEN}")
-COUNTS = re.compile(r"^- Claims: (\d+) extracted, (\d+) shown, (\d+) excluded", re.M)
+COUNTS = re.compile(
+    r"^- Claims: (\d+) extracted, "
+    r"(?:(\d+) removed during checking \(([^;)]*)[^)]*\), (\d+) retained: )?"
+    r"(\d+) shown, (\d+) excluded",
+    re.M,
+)
 SUFFIX = "_adversary.md"
 
 
@@ -142,8 +147,21 @@ def page_problems(slug, data, page):
             "and entailed in the claims file today; run verify, then render"
         )
     m = COUNTS.search(body)
-    want = (len(claims), len(shown), len(claims) - len(shown))
-    if not m or tuple(map(int, m.groups())) != want:
+    removed = render.removed_ids(slug, data, claims)
+    if removed:
+        want = (len(claims) + len(removed), len(removed), len(claims), len(shown),
+                len(claims) - len(shown))
+    else:
+        want = (len(claims), None, None, len(shown), len(claims) - len(shown))
+    if m:
+        ids = m.group(3)
+        got = tuple(None if g is None else int(g) for g in m.group(1, 2, 4, 5, 6))
+        if removed and ids is not None and ids.split(", ") != removed:
+            bad.append(
+                f"{slug}: the page names removed claims {ids}, the claims file "
+                f"{', '.join(removed)}; re-render"
+            )
+    if not m or got != want:
         bad.append(f"{slug}: the page's claim counts are not {want}; run verify, then render")
     return bad
 

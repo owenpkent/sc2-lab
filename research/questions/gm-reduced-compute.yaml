@@ -1,0 +1,68 @@
+slug: gm-reduced-compute
+title: Human-level StarCraft II agents below AlphaStar's compute, and bot strength against humans
+question: >-
+  What is the strongest human-referenced result (Grandmaster or Master rank, MMR, or wins against
+  named-rank human players) reported for a full-game StarCraft II agent trained with less compute
+  than AlphaStar, and what did each such agent need (replay data, hardware, training time, race and
+  map restrictions)? How strong are the top scripted or learned bots on the AI Arena ladder when
+  compared with human players, as far as any source reports it?
+scope:
+  in:
+    - full-game StarCraft II agents evaluated against human players, with the rank or MMR of those players stated
+    - agents trained by imitation or offline reinforcement learning from human replays, with a stated strength
+    - compute, hardware, training time and replay data of those agents, and any direct cost comparison with AlphaStar
+    - open-source reimplementations of AlphaStar aimed at small-scale hardware
+    - reported strength of AI Arena ladder bots or other scripted bots against human players
+  out:
+    - AlphaStar league mechanics (covered by alphastar-league) except as a stated compute or strength comparison
+    - results against the built-in AI only (covered by sc2-full-game-builtin), except where the same agent also has a human-referenced result
+    - SMAC and other micro scenarios (covered by smac-testbeds)
+    - StarCraft Brood War agents
+created: 2026-12-01
+tiers_allowed: [primary, book, preprint, grey]
+exclusions:
+  - grey sources (blogs, docs pages, READMEs, ladder pages) support text claims only, and the claim must say "reported by"
+  - documents without retrievable text are not cited
+seeds:
+  - source: arxiv
+    query: ti:"AlphaStar Unplugged"
+    max_docs: 3
+  - source: arxiv
+    query: ti:"mini-AlphaStar"
+    max_docs: 3
+  - source: arxiv
+    query: ti:"TStarBot-X"
+    max_docs: 3
+  - source: arxiv
+    query: ti:SCC AND ti:"StarCraft II"
+    max_docs: 3
+  - source: arxiv
+    query: abs:"StarCraft II" AND abs:Grandmaster
+    max_docs: 10
+  - source: arxiv
+    query: abs:"StarCraft II" AND abs:"human players" AND abs:"full game"
+    max_docs: 8
+  - source: arxiv
+    query: abs:"StarCraft II" AND abs:"offline reinforcement learning"
+    max_docs: 6
+  - source: arxiv
+    query: abs:"StarCraft II" AND abs:"imitation learning" AND abs:replays
+    max_docs: 6
+  - source: openalex
+    query: StarCraft II agent grandmaster level limited computational resources
+    max_docs: 8
+  - source: semanticscholar
+    query: StarCraft II full game agent defeats professional human players reduced computation
+    max_docs: 10
+  - source: semanticscholar
+    query: robust opponent-aware league training StarCraft II
+    max_docs: 5
+  - source: semanticscholar
+    query: AlphaStar Unplugged large-scale offline reinforcement learning
+    max_docs: 3
+  - source: semanticscholar
+    query: An Introduction of mini-AlphaStar
+    max_docs: 3
+  - source: openalex
+    query: StarCraft II agent human evaluation Master Grandmaster players imitation learning replays
+    max_docs: 8

@@ -10,6 +10,13 @@ def test_target_worker_count_caps():
     assert helpers.target_worker_count(0) == 0
 
 
+def test_target_gas_buildings():
+    assert helpers.target_gas_buildings(1, 0) == 0
+    assert helpers.target_gas_buildings(1, 1) == 2
+    assert helpers.target_gas_buildings(2, 3) == 4
+    assert helpers.target_gas_buildings(0, 3) == 0
+
+
 def test_needs_pylon():
     assert helpers.needs_pylon(2, 0, 23)
     assert not helpers.needs_pylon(2, 1, 23)

@@ -1,0 +1,86 @@
+{
+ "arxiv:1809.07193": {
+  "sha256": "373e4990a4cef59507b37e3d9f3b786f7fb9499930611ee274ab8473d4b3d43f",
+  "text_kind": "fulltext",
+  "tier": "preprint",
+  "fetched_at": "2026-12-01T19:45:50+00:00",
+  "url": "https://arxiv.org/abs/1809.07193"
+ },
+ "arxiv:2011.13729": {
+  "sha256": "36bd275cb38b9400eaab2b426e0637ba07f791db7f4ca2178d3865b296bad793",
+  "text_kind": "fulltext",
+  "tier": "preprint",
+  "fetched_at": "2026-12-01T03:56:42+00:00",
+  "url": "https://arxiv.org/abs/2011.13729"
+ },
+ "arxiv:2012.13169": {
+  "sha256": "142f011cb1ad415918716e72fe0ad4c6df578285392d4298dfa6a88313e37b0b",
+  "text_kind": "fulltext",
+  "tier": "primary",
+  "fetched_at": "2026-12-01T03:56:45+00:00",
+  "url": "https://arxiv.org/abs/2012.13169"
+ },
+ "arxiv:2104.06890": {
+  "sha256": "1ef4866d71afe3e707248c4b2c359be5283d3108c06ad28a87860019c0f67b66",
+  "text_kind": "fulltext",
+  "tier": "preprint",
+  "fetched_at": "2026-12-01T03:56:43+00:00",
+  "url": "https://arxiv.org/abs/2104.06890"
+ },
+ "arxiv:2209.11553": {
+  "sha256": "f7839beb539f5bee104f1d8c17202f4df7e644862cfadd7f826ac7752a4d0c8e",
+  "text_kind": "fulltext",
+  "tier": "primary",
+  "fetched_at": "2026-12-01T19:45:54+00:00",
+  "url": "https://arxiv.org/abs/2209.11553"
+ },
+ "arxiv:2308.03526": {
+  "sha256": "fdaea9acb2cece338dcf326711dceccb25aa629dceab08d59fc211469484bdb5",
+  "text_kind": "fulltext",
+  "tier": "preprint",
+  "fetched_at": "2026-12-01T03:56:40+00:00",
+  "url": "https://arxiv.org/abs/2308.03526"
+ },
+ "arxiv:2312.11865": {
+  "sha256": "c6f1a18a375e8e86da0c6d5b5e454b51b79fca9b9687f72322ae074e4c28cc6f",
+  "text_kind": "fulltext",
+  "tier": "primary",
+  "fetched_at": "2026-12-02T19:20:13+00:00",
+  "url": "https://arxiv.org/abs/2312.11865v3"
+ },
+ "doi:10.1038/s41586-019-1724-z": {
+  "sha256": "0064c2d8c2848a5328cf9578e07ee897da86a154bcb03a5571ff7b44b5890e61",
+  "text_kind": "fulltext",
+  "tier": "primary",
+  "fetched_at": "2026-12-01T03:56:10+00:00",
+  "url": "https://doi.org/10.1038/s41586-019-1724-z"
+ },
+ "doi:10.52202/075280-2060": {
+  "sha256": "5afd5861006316c05adcb20a61922689e7709441d214d9b62f555d3381f86538",
+  "text_kind": "fulltext",
+  "tier": "primary",
+  "fetched_at": "2026-12-01T19:29:04+00:00",
+  "url": "https://doi.org/10.52202/075280-2060"
+ },
+ "web:347a758ded26": {
+  "sha256": "c6ac1e89500c88cdb762a4855efd10eaa3e022f16e7c89766b65a030a04c8c21",
+  "text_kind": "page",
+  "tier": "grey",
+  "fetched_at": "2026-12-02T19:20:17+00:00",
+  "url": "https://www.patreon.com/probotsai/posts/probots-vs-human-71892667"
+ },
+ "web:4b7bdd2377d6": {
+  "sha256": "0bb37c1687c826b22c5d3ea82ed7b6adf14e3a90ad384426599a8816d649ac92",
+  "text_kind": "page",
+  "tier": "grey",
+  "fetched_at": "2026-12-02T02:19:02+00:00",
+  "url": "https://aiarena.net/wiki/ladders/"
+ },
+ "web:65da1fefc487": {
+  "sha256": "dcb1d5ab5456867afc5aedee58ff1ee7132e280cdc6ee2690a2f79bc050ab9cb",
+  "text_kind": "page",
+  "tier": "grey",
+  "fetched_at": "2026-12-02T19:20:14+00:00",
+  "url": "https://aiarena.net/wiki/sc2ai-arena-2025-tournament/"
+ }
+}

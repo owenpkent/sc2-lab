@@ -432,6 +432,24 @@ def test_render_refuses_claim_edited_after_verdict(env):
     assert "2 extracted, 1 shown, 1 excluded" in page
 
 
+def test_render_counts_claims_removed_during_checking(env):
+    path, data = _rendered(env)
+    data["removed"] = ["c7", "c9"]
+    _rewrite(path, data)
+    render.render("q")
+    page = (env / "docs" / "research" / "q.md").read_text(encoding="utf-8")
+    assert "4 extracted, 2 removed during checking (c7, c9;" in page
+    assert "2 retained: 2 shown, 0 excluded" in page
+
+
+def test_render_refuses_a_removed_id_still_in_use(env):
+    path, data = _rendered(env)
+    data["removed"] = ["c2"]
+    _rewrite(path, data)
+    with pytest.raises(SystemExit, match="c2 is listed as removed"):
+        render.render("q")
+
+
 def test_render_refuses_stale_verified_flag(env):
     path, data = _rendered(env)
     data["claims"][0]["quote"] = "not in the paper at all"

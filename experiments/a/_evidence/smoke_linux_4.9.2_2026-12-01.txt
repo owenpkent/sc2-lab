@@ -1,0 +1,19 @@
+Smoke game of the revised macro bot, 2026-12-01. Not an evaluation game and not part of A1.
+
+Setup: headless Linux StarCraft II 4.9.2 (Versions/Base74741) in WSL 2, burnysc2 7.3.0, bot at commit
+3541349 (bots/ unchanged since a304514), map Simple64 from the Melee pack shipped with the Linux
+package, opponent Computer(Terran, VeryEasy, RandomBuild), development seed 1, realtime off.
+The bot ran unchanged; a subclass in a scratch script printed one state line per 60 game seconds.
+The same game was first played through scripts/run_local.py (Victory, replay sha256
+57e48a5cb127a68130776d7df48c8d383e618a9fe710d3e68a959953b4e0390b, kept locally under replays/).
+Two earlier launches failed before any game started (WSL detection, then the maps folder name).
+That first game took about 6 seconds of wall-clock from game start to result.
+
+STATE t=     0s loop=0 min=0 gas=0 probes=12 supply=12/15 gate=0 core=0 assim=0 zealot=0 stalker=0 attacking=0 enemy_units=0 enemy_structs=0
+STATE t=    60s loop=1344 min=15 gas=0 probes=16 supply=17/23 gate=1 core=0 assim=1 zealot=0 stalker=0 attacking=0 enemy_units=0 enemy_structs=0
+STATE t=   120s loop=2688 min=80 gas=124 probes=20 supply=26/31 gate=2 core=1 assim=2 zealot=1 stalker=0 attacking=0 enemy_units=0 enemy_structs=0
+STATE t=   180s loop=4032 min=125 gas=440 probes=22 supply=36/39 gate=3 core=1 assim=2 zealot=4 stalker=0 attacking=0 enemy_units=0 enemy_structs=0
+STATE t=   240s loop=5376 min=245 gas=464 probes=22 supply=48/55 gate=3 core=1 assim=2 zealot=6 stalker=3 attacking=0 enemy_units=0 enemy_structs=0
+STATE t=   300s loop=6720 min=260 gas=488 probes=22 supply=60/63 gate=3 core=1 assim=2 zealot=6 stalker=9 attacking=15 enemy_units=1 enemy_structs=0
+STATE t=   360s loop=8064 min=365 gas=516 probes=22 supply=72/79 gate=3 core=1 assim=2 zealot=6 stalker=15 attacking=15 enemy_units=0 enemy_structs=2
+END result=Result.Victory t=   367s loop=8220 min=250 gas=506 probes=22 supply=74/79 gate=3 core=1 assim=2 zealot=6 stalker=16 attacking=15 enemy_units=0 enemy_structs=1

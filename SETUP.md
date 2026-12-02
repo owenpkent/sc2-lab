@@ -74,4 +74,51 @@ Installed 2026-12-01: jax and jaxlib 0.12.1, jaxmarl 0.2.0, flax 0.12.12. Smoke 
 is shared (UE5, a game), cap JAX with `XLA_PYTHON_CLIENT_PREALLOCATE=false` and
 `XLA_PYTHON_CLIENT_MEM_FRACTION=0.12` (about 4 GB) and run under `nice`.
 
-Still to do: the headless Linux game at `~/StarCraftII` with `SC2PATH` pointing there.
+Headless Linux game, installed 2026-12-01 at `~/StarCraftII` (`SC2PATH` is exported in
+`~/.bashrc`): Blizzard's Linux package 4.9.2 from the s2client-proto README, build folder
+`Versions/Base74741`, 4.0 GB unpacked. Archive `SC2.4.9.2.zip`: 3,616,928,027 bytes, sha256
+`b82fc65d406c733cc27dbdd000609bb1ab46d11a0e71871290878d296f9d84e9` (deleted after unpacking).
+Owen agreed to Blizzard's AI and Machine Learning License, which the archive password stands for.
+First game 2026-12-01 (Owen's go): the macro bot beat VeryEasy Terran on Simple64, about 8,200 game
+loops in about 6 seconds of wall-clock for one game on one core, roughly 60 times real time. Notes:
+
+- python-sc2 under WSL assumes the game is the Windows install and launches that. Set
+  `SC2_WSL_DETECT=0` (exported in `~/.bashrc`) to use the Linux build.
+- The game looks for maps under `maps/` and the package ships `Maps/`: a link
+  `~/StarCraftII/maps -> Maps` is in place. Redo it after a fresh unpack.
+- Command, from `~/src/sc2-lab`: `SC2PATH=$HOME/StarCraftII SC2_WSL_DETECT=0 uv run python
+  scripts/run_local.py --race terran --difficulty veryeasy --map Simple64 --seed 1`.
+
+- 4.9.2 was chosen because it plays back the first-choice replay data (AlphaStar Unplugged 4.9.2
+  sets, see [notes/sweeps/replay_data_2026-12-01.md](notes/sweeps/replay_data_2026-12-01.md)). A
+  replay needs the build of its own game version. Each build is kept in its own folder and chosen
+  with `SC2PATH`, because python-sc2 launches the highest `Versions/Base<build>` it finds.
+  Blizzard offers no Linux build newer than 4.10.
+- Second build and first replay data, installed 2026-12-01 at `~/StarCraftII-3.16.1` (7.5 GB):
+  Linux package 3.16.1 (`Versions/Base55958`; `SC2.3.16.1.zip`, 2,816,228,767 bytes, sha256
+  `f6e3948e0c37a0038541b2f186205cfcc066e4e266b68ab2a8a00ef8a816cadb`) with Blizzard's replay pack
+  3.16.1 Pack 1 unpacked over it (`3.16.1-Pack_1-fix.zip`, 2,606,688,129 bytes, sha256
+  `05079c9202b7bcc56c36bfbded0c047a9c5f6ad3b9d0a13aae412b3a7d8801ad`): 64,396 replays in
+  `Replays/`, 4.95 GB, about 77 kB each, with the pack's `Battle.net` cache beside them. Both
+  archives were deleted after unpacking. One replay has been played back on this build (see
+  [notes/sweeps/replay_parsing_2026-12-01.md](notes/sweeps/replay_parsing_2026-12-01.md)). Run it
+  with `SC2PATH=$HOME/StarCraftII-3.16.1`. python-sc2's observer does not work on 3.16.1; give
+  the game an absolute replay path through the raw protocol. `~/Documents/StarCraft II/Replays`
+  is a link to this build's `Replays` folder. The replays stay inside WSL and are never tracked
+  or redistributed.
+- Version 4.9.2 replays come from Blizzard's replay API (steps in the s2client-proto
+  `samples/replay-api` README). It needs a client id and secret from a Blizzard developer account
+  (develop.battle.net, API Access, Create Client), kept as `BLIZZARD_CLIENT_ID` and
+  `BLIZZARD_CLIENT_SECRET` in the gitignored `.env` at the repo root. Packs are stored in WSL
+  under `~/replays/4.9.2/` (zips in `_zips`), outside the repo. List, download, unpack and index
+  them with the scripts in [scripts/replay_data/](scripts/replay_data/) (each has its command in
+  its header). Do not use AlphaStar Unplugged's `get_replays.sh` with this key: it prints the
+  secret and passes it on the command line.
+- The package ships the map packs Ladder 2017 Season 1 to Ladder 2019 Season 1 and Melee.
+  Simple64 is there; AcropolisLE is not, so A1's second map still has to be added before A1 can
+  run on this build.
+- Ubuntu had no `unzip` and `sudo` needs a password, so the archive was unpacked with an `unzip`
+  binary taken from the Ubuntu package without installing it (`apt-get download unzip`, then
+  `dpkg -x` into a scratch folder). The archive does not carry Unix permissions: run
+  `chmod +x "$SC2PATH"/Versions/Base*/SC2_x64` after unpacking a build, with `SC2PATH` set to
+  that build's folder (`~/StarCraftII` for 4.9.2, `~/StarCraftII-3.16.1` for 3.16.1).

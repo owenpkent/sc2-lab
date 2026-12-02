@@ -12,7 +12,66 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
 - [x] WSL 2 installed 2026-12-01 (Ubuntu 26.04, GPU visible, capped at 16 threads and 32 GB).
 - [x] Inside WSL: repo cloned, uv, JAX 0.12.1 with CUDA and JaxMARL 0.2.0 in `~/venvs/marl`; SMAX
   smoke test passes on the GPU ([scripts/smax_smoke.py](scripts/smax_smoke.py)).
-- [ ] Later: the headless Linux SC2 build in WSL (see [SETUP.md](SETUP.md#6-headless-linux-later)).
+- [x] Headless Linux SC2 build 4.9.2 installed in WSL at `~/StarCraftII` on 2026-12-01 (see
+  [SETUP.md](SETUP.md#6-headless-linux-later)).
+- [x] First smoke game on the Linux build, 2026-12-01: the revised bot beat VeryEasy Terran on
+  Simple64 at 367 game seconds
+  ([evidence](experiments/a/_evidence/smoke_linux_4.9.2_2026-12-01.txt)). Seen in it, not acted on:
+  gas floats at about 500 from the fourth minute, so six gas workers are more than three gateways
+  use. That is a candidate for A2, not a change before the A1 freeze.
+- [ ] Decide (Owen) where A1 runs: the Windows install (current game version, as registered) or
+  the Linux build 4.9.2 (installed now, about 60 times real time, but an old patch and AcropolisLE
+  has to be added).
+- [ ] AcropolisLE is not in the Linux package's map packs: add it before A1 can run there.
+- [x] Fallback replay data on disk, 2026-12-01: Blizzard's 3.16.1 Pack 1 (64,396 replays) with
+  the 3.16.1 Linux build, at `~/StarCraftII-3.16.1` in WSL
+  (see [SETUP.md](SETUP.md#6-headless-linux-later)).
+- [x] Replay playback test and parsing sweep, 2026-12-01
+  ([sweep and addendum](notes/sweeps/replay_parsing_2026-12-01.md)): one 3.16.1 replay stepped
+  through the raw protocol gives every observation and the player's actions as unit commands, at
+  about 30 times real time; python-sc2's observer does not work on 3.16.1; the pack is indexed by
+  MMR without the game (28,672 replays with both players at or above 3500, 6,420 at or above 4500).
+- [ ] Imitation track, before any training: a candidate frame that names the replay subset (MMR
+  floor, races, minimum length), the held-out split by replay hash, what the policy decides (the
+  B1 attack-timing decision first, or more), and the baseline it must beat. The replay-to-data
+  step is written to that frame, not before it.
+- [ ] Try PySC2 against the 3.16.1 build on Python 3.12 (five replays), as the sweep's first
+  choice; the raw-protocol probe is the fallback that already works.
+- [x] Blizzard replay API trial, 2026-12-01
+  ([addendum](notes/sweeps/replay_data_2026-12-01.md)): the key in `.env` works, version 4.9.2
+  lists 107 packs with data (34.24 GB), one pack of 10,000 replays was downloaded, indexed and
+  one replay played back on the 4.9.2 build.
+- [x] All 107 version 4.9.2 packs downloaded, unpacked and indexed, 2026-12-02
+  ([evidence](notes/sweeps/_evidence/replay_index_4.9.2_full_2026-12-02.txt)): 928,214 replays
+  (67.5 GB) in `~/replays/4.9.2/replays`, index at `~/replays/4.9.2/index.csv` in WSL, untracked.
+  Every 4.9.2 replay in the AlphaStar Unplugged lists is on disk (169,757 train, 2,254 test), so
+  the held-out split is the published one. Both MMRs at or above 4500: 46,488 replays.
+- [ ] Look at the 7 replays whose metadata does not parse.
+- [ ] The 689 version 4.9.1 and 2,523 version 4.9.3 replays in the 4.9.2 packs need other Linux
+  builds to play back; decide whether they are worth it (they are 0.3 percent of the replays).
+
+## Target: Grandmaster strength (Owen, 2026-12-01)
+
+The long-term target is a bot of Grandmaster strength. The Battle.net ladder is not open to us, so
+the target is reached through a staircase of proxies we can measure, each step its own
+pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
+
+- [ ] **Step 1: the baseline.** A1 with the revised bot gives L* against built-in levels 1 to 7.
+- [ ] **Step 2: level 7** (VeryHard, the strongest non-cheating built-in AI), on both A1 maps.
+- [ ] **Step 3: level 10** (CheatInsane). Published hybrids (scripted macro, learned decisions)
+  have done it ([sc2-full-game-builtin](docs/research/sc2-full-game-builtin.md)).
+- [ ] **Step 4: the top tier of the AI Arena ladder.** Any submission is Owen's decision.
+- [ ] **Step 5: a human-referenced check.** From
+  [gm-reduced-compute](docs/research/gm-reduced-compute.md): no agent below AlphaStar's compute has
+  an official rank; all three such papers used invited Master, Grandmaster or professional players,
+  on one race and one map, with checkpoints of 39 to 57 training days on GPU clusters (SCC's
+  first Grandmaster-tier win at day 39). No source reports training to Grandmaster level on one
+  machine, though match play needed only one GPU. Ladder bots have played humans in exhibitions
+  (ProBots against Holyhit, 2022), but no source maps ladder Elo to human rank. So this step
+  would be invited-player matches, designed when step 4 is reached.
+- [ ] Re-run `fetch` for `gm-reduced-compute` when the arXiv API answers again (HTTP 403 on every
+  request on 2026-12-01); its eight arXiv seeds returned nothing, and the papers cited were already
+  in the cache or came through OpenAlex and Semantic Scholar.
 
 ## Candidate frames (not registered)
 
@@ -21,6 +80,10 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
   AcropolisLE, 50 games per level). Done: draft, harness, pre-run adversary pass with fixes,
   re-check (PASS_WITH_FIXES), its four blocking fixes. To do: install SC2 and maps, then the
   freeze sequence in the registration.
+  Bot revised 2026-12-01 before any game (the scaffold bot mined no gas, so it could not make
+  Stalkers, and it attacked one unit at a time): assimilators and wave attacks added, recorded in
+  the registration under "Bots under test". The revision has had no adversary pass; it has played
+  one smoke game (a win, see Setup above).
 - [ ] **A2: attack-threshold sweep.** On development seeds only, at the lowest level A1 fails:
   which fixed army-supply threshold wins most? A fixed grid of thresholds named in advance,
   multiple-comparison correction across them. Output: one tuned threshold, frozen. Exit: no

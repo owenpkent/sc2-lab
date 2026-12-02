@@ -1,0 +1,100 @@
+Playback of one replay from Blizzard's 3.16.1 Pack 1, 2026-12-01 (Owen's go for one launch).
+
+Setup: headless Linux StarCraft II 3.16.1 (Versions/Base55958) in WSL 2, started through python-sc2's
+SC2Process (burnysc2 7.3.0), then driven with raw s2clientprotocol requests: RequestStartReplay
+(replay_path, observed_player_id=1, raw interface), then RequestObservation and RequestStep(count=8)
+until the game reported a result. Replay: the first file of the pack in name order,
+0000e057beefc9b1e9da959ed921b24b9f0a31c63fedb8d94a1db78b58cf92c5.SC2Replay. Player names are not
+in the lines below; the replay itself stays inside WSL.
+
+What failed first, each before any replay frame was read:
+- python-sc2 run_replay: KeyError 'DataVersion' (3.16.1 metadata has no such key).
+- python-sc2 start_replay on Linux: refuses a replay outside ~/Documents/StarCraft II/Replays, then
+  sends a bare file name, which the game could not open ("Unable to open replay").
+- python-sc2 ObserverAI after a successful start: AssertionError in its pixel map check (32384
+  against 259072), because this build sends 8 bits per cell where the library expects 1.
+An absolute replay_path, and replay_data bytes, both start the replay (status in_replay).
+
+Result lines (result 1 is a win, 2 a loss; the metadata Duration counts 16 loops per second):
+
+META {"Title": "Mech Depot LE", "GameVersion": "3.16.1.55958", "DataBuild": "55958", "BaseBuild": "Base55958", "Duration": 1305, "Players": [{"PlayerID": 1, "MMR": 5402, "APM": 386.0, "Result": "Loss", "SelectedRace": "Prot", "AssignedRace": "Prot"}, {"PlayerID": 2, "MMR": 5564, "APM": 384.0, "Result": "Win", "SelectedRace": "Zerg", "AssignedRace": "Zerg"}]}
+INFO map Mech Depot LE size 184 176 players [(1, 3, 3), (2, 2, 2)]
+STATE loop=0 t=    0s units_seen=179 own=13 enemy=0 min=50 gas=0 supply=12/15 actions_so_far=0
+STATE loop=5376 t=  240s units_seen=227 own=50 enemy=11 min=410 gas=243 supply=48/54 actions_so_far=633
+STATE loop=10752 t=  480s units_seen=322 own=125 enemy=33 min=315 gas=67 supply=120/165 actions_so_far=1382
+STATE loop=16128 t=  720s units_seen=376 own=164 enemy=57 min=455 gas=615 supply=184/200 actions_so_far=2256
+RESULT [(1, 2), (2, 1)] status 5
+END loops=20856 t=931s observations=2608 actions=3151 kinds={'action_raw': 3151} distinct_abilities=57 top_abilities=[(1, 1322), (23, 216), (1414, 81), (1413, 71), (1006, 68), (1416, 31)] wall=31.0s loops_per_s=673
+
+Probe script, as run:
+
+"""Step one replay through the raw protocol and count what comes back."""
+import asyncio
+import json
+import sys
+import time
+from collections import Counter
+from io import BytesIO
+from pathlib import Path
+
+import mpyq
+from s2clientprotocol import sc2api_pb2 as sc_pb
+
+from sc2.sc2process import SC2Process
+
+replay = Path(sys.argv[1])
+observed = int(sys.argv[2])
+step = int(sys.argv[3])
+meta = json.loads(mpyq.MPQArchive(BytesIO(replay.read_bytes())).extract()[b"replay.gamemetadata.json"].decode("utf-8"))
+print("META", json.dumps(meta), flush=True)
+
+
+async def main():
+    async with SC2Process(fullscreen=False, base_build=meta["BaseBuild"], data_hash=meta.get("DataVersion")) as server:
+        opts = sc_pb.InterfaceOptions(raw=True, score=True)
+        req = sc_pb.RequestStartReplay(replay_path=str(replay), observed_player_id=observed, realtime=False, options=opts)
+        res = await server._execute(start_replay=req)
+        if res.start_replay.HasField("error"):
+            print("START_REPLAY error", res.start_replay.error, res.start_replay.error_details, flush=True)
+            return
+        info = await server._execute(game_info=sc_pb.RequestGameInfo())
+        gi = info.game_info
+        print("INFO map", gi.map_name, "size", gi.start_raw.map_size.x, gi.start_raw.map_size.y,
+              "players", [(p.player_id, p.race_requested, p.race_actual) for p in gi.player_info], flush=True)
+        t0 = time.time()
+        n_obs = n_act = 0
+        kinds = Counter()
+        abilities = Counter()
+        next_log = 0
+        while True:
+            r = await server._execute(observation=sc_pb.RequestObservation())
+            o = r.observation
+            n_obs += 1
+            for a in o.actions:
+                n_act += 1
+                for f in ("action_raw", "action_feature_layer", "action_ui", "action_chat"):
+                    if a.HasField(f):
+                        kinds[f] += 1
+                if a.HasField("action_raw") and a.action_raw.HasField("unit_command"):
+                    abilities[a.action_raw.unit_command.ability_id] += 1
+            loop = o.observation.game_loop
+            if loop >= next_log:
+                raw = o.observation.raw_data
+                own = sum(1 for u in raw.units if u.alliance == 1)
+                enemy = sum(1 for u in raw.units if u.alliance == 4)
+                pc = o.observation.player_common
+                print(f"STATE loop={loop} t={loop / 22.4:5.0f}s units_seen={len(raw.units)} own={own} enemy={enemy} "
+                      f"min={pc.minerals} gas={pc.vespene} supply={pc.food_used}/{pc.food_cap} actions_so_far={n_act}", flush=True)
+                next_log += 2688 * 2
+            if o.player_result or r.status == 5:
+                print("RESULT", [(p.player_id, p.result) for p in o.player_result], "status", r.status, flush=True)
+                break
+            await server._execute(step=sc_pb.RequestStep(count=step))
+        wall = time.time() - t0
+        print(f"END loops={loop} t={loop / 22.4:.0f}s observations={n_obs} actions={n_act} kinds={dict(kinds)} "
+              f"distinct_abilities={len(abilities)} top_abilities={abilities.most_common(6)} wall={wall:.1f}s "
+              f"loops_per_s={loop / wall:.0f}", flush=True)
+
+
+asyncio.run(main())
+print("done")

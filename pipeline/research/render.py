@@ -130,6 +130,26 @@ def check_strings(slug, q, data):
                 )
 
 
+def removed_ids(slug, data, claims):
+    """Ids of claims deleted during checking, from the claims file's optional `removed` list.
+
+    They no longer have rows, so without this the method line would count only retained claims
+    as extracted. Each id must be a string, listed once, and not an id still in use.
+    """
+    removed = data.get("removed") or []
+    live = {c.get("id") for c in claims}
+    for i in removed:
+        if not isinstance(i, str):
+            raise TypeError(f"research/claims/{slug}.yaml: removed entry {i!r} is not a string")
+        if i in live:
+            raise SystemExit(
+                f"research/claims/{slug}.yaml: {i} is listed as removed but is a claim"
+            )
+    if len(set(removed)) != len(removed):
+        raise SystemExit(f"research/claims/{slug}.yaml: an id is listed twice under removed")
+    return list(removed)
+
+
 def render(slug):
     q = yaml.safe_load((fetch.QUESTIONS / f"{slug}.yaml").read_text(encoding="utf-8"))
     _, data = verify.load_claims(slug)
@@ -146,6 +166,7 @@ def render(slug):
         )
     facts = [c for c in claims if c.get("verified") and c.get("entailed") == "yes"]
     excluded = len(claims) - len(facts)
+    removed = removed_ids(slug, data, claims)
     cached = fetch.slug_docs(fetch.connect(), slug)  # current cache, including later `add`s
     kinds = {k: sum(d[3] == k for d in cached) for k in {d[3] for d in cached}}
     scope = q.get("scope") or {}
@@ -182,8 +203,14 @@ def render(slug):
         f"- In scope: {text('; '.join(scope.get('in', [])))}",
         f"- Out of scope: {text('; '.join(scope.get('out', [])))}",
         f"- Exclusion rules: {text('; '.join(q.get('exclusions', [])))}",
-        f"- Claims: {len(claims)} extracted, {len(facts)} shown, {excluded} excluded"
-        " (failed verification or entailment, or not yet checked)",
+        (
+            f"- Claims: {len(claims) + len(removed)} extracted, {len(removed)} removed during"
+            f" checking ({', '.join(removed)}; reasons under Open questions), {len(claims)}"
+            f" retained: {len(facts)} shown, {excluded} excluded"
+            if removed
+            else f"- Claims: {len(claims)} extracted, {len(facts)} shown, {excluded} excluded"
+        )
+        + " (failed verification or entailment, or not yet checked)",
         "",
     ]
 

@@ -58,12 +58,40 @@ least about 70 per cent at level 4; a true rate between 0.5 and 0.65 will usuall
 ## Bots under test
 
 - Candidate: `ProtossMacroBot` in `bots/protoss_macro.py`, at the frozen commit. Constants:
-  `ATTACK_SUPPLY = 30`, `MAX_GATEWAYS = 3`. Tuning history (gate 7): both were set by hand when the
-  bot was written in the scaffold commit (1f69ed6, 2026-11-30) and have never been tried against any
-  opponent, since no game has been played on this machine. Configurations tried before this
-  experiment: 1. No change is made to the bot after the freeze (the harness refuses to play if
-  `bots/` differs from the freeze commit); a level flagged map-dependent, or one that fails, is
-  only reported.
+  `ATTACK_SUPPLY = 30`, `MAX_GATEWAYS = 3`, `RALLY_DISTANCE = 12`, `HOME_RADIUS = 20`,
+  `RALLY_SLACK = 5`, and two assimilators per finished nexus. Tuning history (gate 7): the first
+  two were set by hand when the bot was written in the scaffold commit (1f69ed6, 2026-11-30). The
+  bot was revised once before the freeze, on 2026-12-01, from a reading of the code and not from
+  any game: the scaffold version built no assimilator, so it could never afford a Stalker and its
+  Stalker branch was dead code, and after the first attack it sent each new unit alone. The
+  revision adds assimilators (one at a time, after the first gateway is placed) and sends the army
+  in waves: units gather at a rally point and leave together when the supply waiting there reaches
+  `ATTACK_SUPPLY`. The three new constants were set by hand in that revision. The scaffold
+  version was never tried against any opponent. The revised version played one smoke game on
+  2026-12-01, twice over (development seed 1, VeryEasy Terran, Simple64, on the headless Linux
+  build 4.9.2 in WSL, which is not the build A1 will be frozen against): a win at 367 game
+  seconds, with two assimilators, Stalkers produced and the first wave of 15 units sent together
+  ([_evidence/smoke_linux_4.9.2_2026-12-01.txt](_evidence/smoke_linux_4.9.2_2026-12-01.txt)). The
+  bot was not changed after it. Bot versions written: 2. Configurations run against an opponent
+  before this experiment: 1 (one seed, development range, no tuning from it). Known gaps left
+  in on purpose (the baseline stays minimal): one base, no upgrades, no warpgate, no defence rule
+  for units waiting at the rally point. No change is made to the bot after the freeze (the harness
+  refuses to play if `bots/` differs from the freeze commit); a level flagged map-dependent, or
+  one that fails, is only reported.
+- Revision 2026-12-02 (amendment, before the freeze; bot version 3), from the review of pull request 5
+  (threads "Reserve a Probe for the rest of the construction step" and "Retarget only units that
+  actually joined a wave"), made from code reading and unit tests with fakes, without a game.
+  (1) Construction: each Probe now gets at most one construction order per step (Assimilator,
+  Pylon, Gateway, Cybernetics Core); a second order in the same step goes to another free Probe,
+  or is deferred to a later step, so it can no longer replace the first while the Probe travels.
+  (2) Waves: the bot records the tags of units released in a wave (pruned of dead tags); only
+  those are sent on to the next target when idle, and a unit never released is moved to the
+  rally point from wherever it is. No constant changed. Not played against any opponent; the
+  smoke game above ran on version 2. Bot versions written: 3.
+  Sub-note 2026-12-02 (amendment, same revision, still bot version 3, before any opponent game):
+  (3) a Probe reserved for a Pylon, Gateway or Cybernetics Core is released again when
+  `BotAI.build()` returns False (no valid placement, no order issued), so a later order in the
+  same step (for example the Assimilator) can use it. Unit test with fakes, no game.
 - Baseline: none (this experiment establishes it). Control bots: see Controls.
 
 ## Opponent pool
