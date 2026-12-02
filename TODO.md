@@ -41,8 +41,8 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
   ([addendum](notes/sweeps/replay_data_2026-12-01.md)): the key in `.env` works, version 4.9.2
   lists 107 packs with data (34.24 GB), one pack of 10,000 replays was downloaded, indexed and
   one replay played back on the 4.9.2 build.
-- [ ] All 107 version 4.9.2 packs: download started 2026-12-01 into `~/replays/4.9.2/_zips` in
-  WSL (resumable, `fetch.sh`). Then unpack, index every replay by version, MMR, race, result and
+- [ ] All 107 version 4.9.2 packs: downloaded 2026-12-02 into `~/replays/4.9.2/_zips` in WSL
+  (107 of 107, 34,243,072,943 bytes, each matching its listed size; `fetch.sh`). Then unpack, index every replay by version, MMR, race, result and
   length, and track the summary. The AlphaStar Unplugged `train` and `test` lists are in
   `~/replays/unplugged_lists/` (169,757 train and 2,254 test replays for 4.9.2), so the held-out
   split is the published one.
