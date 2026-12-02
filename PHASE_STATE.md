@@ -29,10 +29,11 @@ exist (TStarBot-X, SCC, Huang 2023) but each took 50 or more days on a GPU clust
 on one map, and none came from one machine
 ([summary](docs/prior-art.md#grandmaster-target-what-less-compute-has-reached-2026-12-01)).
 
-StarCraft II is not installed on Windows, no game has been played, LEARNINGS is empty. WSL 2 is installed
+StarCraft II is not installed on Windows, no evaluation game has been played, LEARNINGS is empty. WSL 2 is installed
 (Ubuntu 26.04, RTX 5090 visible, capped at 16 threads and 32 GB) with JAX and JaxMARL in
 `~/venvs/marl`; a SMAX smoke test passes on the GPU. The headless Linux game (build 4.9.2) is
-unpacked there at `~/StarCraftII` and has not been launched; a replay-data sweep
+installed there at `~/StarCraftII` and has played one smoke game (the revised bot beat VeryEasy on
+Simple64, about 60 times real time); a replay-data sweep
 ([notes/sweeps/](notes/sweeps/replay_data_2026-12-01.md)) sizes the human replay sources.
 
 Two frames are drafted, harnessed and through a pre-run adversary pass (both PASS_WITH_FIXES, fixes
@@ -40,8 +41,8 @@ applied) and a re-check (both PASS_WITH_FIXES, blocking fixes applied), not yet 
 - [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md): macro bot vs Terran built-in levels 1
   to 7, two maps, 50 games per level. Waits on StarCraft II and the two maps. The bot was revised
   on 2026-12-01 after both adversary passes (it mined no gas and attacked one unit at a time; it
-  now builds assimilators and attacks in waves); the revision is recorded in the registration and
-  has had no adversary pass and no game.
+  now builds assimilators and attacks in waves); the revision is recorded in the registration, has
+  had no adversary pass, and has played one smoke game (a win).
 - [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md): JaxMARL reference IPPO vs MAPPO on
   all 14 SMAX scenarios, 10 seeds. Vendored trainers pinned by sha256; the eval hook is validated on
   CPU at commit `bbba934` and that is now a gate. Waits on a free GPU for the pilot.

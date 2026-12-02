@@ -12,9 +12,16 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
 - [x] WSL 2 installed 2026-12-01 (Ubuntu 26.04, GPU visible, capped at 16 threads and 32 GB).
 - [x] Inside WSL: repo cloned, uv, JAX 0.12.1 with CUDA and JaxMARL 0.2.0 in `~/venvs/marl`; SMAX
   smoke test passes on the GPU ([scripts/smax_smoke.py](scripts/smax_smoke.py)).
-- [x] Headless Linux SC2 build 4.9.2 installed in WSL at `~/StarCraftII` on 2026-12-01, not yet
-  launched (see [SETUP.md](SETUP.md#6-headless-linux-later)).
-- [ ] First launch of the Linux build (a smoke game on Simple64); only when Owen says go.
+- [x] Headless Linux SC2 build 4.9.2 installed in WSL at `~/StarCraftII` on 2026-12-01 (see
+  [SETUP.md](SETUP.md#6-headless-linux-later)).
+- [x] First smoke game on the Linux build, 2026-12-01: the revised bot beat VeryEasy Terran on
+  Simple64 at 367 game seconds
+  ([evidence](experiments/a/_evidence/smoke_linux_4.9.2_2026-12-01.txt)). Seen in it, not acted on:
+  gas floats at about 500 from the fourth minute, so six gas workers are more than three gateways
+  use. That is a candidate for A2, not a change before the A1 freeze.
+- [ ] Decide (Owen) where A1 runs: the Windows install (current game version, as registered) or
+  the Linux build 4.9.2 (installed now, about 60 times real time, but an old patch and AcropolisLE
+  has to be added).
 - [ ] AcropolisLE is not in the Linux package's map packs: add it before A1 can run there.
 - [ ] Replay data ([sweep](notes/sweeps/replay_data_2026-12-01.md)): first choice is the AlphaStar
   Unplugged 4.9.2 `test` and `train` sets (about 15 GB), which need a Blizzard developer key
@@ -51,8 +58,8 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
   freeze sequence in the registration.
   Bot revised 2026-12-01 before any game (the scaffold bot mined no gas, so it could not make
   Stalkers, and it attacked one unit at a time): assimilators and wave attacks added, recorded in
-  the registration under "Bots under test". The revision has had no adversary pass and no game;
-  the first smoke game is its first test.
+  the registration under "Bots under test". The revision has had no adversary pass; it has played
+  one smoke game (a win, see Setup above).
 - [ ] **A2: attack-threshold sweep.** On development seeds only, at the lowest level A1 fails:
   which fixed army-supply threshold wins most? A fixed grid of thresholds named in advance,
   multiple-comparison correction across them. Output: one tuned threshold, frozen. Exit: no

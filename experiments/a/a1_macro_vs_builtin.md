@@ -66,9 +66,14 @@ least about 70 per cent at level 4; a true rate between 0.5 and 0.65 will usuall
   Stalker branch was dead code, and after the first attack it sent each new unit alone. The
   revision adds assimilators (one at a time, after the first gateway is placed) and sends the army
   in waves: units gather at a rally point and leave together when the supply waiting there reaches
-  `ATTACK_SUPPLY`. The three new constants were set by hand in that revision. Neither version has
-  been tried against any opponent, since no game has been played on this machine. Bot versions
-  written: 2. Configurations run against an opponent before this experiment: 0. Known gaps left
+  `ATTACK_SUPPLY`. The three new constants were set by hand in that revision. The scaffold
+  version was never tried against any opponent. The revised version played one smoke game on
+  2026-12-01, twice over (development seed 1, VeryEasy Terran, Simple64, on the headless Linux
+  build 4.9.2 in WSL, which is not the build A1 will be frozen against): a win at 367 game
+  seconds, with two assimilators, Stalkers produced and the first wave of 15 units sent together
+  ([_evidence/smoke_linux_4.9.2_2026-12-01.txt](_evidence/smoke_linux_4.9.2_2026-12-01.txt)). The
+  bot was not changed after it. Bot versions written: 2. Configurations run against an opponent
+  before this experiment: 1 (one seed, development range, no tuning from it). Known gaps left
   in on purpose (the baseline stays minimal): one base, no upgrades, no warpgate, no defence rule
   for units waiting at the rally point. No change is made to the bot after the freeze (the harness
   refuses to play if `bots/` differs from the freeze commit); a level flagged map-dependent, or

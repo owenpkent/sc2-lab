@@ -79,7 +79,15 @@ Headless Linux game, installed 2026-12-01 at `~/StarCraftII` (`SC2PATH` is expor
 `Versions/Base74741`, 4.0 GB unpacked. Archive `SC2.4.9.2.zip`: 3,616,928,027 bytes, sha256
 `b82fc65d406c733cc27dbdd000609bb1ab46d11a0e71871290878d296f9d84e9` (deleted after unpacking).
 Owen agreed to Blizzard's AI and Machine Learning License, which the archive password stands for.
-No game has been launched from it. Notes:
+First game 2026-12-01 (Owen's go): the macro bot beat VeryEasy Terran on Simple64, about 8,200 game
+loops in about 6 seconds of wall-clock for one game on one core, roughly 60 times real time. Notes:
+
+- python-sc2 under WSL assumes the game is the Windows install and launches that. Set
+  `SC2_WSL_DETECT=0` (exported in `~/.bashrc`) to use the Linux build.
+- The game looks for maps under `maps/` and the package ships `Maps/`: a link
+  `~/StarCraftII/maps -> Maps` is in place. Redo it after a fresh unpack.
+- Command, from `~/src/sc2-lab`: `SC2PATH=$HOME/StarCraftII SC2_WSL_DETECT=0 uv run python
+  scripts/run_local.py --race terran --difficulty veryeasy --map Simple64 --seed 1`.
 
 - 4.9.2 was chosen because it plays back the first-choice replay data (AlphaStar Unplugged 4.9.2
   sets, see [notes/sweeps/replay_data_2026-12-01.md](notes/sweeps/replay_data_2026-12-01.md)). A
