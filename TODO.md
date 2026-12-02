@@ -29,7 +29,7 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
   [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md) (JaxMARL reference IPPO vs MAPPO,
   all 14 SMAX scenarios, 10 seeds). Done: draft, vendored trainers, harness, hook validation, pre-run
   adversary pass with fixes, re-check (PASS_WITH_FIXES), its eight blocking fixes, CPU evidence
-  at `a8199c7`. To do: pilot when the GPU is free (it now includes the memory probe), then freeze.
+  at `d7fc237`. To do: pilot when the GPU is free (it now includes the memory probe), then freeze.
 - [ ] **B1: does learning when to attack beat the best fixed threshold?** Candidate: the macro
   bot with the attack decision learned; everything else (production, unit control) identical to
   the baseline. Baseline: the same bot with the A2 threshold. Both frozen before evaluation.
@@ -74,7 +74,7 @@ marked "design call" are choices made in the main loop, for Owen to overrule.
   harness failure. Median game length and wins within 15 minutes are now computed. The C3 audit
   table has a tracked home and a one-line rubric.
 - [x] **B0-R1:** `--hook-validate`, `--cpu-smoke` and `--quick` re-run in the WSL venv on CPU at
-  commit `a8199c7`; each evidence file names its commit. Re-run them if code under
+  commit `d7fc237` (after the review fixes below); each evidence file names its commit. Re-run them if code under
   `experiments/b` changes before the pilot (the gate refuses otherwise).
 - [x] **B0-R2:** hook validation is a gate: `--pilot` and `--full` refuse without a passing file
   recorded at the same code.
@@ -93,6 +93,13 @@ marked "design call" are choices made in the main loop, for Owen to overrule.
 - [x] **B0-R8:** design call: performance profiles are removed from the registration. The C4
   summary is computed from the sidecar files and saved with the summary in
   `_evidence/b0_summary.json`.
+- [x] A review of pull request 4 reproduced eleven defects in these fixes (two of them would
+  have cost a whole B0 batch: a finished batch could not write its summary, and a truncated
+  results file passed validation). All eleven are fixed with regression tests. Design calls
+  made there: a results file with an incomplete last record is refused and repaired by hand as
+  a logged step; `--full` needs at least the memory fraction the M0 probe passed at; every
+  pilot attempt is kept under a `prev` name; a fresh A1 batch rotates the earlier batch's
+  restart log.
 - [ ] Non-blocking items from both reports (A1 5 to 10, B0 R9 to R12) are open; see the reports.
 - [ ] A short adversary pass on these fixes before either freeze.
 

@@ -31,7 +31,7 @@ applied) and a re-check (both PASS_WITH_FIXES, blocking fixes applied), not yet 
   to 7, two maps, 50 games per level. Waits on StarCraft II and the two maps.
 - [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md): JaxMARL reference IPPO vs MAPPO on
   all 14 SMAX scenarios, 10 seeds. Vendored trainers pinned by sha256; the eval hook is validated on
-  CPU at commit `a8199c7` and that is now a gate. Waits on a free GPU for the pilot.
+  CPU at commit `d7fc237` and that is now a gate. Waits on a free GPU for the pilot.
 
 **Frameless-window guard in force.** Next decisions (Owen): install StarCraft II ([SETUP.md](SETUP.md)) to
 freeze A1; say when the GPU is free (UE5 is using it) to run the B0 pilot. The adversary re-check
@@ -39,7 +39,8 @@ ran on 2026-12-01 (CPU only): [A1](experiments/a/_a1_macro_vs_builtin_preRun_rec
 [B0](experiments/b/_b0_smax_ippo_vs_mappo_preRun_recheck_adversary.md) are both PASS_WITH_FIXES,
 grade MOVED. All twelve blocking fixes are applied (four for A1; one blocking the B0 pilot and
 seven the B0 freeze), with the design calls listed in [TODO.md](TODO.md) for Owen to overrule;
-the fixes have had no adversary pass of their own. The re-check also covered the
+the fixes have had no adversary pass of their own, and a review of pull request 4 found eleven
+defects in them, all now fixed. The re-check also covered the
 [harness review](notes/reviews/harness_review_2026-12-01.md) fixes: all but H10 are fixed and merged to
 `main` in pull request 2 (freeze gates hash the registered text, A1 has a logged restart path, B0
 checks its environment hash, pipeline verdicts are tied to their claims, a records check joined the
@@ -52,9 +53,9 @@ call: H10, the frameless-window guard, and the go or no-go on the B0 batch after
 
 ## Last verified state
 
-- Tests: `uv run python tools/run_all_checks.py` (2026-12-01): ruff, pytest (267 tests), style
+- Tests: `uv run python tools/run_all_checks.py` (2026-12-01): ruff, pytest (307 tests), style
   and records gates all passing. B0 `--hook-validate`, `--cpu-smoke` and `--quick` (WSL venv, CPU
-  only) all pass at commit `a8199c7`; their output is in
+  only) all pass at commit `d7fc237`; their output is in
   [experiments/b/_evidence/](experiments/b/_evidence/b0_quick.txt).
 - Last LEARNINGS: none yet (next is #1).
 - Git: `main`, public at github.com/owenpkent/sc2-lab. Changes land through a branch and a pull
