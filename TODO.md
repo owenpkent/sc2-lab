@@ -12,7 +12,14 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
 - [x] WSL 2 installed 2026-12-01 (Ubuntu 26.04, GPU visible, capped at 16 threads and 32 GB).
 - [x] Inside WSL: repo cloned, uv, JAX 0.12.1 with CUDA and JaxMARL 0.2.0 in `~/venvs/marl`; SMAX
   smoke test passes on the GPU ([scripts/smax_smoke.py](scripts/smax_smoke.py)).
-- [ ] Later: the headless Linux SC2 build in WSL (see [SETUP.md](SETUP.md#6-headless-linux-later)).
+- [x] Headless Linux SC2 build 4.9.2 installed in WSL at `~/StarCraftII` on 2026-12-01, not yet
+  launched (see [SETUP.md](SETUP.md#6-headless-linux-later)).
+- [ ] First launch of the Linux build (a smoke game on Simple64); only when Owen says go.
+- [ ] AcropolisLE is not in the Linux package's map packs: add it before A1 can run there.
+- [ ] Replay data ([sweep](notes/sweeps/replay_data_2026-12-01.md)): first choice is the AlphaStar
+  Unplugged 4.9.2 `test` and `train` sets (about 15 GB), which need a Blizzard developer key
+  (Owen's account) and a small trial first, since it is unconfirmed that the replay service still
+  answers. Fallback with no account: Blizzard's 3.16.1 Pack 1 (2.61 GB) with the 3.16.1 build.
 
 ## Target: Grandmaster strength (Owen, 2026-12-01)
 

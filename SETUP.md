@@ -74,4 +74,21 @@ Installed 2026-12-01: jax and jaxlib 0.12.1, jaxmarl 0.2.0, flax 0.12.12. Smoke 
 is shared (UE5, a game), cap JAX with `XLA_PYTHON_CLIENT_PREALLOCATE=false` and
 `XLA_PYTHON_CLIENT_MEM_FRACTION=0.12` (about 4 GB) and run under `nice`.
 
-Still to do: the headless Linux game at `~/StarCraftII` with `SC2PATH` pointing there.
+Headless Linux game, installed 2026-12-01 at `~/StarCraftII` (`SC2PATH` is exported in
+`~/.bashrc`): Blizzard's Linux package 4.9.2 from the s2client-proto README, build folder
+`Versions/Base74741`, 4.0 GB unpacked. Archive `SC2.4.9.2.zip`: 3,616,928,027 bytes, sha256
+`b82fc65d406c733cc27dbdd000609bb1ab46d11a0e71871290878d296f9d84e9` (deleted after unpacking).
+Owen agreed to Blizzard's AI and Machine Learning License, which the archive password stands for.
+No game has been launched from it. Notes:
+
+- 4.9.2 was chosen because it plays back the first-choice replay data (AlphaStar Unplugged 4.9.2
+  sets, see [notes/sweeps/replay_data_2026-12-01.md](notes/sweeps/replay_data_2026-12-01.md)). A
+  replay needs the build of its own game version; other builds unpack into the same folder as
+  further `Versions/Base<build>` folders. Blizzard offers no Linux build newer than 4.10.
+- The package ships the map packs Ladder 2017 Season 1 to Ladder 2019 Season 1 and Melee.
+  Simple64 is there; AcropolisLE is not, so A1's second map still has to be added before A1 can
+  run on this build.
+- Ubuntu had no `unzip` and `sudo` needs a password, so the archive was unpacked with an `unzip`
+  binary taken from the Ubuntu package without installing it (`apt-get download unzip`, then
+  `dpkg -x` into a scratch folder). The archive does not carry Unix permissions: run
+  `chmod +x ~/StarCraftII/Versions/Base*/SC2_x64` after unpacking any build.

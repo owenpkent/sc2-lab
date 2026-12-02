@@ -7,7 +7,8 @@ from `quant-research`, which was ported from the original Zeta process (see [OPE
 ## Status
 
 Scaffold, literature and two pre-registered experiments not yet run. StarCraft II is not installed
-yet and no games have been played; SMAX (JAX) runs on the GPU inside WSL. Included: a minimal Protoss
+on Windows yet and no games have been played; SMAX (JAX) runs on the GPU inside WSL, where the
+headless Linux game (build 4.9.2) is unpacked but not yet launched. Included: a minimal Protoss
 macro bot ([bots/protoss_macro.py](bots/protoss_macro.py)), a local runner
 ([scripts/run_local.py](scripts/run_local.py)), an AI Arena entry (`run.py`, `ladder.py`), two draft
 experiments with harnesses and adversary reports ([experiments/README.md](experiments/README.md)),

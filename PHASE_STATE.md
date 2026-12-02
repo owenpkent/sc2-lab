@@ -29,9 +29,11 @@ exist (TStarBot-X, SCC, Huang 2023) but each took 50 or more days on a GPU clust
 on one map, and none came from one machine
 ([summary](docs/prior-art.md#grandmaster-target-what-less-compute-has-reached-2026-12-01)).
 
-StarCraft II is not installed, no game has been played, LEARNINGS is empty. WSL 2 is installed
+StarCraft II is not installed on Windows, no game has been played, LEARNINGS is empty. WSL 2 is installed
 (Ubuntu 26.04, RTX 5090 visible, capped at 16 threads and 32 GB) with JAX and JaxMARL in
-`~/venvs/marl`; a SMAX smoke test passes on the GPU.
+`~/venvs/marl`; a SMAX smoke test passes on the GPU. The headless Linux game (build 4.9.2) is
+unpacked there at `~/StarCraftII` and has not been launched; a replay-data sweep
+([notes/sweeps/](notes/sweeps/replay_data_2026-12-01.md)) sizes the human replay sources.
 
 Two frames are drafted, harnessed and through a pre-run adversary pass (both PASS_WITH_FIXES, fixes
 applied) and a re-check (both PASS_WITH_FIXES, blocking fixes applied), not yet frozen:
