@@ -26,19 +26,20 @@ StarCraft II is not installed, no game has been played, LEARNINGS is empty. WSL 
 `~/venvs/marl`; a SMAX smoke test passes on the GPU.
 
 Two frames are drafted, harnessed and through a pre-run adversary pass (both PASS_WITH_FIXES, fixes
-applied) and a re-check (both PASS_WITH_FIXES, fixes open), not yet frozen:
+applied) and a re-check (both PASS_WITH_FIXES, blocking fixes applied), not yet frozen:
 - [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md): macro bot vs Terran built-in levels 1
   to 7, two maps, 50 games per level. Waits on StarCraft II and the two maps.
 - [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md): JaxMARL reference IPPO vs MAPPO on
   all 14 SMAX scenarios, 10 seeds. Vendored trainers pinned by sha256; the eval hook is validated on
-  CPU. Waits on a free GPU for the pilot.
+  CPU at commit `a8199c7` and that is now a gate. Waits on a free GPU for the pilot.
 
 **Frameless-window guard in force.** Next decisions (Owen): install StarCraft II ([SETUP.md](SETUP.md)) to
 freeze A1; say when the GPU is free (UE5 is using it) to run the B0 pilot. The adversary re-check
 ran on 2026-12-01 (CPU only): [A1](experiments/a/_a1_macro_vs_builtin_preRun_recheck_adversary.md) and
 [B0](experiments/b/_b0_smax_ippo_vs_mappo_preRun_recheck_adversary.md) are both PASS_WITH_FIXES,
-grade MOVED. Four fixes block the A1 freeze; one blocks the B0 pilot and seven block the B0 freeze.
-None is applied yet; the list is in [TODO.md](TODO.md). The re-check also covered the
+grade MOVED. All twelve blocking fixes are applied (four for A1; one blocking the B0 pilot and
+seven the B0 freeze), with the design calls listed in [TODO.md](TODO.md) for Owen to overrule;
+the fixes have had no adversary pass of their own. The re-check also covered the
 [harness review](notes/reviews/harness_review_2026-12-01.md) fixes: all but H10 are fixed and merged to
 `main` in pull request 2 (freeze gates hash the registered text, A1 has a logged restart path, B0
 checks its environment hash, pipeline verdicts are tied to their claims, a records check joined the
@@ -51,10 +52,10 @@ call: H10, the frameless-window guard, and the go or no-go on the B0 batch after
 
 ## Last verified state
 
-- Tests: `uv run python tools/run_all_checks.py` (2026-12-01): ruff, pytest (166 tests), style
-  and records gates all passing. B0 `--quick` (WSL venv, CPU only) re-run after the
-  harness-review fixes: all checks passed, output identical to
-  [b0_quick.txt](experiments/b/_evidence/b0_quick.txt).
+- Tests: `uv run python tools/run_all_checks.py` (2026-12-01): ruff, pytest (267 tests), style
+  and records gates all passing. B0 `--hook-validate`, `--cpu-smoke` and `--quick` (WSL venv, CPU
+  only) all pass at commit `a8199c7`; their output is in
+  [experiments/b/_evidence/](experiments/b/_evidence/b0_quick.txt).
 - Last LEARNINGS: none yet (next is #1).
 - Git: `main`, public at github.com/owenpkent/sc2-lab. Changes land through a branch and a pull
   request; GitHub deletes a branch when its pull request merges.

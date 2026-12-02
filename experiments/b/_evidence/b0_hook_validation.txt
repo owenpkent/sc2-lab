@@ -1,4 +1,4 @@
-hook validation, backend cpu, commit 2e38739faa03aa47d97014509c19974b517f62b1
+hook validation, backend cpu, commit a8199c7a0bf71e4c48919181b6ee858790065b41
 scripted policy: first available attack action, else random; scenario 3m; 1024 episodes; key 999999
 ippo: win_rate 0.0410 hook_wins 42 state_wins 42 losses 979 (state 979) draws 3 (state 3) timeouts 0 (state 0) mean_len 17.68 enemy_wall_dead_mean 0.000 ally_wall_dead_mean 0.136 -> PASS
 mappo: win_rate 0.0410 hook_wins 42 state_wins 42 losses 979 (state 979) draws 3 (state 3) timeouts 0 (state 0) mean_len 17.68 enemy_wall_dead_mean 0.000 ally_wall_dead_mean 0.136 -> PASS

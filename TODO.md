@@ -19,7 +19,7 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
 - [ ] **A1: macro bot vs built-in difficulties.**
   [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md) (Terran levels 1 to 7, Simple64 and
   AcropolisLE, 50 games per level). Done: draft, harness, pre-run adversary pass with fixes,
-  re-check (PASS_WITH_FIXES). To do: the re-check's blocking fixes, install SC2 and maps, then the
+  re-check (PASS_WITH_FIXES), its four blocking fixes. To do: install SC2 and maps, then the
   freeze sequence in the registration.
 - [ ] **A2: attack-threshold sweep.** On development seeds only, at the lowest level A1 fails:
   which fixed army-supply threshold wins most? A fixed grid of thresholds named in advance,
@@ -28,8 +28,8 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
 - [ ] **B0: SMAX calibration.**
   [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md) (JaxMARL reference IPPO vs MAPPO,
   all 14 SMAX scenarios, 10 seeds). Done: draft, vendored trainers, harness, hook validation, pre-run
-  adversary pass with fixes, re-check (PASS_WITH_FIXES). To do: the re-check's blocking fixes, pilot
-  when the GPU is free, then freeze.
+  adversary pass with fixes, re-check (PASS_WITH_FIXES), its eight blocking fixes, CPU evidence
+  at `a8199c7`. To do: pilot when the GPU is free (it now includes the memory probe), then freeze.
 - [ ] **B1: does learning when to attack beat the best fixed threshold?** Candidate: the macro
   bot with the attack decision learned; everything else (production, unit control) identical to
   the baseline. Baseline: the same bot with the A2 threshold. Both frozen before evaluation.
@@ -54,49 +54,47 @@ Drafts and the decision on each:
 - [x] **A2 and B1 direction** (approved): the two candidate frames above are reworded.
 - [ ] **B0 batch go or no-go (Owen):** after the pilot, accept or refuse its wall-clock estimate.
 
-## Open: adversary re-check (2026-12-01)
+## Adversary re-check (2026-12-01): blocking fixes applied
 
 Both PASS_WITH_FIXES, grade MOVED; reports
 [A1](experiments/a/_a1_macro_vs_builtin_preRun_recheck_adversary.md) and
-[B0](experiments/b/_b0_smax_ippo_vs_mappo_preRun_recheck_adversary.md). Numbers are the
-reports' own. The three marked "checked" were confirmed against the code in the main loop; the
-rest are the adversary's findings as reported. Non-blocking items are in the reports.
+[B0](experiments/b/_b0_smax_ippo_vs_mappo_preRun_recheck_adversary.md). All twelve blocking
+fixes are applied (2026-12-01). The fixes have not had an adversary pass of their own. Lines
+marked "design call" are choices made in the main loop, for Owen to overrule.
 
-A1, blocking the freeze:
-
-- [ ] **A1-1:** `--full --restart` can re-roll a level: no cap, no recorded reason, and the log does
-  not show the discarded wins and losses.
-- [ ] **A1-2 (checked):** `restart_split` keeps a row whose result is not a valid outcome and counts
-  it as a loss.
-- [ ] **A1-3 (checked):** the frozen StarCraft II game version is never compared with the installed
-  build.
-- [ ] **A1-4:** registration wording against the code and itself: "no tuning" against a later
-  passage, D0 "start positions" (the code compares the enemy's only), "last commit before the
-  freeze commit", K1 "timeout" with no mechanism, secondary measures with no code, no tracked
-  place for the C3 table.
-
-B0, blocking the pilot:
-
-- [ ] **B0-R1:** re-run `--cpu-smoke`, `--hook-validate` and `--quick` in WSL at the pilot commit and
-  commit the evidence; the smoke file predates the current hook and `b0_quick.txt` names no commit.
-
-B0, blocking the freeze:
-
-- [ ] **B0-R2 (checked):** `--pilot` does not run hook validation and the freeze gate never reads
-  it, though "Modes" says the pilot includes it.
-- [ ] **B0-R3:** a run that ends in NaN is not restarted, contrary to the registration; a NaN
-  training win rate also passes the hook check.
-- [ ] **B0-R4:** `pilot_problems` checks structure only: four identical P0 lines, a junk date or a
-  wall-clock of 0 pass.
-- [ ] **B0-R5:** `summarise` and the resume path never call `validate_row`; a row with win rate 5.0
-  was accepted, and duplicates fail only after the batch.
-- [ ] **B0-R6:** registration wording: the null plan banks a result without a fit pipeline, K1 is
-  not an early stop, "below 50 per cent is a failure to learn" is wrong for the six outnumbered
-  scenarios, the margin's endpoint convention and "same commit" on resume are unstated.
-- [ ] **B0-R7:** an out-of-memory error becomes a zero-scored crash row, and the pilot never tries
-  the largest scenarios, so one method could crash more than the other.
-- [ ] **B0-R8:** performance profiles and the C4 mix are registered with no code; the summary is
-  printed, not saved to a tracked file.
+- [x] **A1-1:** `--full --restart` needs `--reason`, logs the wins, losses, ties, undecided and
+  crashes of every discarded row, and is capped. Design call: at most 3 restarts per batch, then
+  a dated amendment.
+- [x] **A1-2:** every row of a partial file is validated. Design call: a torn last row is a game
+  that did not finish; it is dropped, its stage replayed, and `torn_rows=1` logged.
+- [x] **A1-3:** the frozen game version (the base build folder name) is enforced at preflight.
+  Design call: every game's ping build must equal the one D0 recorded, or the batch aborts.
+- [x] **A1-4:** wording reconciled. D0 now compares both start positions (code changed). Design
+  call: no wall-clock watchdog; "timeout" means an error python-sc2 raises, and a hung game is a
+  harness failure. Median game length and wins within 15 minutes are now computed. The C3 audit
+  table has a tracked home and a one-line rubric.
+- [x] **B0-R1:** `--hook-validate`, `--cpu-smoke` and `--quick` re-run in the WSL venv on CPU at
+  commit `a8199c7`; each evidence file names its commit. Re-run them if code under
+  `experiments/b` changes before the pilot (the gate refuses otherwise).
+- [x] **B0-R2:** hook validation is a gate: `--pilot` and `--full` refuse without a passing file
+  recorded at the same code.
+- [x] **B0-R3:** a run that ends in NaN or with an inconsistent hook count is restarted, up to
+  twice, as registered; a NaN win rate fails the hook check.
+- [x] **B0-R4:** the pilot evidence is checked for content (the planned runs, GPU backend, one
+  driver, the frozen driver and wall-clock, a real date).
+- [x] **B0-R5:** rows are validated at every start of `--full` and in `summarise`.
+- [x] **B0-R6:** wording: the null plan needs a fit pipeline, K1 is judged after the batch, the
+  margin's endpoints are stated, resume means the same freeze commit. Design call: the
+  failure-to-learn reading of "below 50 per cent" applies only to the eight mirror scenarios
+  (taking smacv2 as symmetric in expectation is our reading, not sourced).
+- [x] **B0-R7:** a GPU resource error aborts the batch and never becomes a row. Design call: the
+  pilot gains a memory probe M0 (both methods on 27m_vs_30m and smacv2_20_units, two updates at
+  the registered sizes, the full 1,024 evaluation episodes).
+- [x] **B0-R8:** design call: performance profiles are removed from the registration. The C4
+  summary is computed from the sidecar files and saved with the summary in
+  `_evidence/b0_summary.json`.
+- [ ] Non-blocking items from both reports (A1 5 to 10, B0 R9 to R12) are open; see the reports.
+- [ ] A short adversary pass on these fixes before either freeze.
 
 ## Open: harness review (2026-12-01)
 
