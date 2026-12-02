@@ -1174,7 +1174,10 @@ def test_write_c4_stores_what_the_summary_needs(monkeypatch, tmp_path):
            "ep_enemy_wall_dead": np.array([1, 0])}
     H.write_c4({"scenario": "3m", "method": "ippo", "training_seed": 4,
                 "evaluation_key": 10004, "_episodes": arr})
-    out = L.c4_summary([_c4_row("ippo", "3m", 4, 10004, 2, 1)], H.read_c4_files())
+    rows = [_c4_row("ippo", "3m", 4, 10004, 2, 1)]
+    texts, names, errors = H.read_c4_files(L.expected_c4_sidecars(rows))
+    assert names == ["ippo_3m_seed4_key10004.csv"] and errors == {}
+    out = L.c4_summary(rows, texts, names, errors)
     assert out["3m"]["ippo"]["wins"] == 1 and out["3m"]["ippo"]["losses"] == 1
 
 
@@ -1404,6 +1407,94 @@ def test_full_appends_the_missing_newline_to_a_complete_last_record(
     lines = path.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 295 and all(len(next(csv.reader([ln]))) == 30 for ln in lines)
     assert len(H.read_rows()) == 294 and (tmp_path / "ev" / L.SUMMARY_NAME).is_file()
+
+
+def test_a_write_cut_between_cr_and_lf_is_finished_without_a_blank_record(
+        monkeypatch, tmp_path, capsys):
+    commit = "c" * 40
+    H = _mock_full(monkeypatch, tmp_path, commit)
+    lookup = _planned_row_lookup(commit)
+    _partial_results(H, lookup)  # 17 rows
+    path = tmp_path / "results.csv"
+    data = path.read_bytes()
+    assert data.endswith(b"\r\n")
+    path.write_bytes(data[:-1])  # the write stopped between CR and LF
+    calls = _install_fake_run(monkeypatch, H, lookup)
+    assert H.full(ARGS) == 0
+    assert len(calls) == 280 - 3
+    after = path.read_bytes()
+    assert b"\r\r\n" not in after and b"\n\n" not in after  # no blank record
+    assert len(H.read_rows()) == 294
+    # The next resume reads the same file without complaint and runs nothing more.
+    assert H.full(ARGS) == 0 and len(calls) == 280 - 3
+    assert L.results_file_check(path.read_bytes()) == ([], False)
+
+
+def test_an_unreadable_stale_c4_file_is_never_opened(monkeypatch, tmp_path):
+    import json
+
+    commit = "c" * 40
+    H = _mock_full(monkeypatch, tmp_path, commit, real_c4=True)
+    c4dir = tmp_path / "ev" / "c4"
+    c4dir.mkdir(parents=True)
+    (c4dir / "old.csv").write_bytes(b"\xff")  # not UTF-8, and not named by any row
+    lookup = _planned_row_lookup(commit)
+    calls = _install_fake_run(monkeypatch, H, lookup)
+    assert H.full(ARGS) == 0
+    c4 = json.loads((tmp_path / "ev" / L.SUMMARY_NAME).read_text(encoding="utf-8"))["c4"]
+    assert c4["ignored_files"] == ["old.csv"] and c4["mismatched_sidecars"] == []
+    # An EXPECTED sidecar that cannot be decoded is reported, and the summary is still written.
+    name = L.c4_sidecar_name("ippo", "3m", 0, 10000)
+    (c4dir / name).write_bytes(b"\xff\xfe")
+    (tmp_path / "ev" / L.SUMMARY_NAME).unlink()
+    assert H.full(ARGS) == 0 and len(calls) == 294  # the resume ran nothing new
+    c4 = json.loads((tmp_path / "ev" / L.SUMMARY_NAME).read_text(encoding="utf-8"))["c4"]
+    assert c4["mismatched_sidecars"] == [name] and "unreadable" in c4["mismatch_detail"][name]
+    assert c4["3m"]["ippo"]["runs"] == 9  # the unreadable one is excluded from the pooled numbers
+
+
+def test_c4_summary_inventory_arguments():
+    rows = [_c4_row("ippo", "3m", 4, 10004, 2, 1)]
+    name = "ippo_3m_seed4_key10004.csv"
+    out = L.c4_summary(rows, {}, [name, "old.csv"], {name: "UnicodeDecodeError: bad byte"})
+    assert out["mismatched_sidecars"] == [name] and out["missing_sidecars"] == []
+    assert out["ignored_files"] == ["old.csv"]
+    assert L.c4_summary(rows, {}, ["old.csv"], {})["missing_sidecars"] == [name]
+    assert L.abort_kind(ModuleNotFoundError("No module named 'wandb'")) == "missing_dependency"
+    assert L.abort_kind(RuntimeError("RESOURCE_EXHAUSTED: oom")) == "resource_error"
+    assert L.abort_kind(RuntimeError("backend is cpu")) == "abort"
+
+
+def test_pilot_keeps_its_evidence_when_a_training_dependency_is_missing(
+        monkeypatch, tmp_path, capsys):
+    H = _mock_pilot(monkeypatch, tmp_path, c3_crashes=False)
+    pilot_file = tmp_path / "b0_pilot.txt"
+    pilot_file.write_text(_pilot_text(), encoding="utf-8")
+    old = pilot_file.read_bytes()
+
+    def no_wandb(**kw):
+        raise ModuleNotFoundError("No module named 'wandb'")
+
+    monkeypatch.setattr(H, "run_with_restarts", no_wandb)
+    assert H.pilot(None) == 1
+    text = pilot_file.read_text(encoding="utf-8")
+    assert "ABORT role=P0 method=ippo scenario=2s3z seed=100 reason=missing_dependency" in text
+    assert L.pilot_problems(text) and (tmp_path / "b0_pilot_prev_1.txt").read_bytes() == old
+    # The dependency fails on C3, after four good P0 runs: the four P0 lines must survive.
+    seen = []
+
+    def fails_on_c3(**kw):
+        seen.append(kw)
+        if len(seen) == 5:
+            raise ImportError("cannot import name 'OmegaConf'")
+        return _ok_pilot_row(kw)
+
+    monkeypatch.setattr(H, "run_with_restarts", fails_on_c3)
+    assert H.pilot(None) == 1
+    text = pilot_file.read_text(encoding="utf-8")
+    assert sum(ln.startswith("P0 ") for ln in text.splitlines()) == 4
+    assert "ABORT role=C3 method=ippo scenario=2s3z seed=100 reason=missing_dependency" in text
+    assert L.pilot_problems(text)
 
 
 # ---------- review round 2: hook validation is bound to committed code (finding 4) ----------

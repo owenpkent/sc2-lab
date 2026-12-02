@@ -538,8 +538,10 @@ def pilot(args) -> int:
             row = run_with_restarts(
                 method=r["method"], scenario=r["scenario"], seed=r["training_seed"],
                 eval_key=r["evaluation_key"], episodes=L.EVAL_EPISODES, commit=head)
-        except EnvironmentAbort as exc:
-            kind = "resource_error" if L.is_resource_error(exc) else "abort"
+        except (EnvironmentAbort, ImportError) as exc:
+            # A missing training dependency (ImportError) escapes run_with_restarts like an
+            # abort: record it the same way, so the lines collected so far are not lost.
+            kind = L.abort_kind(exc)
             lines.append(f"ABORT role={r['role']} method={r['method']} scenario={r['scenario']} "
                          f"seed={r['training_seed']} reason={kind}")
             PILOT_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -586,8 +588,8 @@ def pilot(args) -> int:
                 "method": r["method"], "scenario": r["scenario"], "seed": r["training_seed"],
                 "eval_key": r["evaluation_key"], "episodes": L.M0_EPISODES,
                 "budget_updates": L.M0_UPDATES, "commit": head})
-        except EnvironmentAbort as exc:
-            kind = "resource_error" if L.is_resource_error(exc) else "abort"
+        except (EnvironmentAbort, ImportError) as exc:
+            kind = L.abort_kind(exc)
             lines.append(L.pilot_line(
                 "M0", **ident, flag=kind,
                 mem_fraction=os.environ.get("XLA_PYTHON_CLIENT_MEM_FRACTION", "unset"),
@@ -629,17 +631,29 @@ def pilot(args) -> int:
     return status
 
 
-def read_c4_files() -> dict:
-    """The C4 sidecar files written by write_c4: name -> CSV text (empty if none)."""
+def read_c4_files(expected) -> tuple[dict, list, dict]:
+    """(texts, names on disk, read errors). Only the sidecars the results rows name are opened:
+    a stale or foreign file is inventoried by name and never read, so it cannot stop the
+    summary. A named file that cannot be read or decoded is reported in the errors, not raised."""
     if not C4_DIR.is_dir():
-        return {}
-    return {f.name: f.read_text(encoding="utf-8") for f in sorted(C4_DIR.glob("*.csv"))}
+        return {}, [], {}
+    names = sorted(f.name for f in C4_DIR.glob("*.csv"))
+    texts, errors = {}, {}
+    for name in names:
+        if name not in expected:
+            continue
+        try:
+            texts[name] = (C4_DIR / name).read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as exc:
+            errors[name] = f"{type(exc).__name__}: {exc}"
+    return texts, names, errors
 
 
 def write_summary(rows: list) -> str:
     """Summarise the complete results, add the C4 summary, save both as JSON under _evidence/
     (sorted keys, plain floats and lists) and return the JSON text."""
-    c4 = L.c4_summary(rows, read_c4_files())
+    texts, names, errors = read_c4_files(L.expected_c4_sidecars(rows))
+    c4 = L.c4_summary(rows, texts, names, errors)
     text = L.summary_json(L.summarise(rows), c4)
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     (EVIDENCE / L.SUMMARY_NAME).write_text(text, encoding="utf-8")
@@ -680,7 +694,9 @@ def full(args) -> int:
         return refuse(msg)
     if add_newline:
         with RESULTS_CSV.open("ab") as f:
-            f.write(b"\r\n" if b"\r\n" in data else b"\n")
+            # A write cut between CR and LF leaves the CR: finish that terminator with LF
+            # alone, or the file gains a blank record (CR CR LF) that the next resume refuses.
+            f.write(b"\n" if data.endswith(b"\r") or b"\r\n" not in data else b"\r\n")
         print("results file: the last record was complete but had no final newline; "
               "appended one before any new row")
     set_gpu_env(args)

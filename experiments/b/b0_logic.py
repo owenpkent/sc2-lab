@@ -750,6 +750,14 @@ def is_resource_error(text) -> bool:
     return _RESOURCE_RE.search(str(text)) is not None
 
 
+def abort_kind(exc: BaseException) -> str:
+    """How a pilot abort is labelled in the evidence: `missing_dependency` (an ImportError),
+    `resource_error` (memory or device), otherwise `abort`."""
+    if isinstance(exc, ImportError):
+        return "missing_dependency"
+    return "resource_error" if is_resource_error(exc) else "abort"
+
+
 def pilot_line(role: str, **kw) -> str:
     """One evidence line: ROLE key=value ... (no spaces inside values)."""
     return role + " " + " ".join(f"{k}={v}" for k, v in kw.items())
@@ -1057,7 +1065,9 @@ def _parse_sidecar(text: str) -> list[tuple[int, int, int, int]]:
     return eps
 
 
-def c4_summary(rows: Sequence[Mapping], files: Mapping[str, str]) -> dict:
+def c4_summary(rows: Sequence[Mapping], files: Mapping[str, str],
+               on_disk: Sequence[str] | None = None,
+               unreadable: Mapping[str, str] | None = None) -> dict:
     """Per scenario and method (the random control as its own method), pooled over the sidecar
     files the results rows expect (`expected_c4_sidecars`): episode counts, the outcome mix from
     end states (win: all enemies dead and an ally alive; loss; draw: both dead; timeout: both
@@ -1069,11 +1079,20 @@ def c4_summary(rows: Sequence[Mapping], files: Mapping[str, str]) -> dict:
     raises on a file problem. Besides the per-scenario entries (keys are strings, JSON-ready) it
     returns `missing_sidecars` (expected, not on disk), `mismatched_sidecars` (disagree with
     their row; excluded from the pooled numbers; reasons in `mismatch_detail`) and
-    `ignored_files` (on disk, not expected: stale attempts or unknown names)."""
+    `ignored_files` (on disk, not expected: stale attempts or unknown names). `files` holds the
+    text of the expected sidecars that could be read; `on_disk` is every sidecar name present
+    (default: the keys of `files`), so a stale file is listed without ever being opened;
+    `unreadable` maps an expected name to its read or decoding error, reported as a mismatch."""
     expected = expected_c4_sidecars(rows)
+    on_disk = list(files) if on_disk is None else list(on_disk)
+    unreadable = dict(unreadable or {})
     acc: dict = {}
     missing, mismatched, detail = [], [], {}
     for name in sorted(expected):
+        if name in unreadable:
+            mismatched.append(name)
+            detail[name] = f"unreadable: {unreadable[name]}"
+            continue
         if name not in files:
             missing.append(name)
             continue
@@ -1126,7 +1145,7 @@ def c4_summary(rows: Sequence[Mapping], files: Mapping[str, str]) -> dict:
     out["missing_sidecars"] = missing
     out["mismatched_sidecars"] = mismatched
     out["mismatch_detail"] = detail
-    out["ignored_files"] = sorted(n for n in files if n not in expected)
+    out["ignored_files"] = sorted(n for n in on_disk if n not in expected)
     return out
 
 

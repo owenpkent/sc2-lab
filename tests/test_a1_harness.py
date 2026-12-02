@@ -1018,6 +1018,53 @@ def test_ping_cut_still_refuses_an_invalid_row_after_it(tmp_path, monkeypatch, c
     assert (tmp_path / "r.csv").read_bytes() == before and not (tmp_path / "ev").exists()
 
 
+def test_an_unplanned_game_refuses_the_restart_even_when_it_also_fails_the_ping_rule(
+        tmp_path, monkeypatch, capsys):
+    played = _restartable(tmp_path, monkeypatch, n_rows=5)
+    rows = _demo(5)
+    rows[4]["seed"] = "777777"  # not a planned game
+    before = _write_rows(tmp_path / "r.csv", rows)
+    assert _restart() == 2 and "does not match the plan" in capsys.readouterr().out
+    rows[4]["sc2_ping_build"] = "8"  # the same row, now also failing the ping rule
+    before = _write_rows(tmp_path / "r.csv", rows)
+    assert _restart() == 2 and "does not match the plan" in capsys.readouterr().out
+    # Nothing archived, no restart used, no game played.
+    assert (tmp_path / "r.csv").read_bytes() == before and played == []
+    assert not (tmp_path / "ev").exists()
+
+
+def test_plan_problem_checks_every_row():
+    assert h.plan_problem(_demo(58)) is None and h.plan_problem([]) is None
+    swapped = _demo(8)
+    swapped[1], swapped[2] = swapped[2], swapped[1]
+    assert "does not match the plan" in h.plan_problem(swapped)
+    assert "duplicate game" in h.plan_problem(_demo(3) + _demo(1))
+    bad = _demo(8)
+    bad[5]["result"] = "garbage"
+    assert "row 6 is invalid" in h.plan_problem(bad)
+    assert "plan has only" in h.plan_problem(_demo(len(FLAT)) + _demo(1))
+
+
+def test_a_versions_folder_the_launcher_cannot_resolve_is_refused(tmp_path):
+    import sc2.paths as sc2_paths
+
+    root = tmp_path / "sc2"
+    (root / "Versions" / "Base91115").mkdir(parents=True)
+    assert h.versions_problem(root) is None
+    assert sc2_paths.latest_executeble(root / "Versions").parent.name == "Base91115"
+    backup = root / "Versions" / "Base100000-backup"
+    backup.mkdir()
+    # The pinned launcher raises on this layout; the harness must refuse it, not pick a build.
+    with pytest.raises(ValueError):
+        sc2_paths.latest_executeble(root / "Versions")
+    assert "Base100000-backup" in h.versions_problem(root)
+    backup.rmdir()
+    (root / "Versions" / "Base5x").write_text("a file, not a folder", encoding="utf-8")
+    (root / "Versions" / "Other-1").mkdir()
+    assert h.versions_problem(root) is None
+    sc2_paths.latest_executeble(root / "Versions")  # and the launcher agrees
+
+
 # finding: the installation python-sc2 launches
 
 

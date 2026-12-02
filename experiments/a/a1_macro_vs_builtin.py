@@ -487,6 +487,32 @@ def _refuse_split(why: str) -> tuple[list[dict], None, str]:
     return [], None, why
 
 
+def plan_problem(rows: Sequence[Mapping]) -> str | None:
+    """Why `rows` are not a prefix of the registered game order, or None: more rows than planned
+    games, an invalid row (`row_problem`), or a row whose kind, seed, map or level is not the
+    planned game at that position (an unplanned or duplicate game, or games out of order). This
+    is checked on every complete row of a partial file before anything else is decided: a row
+    that also fails the ping rule is still a row the plan must contain."""
+    flat = [g for _, games in batch_stages() for g in games]
+    if len(rows) > len(flat):
+        return f"{len(rows)} rows, but the plan has only {len(flat)} games"
+    seen: set[int] = set()
+    for i, row in enumerate(rows):
+        bad_row = row_problem(row)
+        if bad_row:
+            return f"row {i + 1} is invalid: {bad_row}"
+        try:
+            key = (row["kind"], int(row["seed"]), row["map"], int(row["level"]))
+        except (KeyError, TypeError, ValueError):
+            return f"row {i + 1} is unreadable (kind, seed, map or level)"
+        g = flat[i]
+        if key != (g.kind, g.seed, g.map_name, g.level):
+            why = "duplicate game" if key[1] in seen else "game does not match the plan"
+            return f"row {i + 1} ({key[0]} seed {key[1]}): {why}; expected {g.kind} seed {g.seed}"
+        seen.add(key[1])
+    return None
+
+
 def restart_split(
     rows: Sequence[Mapping],
     meta: Mapping[str, str],
@@ -505,25 +531,9 @@ def restart_split(
     were written by other code (`same_code(row_commit, current_commit)`; `meta` carries the
     current sc2_base_build, burnysc2_version and bot_commit)."""
     stages = batch_stages()
-    flat = [g for _, games in stages for g in games]
-    if len(rows) > len(flat):
-        return _refuse_split(f"{len(rows)} rows, but the plan has only {len(flat)} games")
-    seen: set[int] = set()
-    for i, row in enumerate(rows):
-        bad_row = row_problem(row)
-        if bad_row:
-            return _refuse_split(f"row {i + 1} is invalid: {bad_row}")
-        try:
-            key = (row["kind"], int(row["seed"]), row["map"], int(row["level"]))
-        except (KeyError, TypeError, ValueError):
-            return _refuse_split(f"row {i + 1} is unreadable (kind, seed, map or level)")
-        g = flat[i]
-        if key != (g.kind, g.seed, g.map_name, g.level):
-            why = "duplicate game" if key[1] in seen else "game does not match the plan"
-            return _refuse_split(
-                f"row {i + 1} ({key[0]} seed {key[1]}): {why}; expected {g.kind} seed {g.seed}"
-            )
-        seen.add(key[1])
+    why = plan_problem(rows)
+    if why:
+        return _refuse_split(why)
     kept: list[dict] = []
     next_stage: str | None = None
     for name, games in stages:
@@ -1085,6 +1095,19 @@ def sc2_base_build(root: Path) -> str:
     return max(builds, key=lambda n: int(n[4:])) if builds else ""
 
 
+def versions_problem(root: Path) -> str | None:
+    """python-sc2's launcher (`latest_executeble`) converts the suffix of EVERY directory under
+    Versions whose name starts with 'Base' to an integer, so one stray folder (a backup, say)
+    makes it raise before it can pick an executable. Refuse that layout here, by name, so the
+    harness never approves an installation the launcher cannot start."""
+    bad = sorted(p.name for p in (root / "Versions").iterdir()
+                 if p.is_dir() and p.name.startswith("Base") and not p.name[4:].isdigit())
+    if bad:
+        return (f"python-sc2 cannot resolve the Versions folder: {bad} start with 'Base' but do "
+                "not end in a build number (rename or move them)")
+    return None
+
+
 def map_files(root: Path, name: str) -> list[Path]:
     """Every <name>.SC2Map under the maps folder (any depth)."""
     maps_dir = root / "maps" if (root / "maps").is_dir() else root / "Maps"
@@ -1145,7 +1168,7 @@ def preflight(require_frozen_title: bool = True) -> str | None:
         return "StarCraft II not found (set SC2PATH). Nothing played."
     if "TBD-AT-FREEZE" in text:
         return "TBD-AT-FREEZE remains in the pre-registration. Nothing played."
-    why = game_version_problem(text, sc2_base_build(root))
+    why = versions_problem(root) or game_version_problem(text, sc2_base_build(root))
     if why:
         return f"{why}. Nothing played."
     frozen = frozen_map_hashes(text)
@@ -1376,16 +1399,16 @@ def full(restart: bool = False, reason: str = "") -> int:
             return 2
         # a torn last row is a game that did not finish
         usable, torn = drop_torn_last(partial, raw.endswith(b"\n"))
+        # Every complete row must be a planned game in the planned order before anything is
+        # cut: failing the ping rule does not excuse a row the plan does not contain.
+        why = plan_problem(usable)
+        if why:
+            print(f"REFUSED: cannot restart: {why}. Nothing changed, nothing played.")
+            return 2
         cut = first_ping_failure(usable, d0_ping)
         ping_failed = 0
         split_rows = usable
         if cut is not None:  # the row that aborted the batch, and all after it, are replayed
-            for j in range(cut, len(usable)):
-                bad_row = row_problem(usable[j])
-                if bad_row:
-                    print(f"REFUSED: cannot restart: row {j + 1} is invalid: {bad_row}. "
-                          "Nothing changed, nothing played.")
-                    return 2
             ping_failed = len(usable) - cut
             split_rows = usable[:cut]
         kept, nxt, problem = restart_split(split_rows, meta, same_code)

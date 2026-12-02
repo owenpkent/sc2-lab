@@ -152,7 +152,8 @@ count. At most 3 restarts are allowed per batch; after that the batch stops and 
 amendment under "Post-freeze record". A results file with no bytes in it (a run that stopped
 before its header) holds no games and is treated as a batch that has not started. A restart is
 refused when a kept control stage is void, a kept level already triggers the early stop, every
-stage is complete, a row does not match the plan, a row of the partial file other than the last is
+stage is complete, a row does not match the plan (every complete row is checked against the plan
+first, including rows a ping failure would cut), a row of the partial file other than the last is
 invalid, or the kept rows disagree with the current run on game version, python-sc2 version or
 code. A row is invalid when a column is missing, its result is not one of win, loss, tie,
 undecided or crash, or its crash column disagrees with its result. A final row is torn, and is
