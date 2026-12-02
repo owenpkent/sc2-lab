@@ -116,7 +116,10 @@ later than 4.10 is offered. Consequences:
   and the `train` set for 4.9.2 (about 15 GB), with the 4.9.2 Linux build (3.62 GB). That is one build, one
   patch, MMR above 3500 play, and well under 30 GB of total download. Needs a Blizzard developer key and
   a Google sign-in for the CSV lists.
-- The cheapest smoke test is the 4.9.2 `debug` set, which exists only for 4.9.2, so it uses the same build.
+- ~~The cheapest smoke test is the 4.9.2 `debug` set.~~ Corrected 2026-12-02 (review of pull request 5):
+  all 8 `debug` replays are also in the 2,254-replay `test` list, so using them for development would
+  spend held-out games. Smoke tests use replays from the `train` list instead (the one 4.9.2 replay
+  played back so far, `02cd6d4f...`, is a `train` replay).
 - The 3.16.1 Pack 1 (2.61 GB) plus 3.16.1 build (2.82 GB) is a no-account second option. Pack 2 is
   47.44 GB and its replay count is not stated anywhere I could read. The 3.16.1 patch is from 2017 and
   the games are unfiltered ladder, mean MMR 3789 per the SC2LE paper.
@@ -124,15 +127,25 @@ later than 4.10 is offered. Consequences:
   seven builds are 24.94 GB, and the converted tfrecords are "hundreds of TB" with months of conversion on
   one machine per the repo README. Treat the 1.4 million game figure as out of reach and plan on one
   version.
-- Total disk for the first choice, download only, is about 19 GB (15 GB + 0.2 GB + 3.62 GB). The on-disk
-  size is not stated anywhere: the README gives only the zipped pack sizes. Unzipped size of the pack
-  and the build is `[NOT FOUND]`; budget at least double until measured.
+- ~~Total disk for the first choice, download only, is about 19 GB.~~ Corrected 2026-12-02 (review of
+  pull request 5): Blizzard's `download_replays.py` downloads every pack of the version and only then
+  extracts the replays a CSV names, so even the 8-replay `debug` set fetches all of 4.9.2. A fresh
+  download is the 34.24 GB of packs (measured) plus the 3.62 GB build, about 37.9 GB, before
+  extraction; the packs unpack to 67.5 GB (measured, all replays). The size of the selected replays
+  alone is a separate, smaller number.
 - Not usable: replays of patch 5.x, because the newest Linux build is 4.10; AI Arena data, because it is
   bot versus bot and needs a login; SC2EGSet, because it is derived JSON, not replays, and (with SC2ReSet)
   covers esports games of a few unnamed versions. SC2ReSet is also tagged non-commercial on Zenodo.
 - The replay API route is a risk: open issues report empty 4.10.0 packs, 403 responses and missing 4.3.0
   packs, and nothing found confirms it works in 2026. Run `get_replays.sh` only after a small trial, and
   prefer the 3.16.1 packs as the fallback since they are direct URLs.
+  Corrected 2026-12-02 (review of pull request 5): `get_replays.sh` echoes the client secret in
+  clear text before its confirmation prompt and passes it to `download_replays.py` as
+  `--secret=...`, so it lands in terminal transcripts and process listings. Do not use it with
+  Owen's key. The trial and the full 4.9.2 download used
+  [scripts/replay_data/list_packs.py](../../scripts/replay_data/list_packs.py), which reads the
+  secret from `.env` inside the process and never prints it, then
+  [fetch_packs.sh](../../scripts/replay_data/fetch_packs.sh), which needs no key.
 - Licence: all Blizzard data and builds are limited to AI testing, machine learning and related research.
   Do not redistribute replays or maps (CLAUDE.md already says this).
 
@@ -179,8 +192,12 @@ Evidence: [_evidence/replay_api_trial_4.9.2_2026-12-01.txt](_evidence/replay_api
   above 4500: 484. A Protoss player and both at or above 4500: 268. A tenth last 19 metadata
   seconds or less.
 - One of those (Protoss against Protoss, 4,642 and 4,800 MMR) played back on the 4.9.2 build from
-  start to result: 13,837 loops, 1,731 observations, 1,960 raw unit commands, 8.3 seconds (about
-  1,670 loops per second, 75 times real time).
+  start to result: 13,837 loops, 1,731 observations, 1,960 raw actions, 8.3 seconds (about
+  1,670 loops per second, 75 times real time). Corrected 2026-12-02 (review of pull request 5): the
+  probe counted raw actions, which include camera moves and autocast toggles as well as unit
+  commands, and it printed only the six most frequent unit-command abilities (963 actions; each of
+  the other 39 at most 11). So at most 1,392 of the 1,960 are unit commands and at least 568 are
+  other raw actions; the exact split needs a rerun that counts them.
 - Not measured: the replay count of the other 106 packs. If they resemble the trial pack, version
   4.9.2 holds on the order of a million replays, about a quarter of them with both players at or
   above 3500. That is an extrapolation from one pack, to be replaced by the index of all of them.
@@ -203,7 +220,13 @@ version and a replay hash. This closes the gap "replay count per set".
 - For version 4.9.2 the published split is 169,757 train replays and 2,254 test replays. Of the
   trial pack's 10,000 replays, 1,866 are in the train list and 20 in the test list.
 - So the held-out split can be the published one, not one of our own: train on listed train
-  replays, evaluate on listed test replays, and results stay comparable with the paper's setup.
+  replays, validate offline on listed test replays.
+- Corrected 2026-12-02 (review of pull request 5): a score on the test replays measures how well a
+  policy predicts human actions. It is not comparable with the paper's strength results, which come
+  from games: "We evaluate our agents by playing repeated games against a fixed selection of 7
+  opponents: the very_hard built-in bot, as well as a set of 6 reference agents" (section 3.3,
+  arXiv 2308.03526v1 HTML, one fetch) `[SECONDARY]`. The paper reports no score on a held-out replay
+  set. Comparison with its Elo or robustness needs its match protocol.
 
 ## Addendum (2026-12-02): all 107 version 4.9.2 packs downloaded, unpacked and indexed
 

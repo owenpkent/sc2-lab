@@ -53,3 +53,21 @@ relabel b179b5a79562fce436812003d58dfa91614b495c84786d67dfc687f5b5e126ea.
 Not yet looked at: the 7 replays whose metadata did not parse (ValueError); the 2,523 replays
 that report version 4.9.3.75025 and the 689 that report 4.9.1.74456 although they came in 4.9.2
 packs (they need other game builds to play back).
+
+Addendum 2026-12-02 (review of pull request 5): the scripts are now tracked, and the corrected
+indexer reproduces the index.
+- scripts/replay_data/list_packs.py: the API listing used for the trial (reads the secret from
+  .env inside the process, never prints it). Its 4.9.2 output is tracked as
+  replay_packs_4.9.2_2026-12-01.tsv (222 packs; pack names, sizes and public URLs only).
+  Keeping the rows of 1000 bytes or more and their size and URL columns gives, line endings
+  aside, exactly the packs.tsv the download used.
+- scripts/replay_data/fetch_packs.sh: fetch.sh as run, with the listing and the zip directory
+  as arguments and the packs.tsv filter built in.
+- scripts/replay_data/unpack_packs.sh: unpack_4.9.2.sh as run, with the root and the unzip
+  binary as arguments.
+- scripts/replay_data/index_replays.py: the indexer with the debug-label fix built in (it reads
+  only the train and test lists and refuses a replay found in both). Rerun in WSL:
+    uv run --no-project --with mpyq python scripts/replay_data/index_replays.py         ~/replays/4.9.2 ~/replays/unplugged_lists 4.9.2 <out.csv>
+  Its output csv has sha256 b179b5a79562fce436812003d58dfa91614b495c84786d67dfc687f5b5e126ea,
+  the same as the relabelled index above, and its summary lines are the same as in the run above,
+  except that the split line now reads train 169,757, test 2,254.

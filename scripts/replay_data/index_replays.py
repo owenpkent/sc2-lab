@@ -1,0 +1,117 @@
+"""Engine-free index of unpacked replays from each replay's metadata file, 4 worker processes.
+
+Each row gives the replay, the pack it came from (first pack, sorted, when it is in several),
+its AlphaStar Unplugged split (train, test or none), and from replay.gamemetadata.json the game
+version, map, duration, and per player race, MMR, APM and result. The Unplugged debug list is
+not read: for 4.9.2 its 8 replays are all in the test list, so they are labelled test.
+
+Run in WSL from the repo root (the 2026-12-02 index):
+    uv run --no-project --with mpyq python scripts/replay_data/index_replays.py \
+        ~/replays/4.9.2 ~/replays/unplugged_lists 4.9.2 ~/replays/4.9.2/index.csv
+<root> holds replays/ and members/ from unpack_packs.sh. Prints a summary to stdout.
+"""
+
+import csv
+import json
+import sys
+import time
+from collections import Counter, defaultdict
+from multiprocessing import Pool
+from pathlib import Path
+
+import mpyq
+
+HEADER = ["replay", "pack", "unplugged_split", "version", "map", "duration",
+          "race1", "mmr1", "apm1", "result1", "race2", "mmr2", "apm2", "result2"]
+
+
+def read(p):
+    try:
+        raw = mpyq.MPQArchive(str(p), listfile=False).read_file("replay.gamemetadata.json")
+        m = json.loads(raw.decode("utf-8"))
+    except Exception as e:
+        return (p.stem, None, type(e).__name__)
+    ps = m.get("Players", [])
+    if len(ps) != 2:
+        return (p.stem, None, f"players={len(ps)}")
+    a, b = ps
+    return (p.stem, [m.get("GameVersion"), m.get("Title"), m.get("Duration"),
+                     a.get("AssignedRace"), a.get("MMR"), a.get("APM"), a.get("Result"),
+                     b.get("AssignedRace"), b.get("MMR"), b.get("APM"), b.get("Result")], None)
+
+
+def mmr(x):
+    return x if isinstance(x, (int, float)) and x > 0 else None
+
+
+def quantile(xs, f):
+    return xs[int(f * (len(xs) - 1))]
+
+
+def main():
+    root, lists, version, out = (Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3],
+                                 Path(sys.argv[4]))
+    t0 = time.time()
+    pack_of = defaultdict(list)
+    for f in sorted((root / "members").glob("*.txt")):
+        for line in f.read_text().split():
+            pack_of[Path(line).stem].append(f.stem)
+    split = {}
+    for name in ("train", "test"):
+        for line in (lists / f"offline-{name}.csv").read_text().split():
+            v, h = line.split(",")
+            if v == version:
+                if h in split:
+                    sys.exit(f"replay {h} is in both {split[h]} and {name}: refusing to label it")
+                split[h] = name
+    files = sorted((root / "replays").glob("*.SC2Replay"))
+    with Pool(4) as pool:
+        res = pool.map(read, files, chunksize=500)
+    rows, bad = [], Counter()
+    for stem, r, err in res:
+        if r is None:
+            bad[err] += 1
+            continue
+        pack = pack_of[stem][0] if pack_of[stem] else ""
+        rows.append([stem, pack, split.get(stem, "none")] + r)
+    with out.open("w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(HEADER)
+        w.writerows(rows)
+
+    print("pack member entries", sum(len(v) for v in pack_of.values()),
+          "distinct names", len(pack_of),
+          "names in more than one pack", sum(1 for v in pack_of.values() if len(v) > 1))
+    print("files on disk", len(files), "indexed", len(rows), "not indexed", dict(bad),
+          "seconds", round(time.time() - t0))
+    print("versions", dict(Counter(r[3] for r in rows)))
+    print("unplugged split of indexed", dict(Counter(r[2] for r in rows)),
+          f"| {version} list entries", dict(Counter(split.values())),
+          "| list entries not on disk", sum(1 for h in split if h not in pack_of))
+    both = [(mmr(r[7]), mmr(r[11])) for r in rows]
+    have = [(a, b) for a, b in both if a is not None and b is not None]
+    print("both players have MMR", len(have), "at least one missing", len(rows) - len(have))
+    for cut in (3500, 4000, 4500, 5000, 5500, 6000):
+        print(f"both MMR >= {cut}:", sum(1 for a, b in have if min(a, b) >= cut),
+              "| at least one >=", cut, ":", sum(1 for a, b in have if max(a, b) >= cut))
+    allm = sorted(x for pair in have for x in pair)
+    print("player MMR min", allm[0], "p10", quantile(allm, 0.1), "median", quantile(allm, 0.5),
+          "p90", quantile(allm, 0.9), "p99", quantile(allm, 0.99), "max", allm[-1],
+          "mean", round(sum(allm) / len(allm)))
+    matchups = Counter("v".join(sorted([str(r[6]), str(r[10])])) for r in rows)
+    print("matchups", dict(matchups.most_common()))
+    d = sorted(r[5] for r in rows if isinstance(r[5], (int, float)))
+    print("duration (metadata seconds) p10", d[len(d) // 10], "median", d[len(d) // 2],
+          "p90", d[9 * len(d) // 10])
+    print("maps", dict(Counter(r[4] for r in rows).most_common(12)))
+    print("results", dict(Counter(f"{r[9]}/{r[13]}" for r in rows).most_common(6)))
+    for race in ("Prot", "Terr", "Zerg"):
+        pv = [(r, a, b) for r, (a, b) in zip(rows, both)
+              if a is not None and b is not None and race in (r[6], r[10])]
+        print(f"games with a {race} player and both MMR:", len(pv), "| both >= 4500:",
+              sum(1 for r, a, b in pv if min(a, b) >= 4500), "| both >= 4500 and train split:",
+              sum(1 for r, a, b in pv if min(a, b) >= 4500 and r[2] == "train"))
+
+
+if __name__ == "__main__":
+    main()

@@ -36,7 +36,8 @@ not located. Nothing here was executed, so "works" means "the source says so", n
   test to run, not an assumption.
 - **4.9.2, first choice: AlphaStar Unplugged converter (`generate_dataset.py`, `supervised` mode)**, since its
   dataset versions include 4.9.2, it emits one tfrecord per replay and player with the human action shown in
-  the observation, and the `debug` set exists only for 4.9.2. Fallback and cross-check: DI-star's
+  the observation, and the `debug` set exists only for 4.9.2 (but its 8 replays are all in the
+  held-out `test` list, so smoke tests use `train` replays; see the replay-data sweep). Fallback and cross-check: DI-star's
   `replay_decoder.py` (its vendored pysc2 lists 4.9.2 and decodes per observed player).
 - **python-sc2 is the weakest route for imitation data.** `ObserverAI` is flagged "very experimental", and
   `GameState.actions` is exposed but we could not confirm from source whose actions it holds. It does let us reuse our own
@@ -54,9 +55,15 @@ not located. Nothing here was executed, so "works" means "the source says so", n
   filter the 64,396 replays by MMR, race matchup, result and length before any playback, and rank them for a small
   first conversion. `player_mmr` and `player_apm` are also available later from `replay_info` once the game
   is running (what `replay_actions.py` filters on: 1v1, >= 1000 loops, APM >= 10, MMR >= 1000).
-- **What an engine-free pass cannot give.** Per-step observation of unit positions and map state. Tracker events
-  only list damaged units' positions (at most 256 per event); there is no screen, minimap or camera state; unit
-  metadata in sc2reader is unversioned. So observations need playback with the matching binary.
+- **What an engine-free pass cannot give.** Complete per-step observations: every unit's position
+  and state at each step, and the map state. Tracker unit-position events are periodic and list
+  only units that have inflicted or taken damage, at most 256 per event (s2protocol README); unit metadata in sc2reader is unversioned. So complete
+  per-step observations need playback with the matching binary. Corrected 2026-12-02 (review of
+  pull request 5): some spatial data is in the replay without playback. In protocol 55958 the game
+  events include `SCameraUpdateEvent` with an `m_target` point, and the tracker's `SUnitBornEvent`,
+  `SUnitInitEvent` and `SUnitDiedEvent` carry `m_x` and `m_y`, so camera movement and construction
+  and death locations can be read engine-free `[VERIFIED-AT-SOURCE]` (s2protocol
+  `protocol55958.py` and README at commit `45b18b8`; not yet tried on a replay).
 - **Version discipline.** Pack 1 plays on the 3.16.1 build only, 4.9.2 data on the 4.9.2 build only. Both are
   in WSL; set `SC2PATH` per run (DI-star's per-version env var pattern is a working model).
 
@@ -78,12 +85,15 @@ not located. Nothing here was executed, so "works" means "the source says so", n
 
 Two checks, both with evidence in [_evidence/](_evidence/replay_playback_3.16.1_2026-12-01.txt).
 
-- **Playback works on the 3.16.1 build under WSL 2.** One pack replay (Protoss 5,402 MMR against
+- **Playback works on the 3.16.1 build under WSL 2.** (Wording corrected 2026-12-02, review of
+  pull request 5: the probe counted raw actions and did not count unit commands on their own; the
+  printed ability counts cannot bound the split here, so how many of the 3,151 are unit commands is
+  not known.) One pack replay (Protoss 5,402 MMR against
   Zerg 5,564, Mech Depot LE) was stepped from start to result through the raw protocol: 20,856 game
-  loops, 2,608 observations at 8 loops per step, 3,151 actions of the observed player, all of them
-  raw unit commands (57 distinct abilities), in 31 seconds (about 670 loops per second, 30 times
+  loops, 2,608 observations at 8 loops per step, 3,151 raw actions of the observed player (57
+  distinct unit-command abilities among them), in 31 seconds (about 670 loops per second, 30 times
   real time, one core). The result matched the replay's metadata. So the raw interface is available
-  on this build and gives the human's actions as unit commands, which closes two of the gaps above
+  on this build and gives the human's actions as raw actions, unit commands among them, which closes two of the gaps above
   for 3.16.1 (one replay, one observed player).
 - **python-sc2's observer does not work on 3.16.1.** `run_replay` needs a metadata key these
   replays lack, its Linux path rule sends the game a name it cannot open, and `ObserverAI` fails on

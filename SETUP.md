@@ -110,11 +110,15 @@ loops in about 6 seconds of wall-clock for one game on one core, roughly 60 time
   `samples/replay-api` README). It needs a client id and secret from a Blizzard developer account
   (develop.battle.net, API Access, Create Client), kept as `BLIZZARD_CLIENT_ID` and
   `BLIZZARD_CLIENT_SECRET` in the gitignored `.env` at the repo root. Packs are stored in WSL
-  under `~/replays/4.9.2/` (zips in `_zips`), outside the repo.
+  under `~/replays/4.9.2/` (zips in `_zips`), outside the repo. List, download, unpack and index
+  them with the scripts in [scripts/replay_data/](scripts/replay_data/) (each has its command in
+  its header). Do not use AlphaStar Unplugged's `get_replays.sh` with this key: it prints the
+  secret and passes it on the command line.
 - The package ships the map packs Ladder 2017 Season 1 to Ladder 2019 Season 1 and Melee.
   Simple64 is there; AcropolisLE is not, so A1's second map still has to be added before A1 can
   run on this build.
 - Ubuntu had no `unzip` and `sudo` needs a password, so the archive was unpacked with an `unzip`
   binary taken from the Ubuntu package without installing it (`apt-get download unzip`, then
   `dpkg -x` into a scratch folder). The archive does not carry Unix permissions: run
-  `chmod +x ~/StarCraftII/Versions/Base*/SC2_x64` after unpacking any build.
+  `chmod +x "$SC2PATH"/Versions/Base*/SC2_x64` after unpacking a build, with `SC2PATH` set to
+  that build's folder (`~/StarCraftII` for 4.9.2, `~/StarCraftII-3.16.1` for 3.16.1).
