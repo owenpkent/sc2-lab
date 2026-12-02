@@ -43,8 +43,9 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
   one replay played back on the 4.9.2 build.
 - [ ] All 107 version 4.9.2 packs: download started 2026-12-01 into `~/replays/4.9.2/_zips` in
   WSL (resumable, `fetch.sh`). Then unpack, index every replay by version, MMR, race, result and
-  length, and track the summary. The AlphaStar Unplugged `train` and `test` lists (behind a Google
-  sign-in) would give the published split; without them the split is ours, by replay hash.
+  length, and track the summary. The AlphaStar Unplugged `train` and `test` lists are in
+  `~/replays/unplugged_lists/` (169,757 train and 2,254 test replays for 4.9.2), so the held-out
+  split is the published one.
 - [ ] The 538 version 4.9.1 replays in the trial pack need the 4.9.1 Linux build (3.6 GB) to play
   back; decide after the full index shows how many there are.
 

@@ -185,6 +185,26 @@ Evidence: [_evidence/replay_api_trial_4.9.2_2026-12-01.txt](_evidence/replay_api
   4.9.2 holds on the order of a million replays, about a quarter of them with both players at or
   above 3500. That is an extrapolation from one pack, to be replaced by the index of all of them.
 
+## Addendum (2026-12-01): the published replay lists are readable without a sign-in
+
+The AlphaStar Unplugged script names the three lists at `storage.cloud.google.com`, which asks for
+a Google sign-in. The same objects answer anonymously at
+`https://storage.googleapis.com/dm-starcraft-offline-datasets/offline-{train,test,debug}.csv`
+(HTTP 200). They are now in WSL at `~/replays/unplugged_lists/` (untracked). Each row is a game
+version and a replay hash. This closes the gap "replay count per set".
+
+| List | Bytes | sha256 | Rows | 4.8.2 | 4.8.3 | 4.8.4 | 4.8.6 | 4.9.0 | 4.9.1 | 4.9.2 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| train | 98,564,543 | `8b09a83fb0aa5a240db74a5a85e8a977f44ae735255183ae842787aa8fbabf37` | 1,388,233 | 195,339 | 401,879 | 122,010 | 251,368 | 128,888 | 118,992 | 169,757 |
+| test | 1,103,411 | `ee5f55be9c3e2e403705f3819ae48c518e078ff736925faf2c461e3fd247b575` | 15,541 | 2,568 | 2,547 | 1,562 | 3,339 | 1,718 | 1,553 | 2,254 |
+| debug | 574 | `9bd408130b39f3decb6626acfce7eb62a3bc01053db1628b1ea7362e1795d437` | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 8 |
+
+- The train list's 1,388,233 rows agree with the paper's "about 1.4 million" games.
+- For version 4.9.2 the published split is 169,757 train replays and 2,254 test replays. Of the
+  trial pack's 10,000 replays, 1,866 are in the train list and 20 in the test list.
+- So the held-out split can be the published one, not one of our own: train on listed train
+  replays, evaluate on listed test replays, and results stay comparable with the paper's setup.
+
 ## Confabulation catches
 
 One. A web search result summary said MSC "is built on ... the replay pack of about 800,000 matches". The
