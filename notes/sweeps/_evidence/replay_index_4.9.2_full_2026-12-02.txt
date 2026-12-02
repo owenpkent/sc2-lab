@@ -89,3 +89,12 @@ both MMR >= 5000: 18093 | at least one >= 5000 : 30709
 both MMR >= 5500: 6261 | at least one >= 5500 : 11498
 both MMR >= 6000: 2025 | at least one >= 6000 : 4231
 All other summary lines are as above. The "both" counts, which the notes rely on, are unchanged.
+
+Validation 2026-12-02 (third review of pull request 5): the first unpack used unzip -n without
+staging, so its .done markers could in principle cover a truncated replay. The revised
+scripts/replay_data/unpack_packs.sh treats those legacy markers as untrusted: for each pack it
+compares every installed member with the zip's central directory (size and CRC-32, no
+re-extraction) before writing a v2 marker. Run in WSL at nice 10 on ~/replays/4.9.2:
+exit 0, 107 of 107 packs "legacy marker validated", 0 FAIL, 0 mismatch, final line
+UNPACKED packs_done=107 files=928214 bytes=67468400769
+So every replay on disk matches the archive it came from.

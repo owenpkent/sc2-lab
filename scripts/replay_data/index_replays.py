@@ -15,6 +15,7 @@ Disk coverage is computed from the replay files actually present, not from the m
 """
 
 import csv
+import importlib.util
 import json
 import os
 import sys
@@ -97,6 +98,12 @@ def mmr_stats(rows):
     return both, have, anyp, cuts, allm
 
 
+def check_parser():
+    if importlib.util.find_spec("mpyq") is None:
+        sys.exit("mpyq is not installed: cannot read replays, refusing to write the index "
+                 "(run with: uv run --no-project --with mpyq python ...)")
+
+
 def write_index(out, rows):
     tmp = out.with_name(out.name + ".tmp")
     with tmp.open("w", newline="") as f:
@@ -115,6 +122,7 @@ def main():
     files = sorted((root / "replays").glob("*.SC2Replay"))
     if not files:
         sys.exit(f"no .SC2Replay files in {root / 'replays'}: refusing to write {out}")
+    check_parser()
     with Pool(4) as pool:
         res = pool.map(read, files, chunksize=500)
     rows, bad = [], Counter()
@@ -124,6 +132,8 @@ def main():
             continue
         pack = pack_of[stem][0] if pack_of[stem] else ""
         rows.append([stem, pack, split.get(stem, "none")] + r)
+    if not rows:
+        sys.exit(f"no replay could be parsed ({dict(bad)}): refusing to replace {out}")
     write_index(out, rows)
 
     cov = coverage([p.stem for p in files], pack_of, split, [r[0] for r in rows])

@@ -94,7 +94,54 @@ def test_subset_without_mmr_pairs_does_not_crash(tmp_path, monkeypatch, capsys):
             return [(p.stem, meta, None) for p in files]
 
     monkeypatch.setattr(ir, "Pool", FakePool)
+    monkeypatch.setattr(ir, "check_parser", lambda: None)
     out = tmp_path / "index.csv"
     monkeypatch.setattr(sys, "argv", ["x", str(root), str(lists), "4.9.2", str(out)])
     ir.main()
     assert out.exists() and "no replay has both MMRs" in capsys.readouterr().out
+
+
+def _setup(tmp_path):
+    root, lists = tmp_path / "root", tmp_path / "lists"
+    (root / "replays").mkdir(parents=True)
+    (root / "members").mkdir()
+    lists.mkdir()
+    (lists / "offline-train.csv").write_text("")
+    (lists / "offline-test.csv").write_text("")
+    (root / "replays" / "r1.SC2Replay").write_bytes(b"x")
+    out = tmp_path / "index.csv"
+    out.write_text("OLD")
+    return root, lists, out
+
+
+def test_missing_parser_refuses_and_keeps_old_index(tmp_path, monkeypatch):
+    root, lists, out = _setup(tmp_path)
+    monkeypatch.setattr(ir.importlib.util, "find_spec", lambda name: None)
+    monkeypatch.setattr(sys, "argv", ["x", str(root), str(lists), "4.9.2", str(out)])
+    with pytest.raises(SystemExit) as e:
+        ir.main()
+    assert "mpyq" in str(e.value) and out.read_text() == "OLD"
+
+
+def test_all_replays_failing_to_parse_keeps_old_index(tmp_path, monkeypatch):
+    root, lists, out = _setup(tmp_path)
+
+    class FailPool:
+        def __init__(self, n):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def map(self, fn, files, chunksize=1):
+            return [(p.stem, None, "ValueError") for p in files]
+
+    monkeypatch.setattr(ir, "Pool", FailPool)
+    monkeypatch.setattr(ir, "check_parser", lambda: None)
+    monkeypatch.setattr(sys, "argv", ["x", str(root), str(lists), "4.9.2", str(out)])
+    with pytest.raises(SystemExit) as e:
+        ir.main()
+    assert "no replay could be parsed" in str(e.value) and out.read_text() == "OLD"

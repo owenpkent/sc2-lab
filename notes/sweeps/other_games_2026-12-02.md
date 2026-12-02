@@ -244,9 +244,15 @@ Scale: H good, M usable with work, L poor. Transfer means value carried back to 
   (same top three) from a fresh round robin of 20 games per pair on one 16x16 map. If not, the
   pool is not stable enough to pre-register against.
 - generals-bots fidelity: the README's claim that 10,000 ranked 2026 games replay identically is
-  checked on 100 replays from the same kind of corpus it was made on: current-format `.gior`
-  replays (format 16 and later) under today's rules. Any board mismatch on those kills it as an
-  evaluation sim. Corrected 2026-12-02 (review of pull request 5): the earlier plan sampled the 200k
+  checked on 100 eligible replays from the same kind of corpus it was made on: ranked base-game
+  1v1 `.gior` replays in formats 16 and 18, kept only if they pass upstream's preparation filter
+  (`replay_prep.py`, which excludes ladder event days with modifiers or map features such as
+  swamps), with our board compared to the site engine's tile by tile at every tick by
+  `board_diff.py`. Any board mismatch on those kills it as an evaluation sim. Corrected again
+  2026-12-02 (third review of pull request 5): the published result is "10,000 base-game replays"
+  of "ranked 1v1 replays of the current game (replay formats 16 and 18, 2026)", "boards identical
+  to the site's engine at every in-game tick" (`paper/validation/README.md` at `954927f`); an
+  event replay with modifiers is outside it. `[VERIFIED-AT-SOURCE]` Corrected 2026-12-02 (review of pull request 5): the earlier plan sampled the 200k
   archive, but the validator behind the 10,000-game figure targets "current-format generals.io
   games (.gior, format 16+) ... under today's rules" (`paper/validation/replay_recent.py` at
   commit `954927f`), while the official tools for the older archive support "Only Replay versions

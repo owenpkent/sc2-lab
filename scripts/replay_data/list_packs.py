@@ -30,6 +30,17 @@ def https(url):
     return "https://" + url[len("http://"):] if url.startswith(HTTP_HOST) else url
 
 
+def content_length(resp):
+    """Size from a HEAD response; -1 (a sizing failure) unless 200 with a numeric length."""
+    if resp.status_code != 200:
+        return -1
+    try:
+        n = int(resp.headers.get("Content-Length", ""))
+    except (TypeError, ValueError):
+        return -1
+    return n if n >= 0 else -1
+
+
 def parse_env(path):
     env = {}
     for line in Path(path).read_text(encoding="utf-8").splitlines():
@@ -99,7 +110,7 @@ def main(argv):
                 continue
             url = https(requests.compat.urljoin(base, m.json()["path"]))
             h = requests.head(url, timeout=60, allow_redirects=True)
-            n = int(h.headers.get("Content-Length", 0)) if h.status_code == 200 else -1
+            n = content_length(h)
             if n < 0:
                 failed += 1
             elif n < 1000:

@@ -55,9 +55,11 @@ open_questions:
   was Zerg versus Zerg on Kairos Junction, SCC Terran versus Terran on Triton, and ROA-Star Protoss versus
   Protoss on Kairos Junction. Built-in generalization is a separate question: SCC Table 2 (c66, c67) evaluates
   the final Terran agent against the Elite and CheatInsane built-in bots as Terran versus all three races
-  on three maps (Triton, Kairos Junction, Catalyst), with the agent trained on Triton only. No source
-  here reports a reduced-compute agent beating humans as more than one race or on more than one map, and
-  the SCC built-in result is one race played, not three.'
+  on three maps (Triton, Kairos Junction, Catalyst), with the agent trained on Triton only during reinforcement
+  learning; its supervised data included Triton and Kairos Junction, so only Catalyst was unseen throughout
+  training (c78; corrected 2026-12-02, third review of pull request 5). No source here reports a reduced-compute
+  agent beating humans as more than one race or on more than one map, and the SCC built-in result is one
+  race played, not three.'
 - 'AI Arena and scripted bots against humans (2026-12-02, review of pull request 5, rewritten): documented
   exhibitions exist. ProBots published a 2022 replay pack of ProBots versus Humans with bonus games against
   Holyhit, described as a GM Protoss player (c75), but the post is paywalled, so the results and the bot

@@ -81,3 +81,18 @@ def test_sizing_failure_keeps_old_output(tmp_path, monkeypatch):
 def test_https_helper_only_rewrites_blizzard_host():
     assert lp.https(BASE + "a.zip").startswith("https://")
     assert lp.https("http://other.example/a.zip") == "http://other.example/a.zip"
+
+
+def test_head_without_content_length_is_a_sizing_failure(tmp_path, monkeypatch):
+    _fake(monkeypatch)
+    monkeypatch.setattr(lp.requests, "head", lambda url, **k: Resp(headers={}))
+    out = tmp_path / "packs.tsv"
+    out.write_text("OLD\n")
+    assert lp.main(["x", _env(tmp_path), str(out), "4.9.2", "4.9.2"]) == 1
+    assert out.read_text() == "OLD\n"
+
+
+def test_content_length_helper():
+    assert lp.content_length(Resp(headers={"Content-Length": "12"})) == 12
+    assert lp.content_length(Resp(headers={"Content-Length": "x"})) == -1
+    assert lp.content_length(Resp(status=404, headers={"Content-Length": "12"})) == -1
