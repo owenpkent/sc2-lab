@@ -26,9 +26,17 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
 - [x] Fallback replay data on disk, 2026-12-01: Blizzard's 3.16.1 Pack 1 (64,396 replays) with
   the 3.16.1 Linux build, at `~/StarCraftII-3.16.1` in WSL
   (see [SETUP.md](SETUP.md#6-headless-linux-later)).
-- [ ] Play one 3.16.1 replay back through the API (a launch: Owen's go), then write the
-  replay-to-training-data step. Needs a prior-art sweep on replay parsing first (PySC2 replay
-  observers, the AlphaStar Unplugged converter, python-sc2's observer mode).
+- [x] Replay playback test and parsing sweep, 2026-12-01
+  ([sweep and addendum](notes/sweeps/replay_parsing_2026-12-01.md)): one 3.16.1 replay stepped
+  through the raw protocol gives every observation and the player's actions as unit commands, at
+  about 30 times real time; python-sc2's observer does not work on 3.16.1; the pack is indexed by
+  MMR without the game (28,672 replays with both players at or above 3500, 6,420 at or above 4500).
+- [ ] Imitation track, before any training: a candidate frame that names the replay subset (MMR
+  floor, races, minimum length), the held-out split by replay hash, what the policy decides (the
+  B1 attack-timing decision first, or more), and the baseline it must beat. The replay-to-data
+  step is written to that frame, not before it.
+- [ ] Try PySC2 against the 3.16.1 build on Python 3.12 (five replays), as the sweep's first
+  choice; the raw-protocol probe is the fallback that already works.
 - [ ] First-choice replay data ([sweep](notes/sweeps/replay_data_2026-12-01.md)): the AlphaStar
   Unplugged 4.9.2 `test` and `train` sets (about 15 GB). Needs a Blizzard developer key (Owen's
   account, client id and secret in `.env`) and a small trial with the `debug` set first, since it

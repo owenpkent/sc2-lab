@@ -100,8 +100,12 @@ loops in about 6 seconds of wall-clock for one game on one core, roughly 60 time
   3.16.1 Pack 1 unpacked over it (`3.16.1-Pack_1-fix.zip`, 2,606,688,129 bytes, sha256
   `05079c9202b7bcc56c36bfbded0c047a9c5f6ad3b9d0a13aae412b3a7d8801ad`): 64,396 replays in
   `Replays/`, 4.95 GB, about 77 kB each, with the pack's `Battle.net` cache beside them. Both
-  archives were deleted after unpacking. This build has not been launched and no replay has been
-  played back yet. The replays stay inside WSL and are never tracked or redistributed.
+  archives were deleted after unpacking. One replay has been played back on this build (see
+  [notes/sweeps/replay_parsing_2026-12-01.md](notes/sweeps/replay_parsing_2026-12-01.md)). Run it
+  with `SC2PATH=$HOME/StarCraftII-3.16.1`. python-sc2's observer does not work on 3.16.1; give
+  the game an absolute replay path through the raw protocol. `~/Documents/StarCraft II/Replays`
+  is a link to this build's `Replays` folder. The replays stay inside WSL and are never tracked
+  or redistributed.
 - The package ships the map packs Ladder 2017 Season 1 to Ladder 2019 Season 1 and Melee.
   Simple64 is there; AcropolisLE is not, so A1's second map still has to be added before A1 can
   run on this build.

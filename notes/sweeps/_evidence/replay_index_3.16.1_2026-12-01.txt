@@ -1,0 +1,22 @@
+Engine-free index of Blizzard's 3.16.1 Pack 1, 2026-12-01.
+
+Method: for every *.SC2Replay in the pack, read replay.gamemetadata.json from the archive with mpyq
+(no game launched), keep the two players' race, MMR, APM and result, the map and the duration.
+An MMR that is missing, zero or negative counts as missing. 35 seconds for the whole pack, one
+process. The per-replay table stays inside WSL (untracked); this file is the summary only.
+
+replays indexed 64395 unreadable or not two players 1 seconds 35
+versions {'3.16.1.55958': 64389, '3.16.0.55505': 6}
+both players have MMR 50360 at least one missing 14035
+both MMR >= 3500: 28672 | at least one >= 3500 : 31965
+both MMR >= 4000: 14871 | at least one >= 4000 : 17921
+both MMR >= 4500: 6420 | at least one >= 4500 : 9004
+both MMR >= 5000: 2488 | at least one >= 5000 : 3987
+both MMR >= 5500: 855 | at least one >= 5500 : 1569
+both MMR >= 6000: 283 | at least one >= 6000 : 547
+player MMR min 1630 p10 2853 median 3672 p90 4739 p99 5904 max 6988 mean 3749
+matchups {'TerrvZerg': 16470, 'ProtvTerr': 14040, 'ProtvZerg': 11397, 'TerrvTerr': 10353, 'ZergvZerg': 7120, 'ProtvProt': 5015}
+duration (metadata seconds) p10 63 median 877 p90 1639
+maps {'Odyssey LE': 4669, 'Ascension to Aiur LE': 4579, 'Interloper LE': 4199, 'Mech Depot LE': 4165, 'Acolyte LE': 3944, 'Abyssal Reef LE': 3851, 'Catallena LE (Void)': 3450, '飞升艾尔 - 天梯版': 3105, '奥德赛 - 天梯版': 3062, '机甲维护站 - 天梯版': 2513, '深海暗礁 - 天梯版': 2491, '闯星 - 天梯版': 2426}
+results {'Loss/Win': 32215, 'Win/Loss': 32001, 'Undecided/Undecided': 164, 'Tie/Tie': 15}
+games with a Protoss player and both MMR: 23199 | of those both >= 4500: 2939
