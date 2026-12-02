@@ -64,8 +64,10 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
 - [ ] **Step 5: a human-referenced check.** From
   [gm-reduced-compute](docs/research/gm-reduced-compute.md): no agent below AlphaStar's compute has
   an official rank; all three such papers used invited Master, Grandmaster or professional players,
-  on one race and one map, after 50 or more days on a GPU cluster. No source reports a
-  Grandmaster-level result from one machine, or how ladder bots fare against humans. So this step
+  on one race and one map, with checkpoints of 39 to 57 training days on GPU clusters (SCC's
+  first Grandmaster-tier win at day 39). No source reports training to Grandmaster level on one
+  machine, though match play needed only one GPU. Ladder bots have played humans in exhibitions
+  (ProBots against Holyhit, 2022), but no source maps ladder Elo to human rank. So this step
   would be invited-player matches, designed when step 4 is reached.
 - [ ] Re-run `fetch` for `gm-reduced-compute` when the arXiv API answers again (HTTP 403 on every
   request on 2026-12-01); its eight arXiv seeds returned nothing, and the papers cited were already

@@ -95,17 +95,33 @@ Owen's long-term target is Grandmaster strength. Every claim below is rendered i
 
 - AlphaStar Final was rated at Grandmaster level for all three races on Battle.net, with each
   agent trained on 32 third-generation TPUs over 44 days (Vinyals 2019).
-- Three later agents report human-level results with less compute, each for one race on one map
-  and none with an official Battle.net rank:
-  - TStarBot-X (Han 2020), Zerg versus Zerg on Kairos Junction: 11:0 and 13:0 against two Master
-    players, 7:0 and 4:1 against two Grandmaster players, after 57 days on 144 V100 GPUs and
-    13,440 CPU cores. The authors say they cannot place it at an official level.
-  - SCC (Wang 2020), Terran versus Terran on Triton: 3:2 and 5:0 against two GrandMaster-tier
-    players and 2:0 in each of two best-of-three matches against professionals; the first main
-    agent trained for about 58 days. Its hardware is not stated in a quotable passage.
+- Three later agents report human-level results with less compute, none with an official
+  Battle.net rank. Their human matches are each for one race on one map (amended 2026-12-02,
+  review of pull request 5: checkpoint age per result and hardware scope per figure):
+  - TStarBot-X (Han 2020), Zerg versus Zerg on Kairos Junction. Its Table 5 gives the checkpoint
+    of each series: 11:0 and 13:0 against two Master players at training days 47 and 49, and
+    against Grandmaster players 3:0 and 4:1 at day 55 and 4:0 at day 57 (the prose reports the
+    final agents after 57 days winning 7:0 and 4:1 against two Grandmasters). Hardware: 144 V100
+    GPUs and 13,440 CPU cores for the whole league system, of which the authors generally assign
+    32 GPUs to training the main agent. Match play: a GTX 1650 laptop for local games and one V100
+    on a cloud machine for remote games. The authors say they cannot place it at an official level.
+  - SCC (Wang 2020), Terran versus Terran on Triton for human matches: 3:2 against a
+    GrandMaster-tier player at training day 39 and 5:0 against another at day 47, and 2:0 in each
+    of two best-of-three matches against professionals; the longest training schedule is about
+    58 days. Against the built-in Elite and CheatInsane bots its final agent wins 96 to 100 per
+    cent as Terran against all three races on Triton, Kairos Junction and Catalyst, though
+    trained only on Triton as Terran versus Terran. Its hardware is not stated in a quotable
+    passage.
   - Huang 2023 (Protoss versus Protoss on Kairos Junction): a win rate of no less than 50 per cent
     over 20 matches against each of three professionals after 50 days of league training, on 64
-    V100 GPUs and 4600 CPU cores for a single training agent.
+    V100 GPUs and 4600 CPU cores per agent. Match hardware is not stated.
+- A large language model agent on home hardware (Ma 2024, arXiv v3): a fine-tuned Qwen1.8B needing
+  4 GB of GPU memory has results of 0 of 10 against a professional (MMR 5918) and a Grandmaster
+  (MMR 5001), 5 of 10 against a Gold player (MMR 2556) and 10 of 10 against a new player.
+- Ladder bots and humans: the AI Arena 2025 tournament final is listed as NegativeZero 3-0 Xena
+  (the top 16 ladder authors qualify), and ProBots published a 2022 replay pack of games against
+  humans including Holyhit, described as a GM Protoss player. Both are grey sources and give no
+  rating.
 - Imitation alone: AlphaStar Supervised reached an average rating of 3,699, above 84 per cent of
   players (Vinyals 2019). Offline reinforcement learning on the same kind of data beats the
   published behaviour cloning agent 90 per cent of the time but stays far from AlphaStar Final
@@ -117,12 +133,16 @@ Owen's long-term target is Grandmaster strength. Every claim below is rendered i
 
 ### Our reading (not sourced)
 
-- No cached source reports a Grandmaster-level result from a single machine. The smallest
-  human-level setup above is a cluster of 64 data-centre GPUs for one training agent, running for
-  50 days. One desktop GPU is outside everything published here, so this target has no recipe to
-  reproduce.
-- No source says how strong AI Arena ladder bots are against humans (recorded as an open
-  question), so the ladder is a proxy of unknown human-equivalent strength.
+- No cached source reports training an agent to Grandmaster level on a single machine. Playing
+  at that level needs far less: TStarBot-X played its Grandmaster games on one V100 and its Master
+  games on a laptop GPU. The hardware figures are not at one scope (per agent for Huang, whole
+  league for Han, unknown for SCC), so they give no minimum; the smallest stated per-agent
+  training budget is Huang's 64 V100s. The earliest human-level checkpoint is SCC's 3:2 against a
+  GrandMaster-tier player at day 39. One desktop GPU for training is outside everything published
+  here, so this target has no recipe to reproduce.
+- Ladder bots have played humans in exhibitions (ProBots against Holyhit in 2022), but no source
+  relates a bot's ladder Elo to a human ladder rank, so the ladder is still a proxy of unknown
+  human-equivalent strength.
 - Beating level 10 is a real step but, on the informal anchor above, still far below Grandmaster.
 - The staircase in [TODO.md](../TODO.md) follows from this: built-in levels, then the ladder,
   with any human-referenced check to be designed as invited-player matches, which is how all

@@ -102,6 +102,20 @@ repair agent removed the stale `entailed_for` lines from the claims it touched w
 repair agent to leave that field alone. For the extraction brief: forbid location words ("in
 their abstract", "in the appendix") in a claim unless the quote shows them.
 
+**gm-reduced-compute, review round (2026-12-02).** A code review of pull request 5 raised five
+points against the page (checkpoint ages, hardware scopes, the one-map conclusion, Ma et al.'s
+human matches, human exhibitions of ladder bots). `add arxiv:2312.11865` worked this time and
+upgraded Ma et al. to full text (arXiv v3, which has the human-match table); three web pages were
+added (AI Arena 2025 tournament, a ProBots Patreon post, and a YouTube page cached as an empty
+shell and not cited). The full text no longer holds c17's abstract sentence, so c17 failed
+`verify` and was deleted. 12 claims were added and 4 changed; the checker failed 8 of the 16
+(50 per cent: details outside the quote again, plus two absences written as claims); repair
+widened 3 quotes and narrowed 5 claims; the re-check passed all 8 and agreed with 5 audited
+passes. One reviewer pointer did not hold (ROA-Star's appendix gives training hardware only, not
+match hardware). 74 claims render. The claims file now lists deleted ids under `removed`, and the
+method line reports them (77 extracted, 3 removed, 74 shown). For briefs: put absences ("not
+stated", "paywalled") in open questions, never in a claim.
+
 **smac-testbeds (2026-11-30).** 23 documents cached (5 full text). 52 claims; 9 failed entailment
 on first pass (17 per cent), again mostly unstated specifics and quotes missing their antecedent.
 The orchestrator sent five borderline passes back too. All 14 were repaired by widening or

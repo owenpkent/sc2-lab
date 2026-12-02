@@ -25,8 +25,8 @@ locally, untracked.
 **Target: Grandmaster strength (Owen, 2026-12-01)**, approached by a staircase of measurable
 proxies in [TODO.md](TODO.md): A1 baseline, level 7, level 10, the AI Arena top tier, then a
 human-referenced check. The fifth page shows why: human-level results below AlphaStar's compute
-exist (TStarBot-X, SCC, Huang 2023) but each took 50 or more days on a GPU cluster, for one race
-on one map, and none came from one machine
+exist (TStarBot-X, SCC, Huang 2023), each with human matches on one race and one map, from
+checkpoints of 39 to 57 training days on a GPU cluster, and none trained on one machine
 ([summary](docs/prior-art.md#grandmaster-target-what-less-compute-has-reached-2026-12-01)).
 
 StarCraft II is not installed on Windows, no evaluation game has been played, LEARNINGS is empty. WSL 2 is installed

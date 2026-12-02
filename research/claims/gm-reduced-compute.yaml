@@ -1,5 +1,15 @@
 slug: gm-reduced-compute
+removed:
+- c35
+- c42
+- c17
 open_questions:
+- 'Repair after the entailment check (2026-12-02, review of pull request 5): c5, c22, c67, c69, c72, c73,
+  c75 and c77 were narrowed or given wider quotes so that every qualifier sits in the quote. Absences
+  stay here, not in claims: the ProBots post is paywalled beyond its teaser, so the results of the games
+  against Holyhit and the bot version are not stated, and the 2025 tournament final is bot versus bot
+  with no human player. The pointer from c5 to the per-result training days (c68, c69) moved to the checkpoint-age
+  note below.'
 - No cached source reports an official Battle.net rank or MMR for any full-game agent trained with less
   compute than AlphaStar. Han et al. (2020) say they cannot place TStarBot-X at an official level; Wang
   et al. (2020) and Huang et al. (2023) evaluated against invited players off the ladder. The strongest
@@ -10,7 +20,22 @@ open_questions:
   are carried, and the number of games is not stated.'
 - Wang et al. (2020) SCC hardware (number of GPUs or CPU cores, wall-clock cost) was not found in a quotable
   passage; only "order of magnitude less computation" and the 58-day main-agent schedule are carried.
-  The Table 3 ladder tier and MMR are the human player's, not SCC's.
+  The Table 3 ladder tier and MMR are the human player's, not SCC's. The SCC match-inference hardware
+  is not stated either, and neither is the ROA-Star match-inference hardware (Huang et al. Appendix A.5
+  describes training infrastructure only, so the reviewer's pointer to it for inference is not supported).
+- 'Hardware scopes (2026-12-02, review of pull request 5): the carried budgets are labelled by scope.
+  Per-agent training: AlphaStar 32 TPUs over 44 days (c18) and ROA-Star 64 V100 GPUs per agent (c48, c72).
+  Whole-system training: TStarBot-X 144 V100 GPUs, of which 32 train the main agent (c21, c22, c23, narrowed
+  to say so). Match inference: AlphaStar a single consumer GPU (c20), TStarBot-X a GTX 1650 laptop for
+  the local games (c24) and a one-V100 cloud VM for the remote games (c71). The scopes are not interchangeable:
+  a per-agent figure of one system must not be set beside the whole-system figure of another.'
+- 'Checkpoint age (2026-12-02, review of pull request 5): human results are tied to the training day of
+  the checkpoint, separately from the total duration. SCC Table 3 (c10): Grandmaster-tier games at day
+  39 (3:2) and day 47 (5:0), while the longest schedule is 58 days (c25). TStarBot-X Table 5 (c68, c69):
+  Master series at days 47 and 49 and Grandmaster games at days 55 (twice) and 57, although the prose
+  (c5, narrowed) says the final agents after 57 days were evaluated; the table gives the per-result day.
+  The Table 5 text layer was readable on this pass, so the earlier statement that its rows are not carried
+  is withdrawn. Not carried: what the Expertise column means beyond its header.'
 - AlphaStar Unplugged (Mathieu et al. 2023) reports no human-referenced result and its training hardware
   and wall-clock time were not found in a quotable passage. Its offline agents are scored only against
   the very_hard built-in bot and six reference agents. Its Table 4 and Table 5 numbers are carried only
@@ -26,23 +51,42 @@ open_questions:
   stated.
 - Han et al. (2020) Table 1 (AlphaStar versus TStarBot-X side by side) has garbled column order in the
   text layer, so the TPU, GPU, CPU and replay-count comparison is carried only through prose sentences.
-  The Table 5 per-player rows (ranks, region, training days) are also not carried.
-- TStarBot-X was evaluated only as Zerg versus Zerg on Kairos Junction, SCC only as Terran versus Terran
-  on Triton, and ROA-Star only as Protoss versus Protoss on Kairos Junction. No source here reports a
-  reduced-compute agent that plays all three races or a map pool, so the AlphaStar-style generality is
-  unmatched.
-- 'AI Arena and scripted bots against humans: no cached or retrievable source states how strong AI Arena
-  ladder bots are against human players. The AI Arena wiki (grey) describes bot-versus-bot round-robin
-  Elo only. Liquipedia pages on AI Arena Season 2 (HTTP 403 to the pipeline), the 2020 ICCM paper "Characterizing
+- 'Race and map scope (2026-12-02, review of pull request 5, rewritten): in the human matches TStarBot-X
+  was Zerg versus Zerg on Kairos Junction, SCC Terran versus Terran on Triton, and ROA-Star Protoss versus
+  Protoss on Kairos Junction. Built-in generalization is a separate question: SCC Table 2 (c66, c67) evaluates
+  the final Terran agent against the Elite and CheatInsane built-in bots as Terran versus all three races
+  on three maps (Triton, Kairos Junction, Catalyst), with the agent trained on Triton only. No source
+  here reports a reduced-compute agent beating humans as more than one race or on more than one map, and
+  the SCC built-in result is one race played, not three.'
+- 'AI Arena and scripted bots against humans (2026-12-02, review of pull request 5, rewritten): documented
+  exhibitions exist. ProBots published a 2022 replay pack of ProBots versus Humans with bonus games against
+  Holyhit, described as a GM Protoss player (c75), but the post is paywalled, so the results and the bot
+  version are not stated. A 2022 Harstem versus NegativeZero video is reported by the reviewer, but its
+  cached page (web:1cde01e35e72) is an empty shell with only a title and names no channel or opponent,
+  so it is not carried. The relation between bot ladder Elo (the AI Arena wiki, bot-versus-bot round-robin
+  only, c64 and c65) and human ladder rank stays open, and the 2025 tournament (c73, c74) is bot versus
+  bot. Liquipedia pages on AI Arena Season 2 (HTTP 403 to the pipeline), the 2020 ICCM paper "Characterizing
   Human vs Machine Gameplay in StarCraft II" (PDF, not downloaded) and community guides on built-in AI
   league equivalents (HTTP 403) were found but not cached.'
 - 'An IEEE Spectrum article (cached as web:cebdfd7712c7, grey) reports exhibition matches in which the
   best bots of the AIIDE StarCraft competition lost to a human player, but the text says the competition
   is for StarCraft: Brood War, not StarCraft II, so it is outside the question and no claim is carried.
   The SCMP article (web:b56932b705da) is paywalled in the cache and carries no usable text.'
-- 'arxiv:2312.11865 (Ma et al. 2024) is an abstract only: the eight-year-player comparison is the authors''
-  report of human experts'' opinion in a textual StarCraft II environment, not a rating, and the experimental
-  conditions are not in the abstract.'
+- 'arxiv:2312.11865 (Ma et al.) is now cached as full text (2026-12-02, review of pull request 5, rewritten;
+  the earlier note that it was abstract-only is withdrawn). All quotes are from arXiv v3. The stored journal
+  field says "neural information processing systems" with DOI 10.52202/079017-4240, but the cached text
+  is the arXiv version, so the rendered page should not credit a venue edition. The abstract''s eight-year-player
+  comparison (old c17) no longer appears in the cached v3 text, so c17 is deleted. Table 3 (c70) gives
+  the actual human matches: a fine-tuned Qwen1.8B agent, Protoss against human Zerg players from the Asian
+  server, 0/10 against a pro gamer (MMR 5918), 0/10 against a Grandmaster (MMR 5001), 5/10 against a Gold
+  player (MMR 2556) and 10/10 against a new player. Conditions (c76): home PCs with 4GB of GPU memory,
+  human players from the Asian server. The result column is read as the agent''s wins out of 10, which
+  is how the section 5.3 prose describes the Gold-player result as on par; the table does not label the
+  column.'
+- 'Structural changes (2026-12-02, review of pull request 5): c5 narrowed to the paper''s own wording
+  and pointed at the per-result days; c17 deleted (its eight-year-player sentence is not in the cached
+  v3 full text; the id is not reused) and replaced by c77 on the Harder level 5 result; c21, c22 and c23
+  relabelled by hardware scope; new claims c66 to c77.'
 - The built-in AI levels are used as a proxy for human skill by several papers. Sun et al. (2018) report
   an informal forum estimate of Platinum to Diamond for level 10 and Liu et al. (2022) state that levels
   from 3 are close to ordinary human players; neither is a measurement. The mapping from a win rate against
@@ -127,7 +171,7 @@ claims:
   entailed_for: 0746d2c6eface42a
 - id: c5
   section: Human-referenced strength
-  claim: Han et al. (2020) report that after 57 days of training their final TStarBot-X agents were evaluated
+  claim: Han et al. (2020) state that after 57 days of training their final TStarBot-X agents were evaluated
     by four invited expert human players, winning 11:0 and 13:0 against two Master players and 7:0 and
     4:1 against two Grandmaster players.
   doc_id: arxiv:2011.13729
@@ -141,7 +185,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
-  entailed_for: 65a2219474c40eeb
+  entailed_for: 3883d732a4efc6dd
 - id: c6
   section: Human-referenced strength
   claim: Han et al. (2020) state that they cannot place TStarBot-X, which plays Zerg, at an official level
@@ -335,23 +379,6 @@ claims:
     tier: ok
   verified: true
   entailed_for: 053caf3ef44bd223
-- id: c17
-  section: Human-referenced strength
-  claim: Ma et al. (2024) report that human experts considered the performance of their LLM agents to
-    be close to that of an average player who has played StarCraft II for eight years, and that the LLM
-    agents could defeat the built-in AI at the Harder (Lv5) difficulty level.
-  doc_id: arxiv:2312.11865
-  quote: Human experts consider the performance of LLM agents to be close to that of an average player
-    who has played StarCraft II for eight years; 3. LLM agents are capable of defeating the built in AI
-    at the Harder(Lv5) difficulty level.
-  entailed: 'yes'
-  checks:
-    doc: ok
-    quote: ok
-    doi: ok
-    tier: ok
-  verified: true
-  entailed_for: eff261bd87af840f
 - id: c18
   section: Compute and training time
   claim: Vinyals et al. (2019) report that each AlphaStar league agent was trained using 32 third-generation
@@ -406,9 +433,9 @@ claims:
   entailed_for: cd89e3d80402e0cf
 - id: c21
   section: Compute and training time
-  claim: Han et al. (2020) report that the full scale of computational resources in their TStarBot-X experiments
-    was 144 NVIDIA V100 GPUs and 13,440 CPU cores on Tencent Cloud, and that the formal league training
-    experiment at that scale lasted 57 days.
+  claim: Han et al. (2020) report that the whole-system computational resources of their TStarBot-X experiments
+    were 144 NVIDIA V100 GPUs and 13,440 CPU cores on Tencent Cloud (not a per-agent figure), and that
+    the formal league training experiment at that scale lasted 57 days.
   doc_id: arxiv:2011.13729
   quote: In our experiments, the full scale of computational resources contains 144 NVDIA v100 GPUs and
     13,440 CPU cores on Tencent Cloud. This section includes comprehensive experimental results, including
@@ -420,12 +447,13 @@ claims:
     doi: n/a
     tier: ok
   verified: true
-  entailed_for: df8dac578bede8a3
+  entailed_for: 889b4f11f916dcd8
 - id: c22
   section: Compute and training time
-  claim: Han et al. (2020) report that in their formal TStarBot-X experiment 96 of the 144 Tesla V100
-    GPUs were used for training and the rest for inference, with 32 GPUs assigned to training the main
-    agent and 64 GPUs alternately allocated to different exploiters.
+  claim: Han et al. (2020) report that in their formal TStarBot-X experiment, across the whole system
+    of 144 Tesla V100 GPUs, 96 were used for training and the rest for inference, and that generally they
+    assign 32 GPUs for training the MA (their abbreviation for the main agent) and 64 GPUs alternately
+    to different exploiters.
   doc_id: arxiv:2011.13729
   quote: We use a distributed learner-actor infrastructure with 144 Tesla V100 GPUs and 13,440 CPU cores.
     In our formal experiment, 96 GPUs are used for training and the rest GPUs are used for inference.
@@ -438,13 +466,13 @@ claims:
     doi: n/a
     tier: ok
   verified: true
-  entailed_for: 560a2ace5339e023
+  entailed_for: 2030351f732b7b76
 - id: c23
   section: Compute and training time
-  claim: Han et al. (2020) report that their TStarBot-X imitation learning was run on 144 GPUs and 5,600
-    CPU cores, that they chose the model after 43 hours of imitation learning, and that fine-tuning it
-    on 1500 human replays with at least one player's MMR above 6200 gave a model with a win-rate of 90%
-    against the Elite-bot.
+  claim: Han et al. (2020) report that the imitation learning stage of TStarBot-X (not the league training)
+    was run on 144 GPUs and 5,600 CPU cores, that they chose the model after 43 hours of imitation learning,
+    and that fine-tuning it on 1500 human replays with at least one player's MMR above 6200 gave a model
+    with a win-rate of 90% against the Elite-bot.
   doc_id: arxiv:2011.13729
   quote: The training is implemented on 144 GPUs and 5,600 CPU cores. We choose a model after 43 hours
     of imitation learning, which shows the best testing performance against the Elite-bot, and then we
@@ -457,7 +485,7 @@ claims:
     doi: n/a
     tier: ok
   verified: true
-  entailed_for: f4e709dc0f054bda
+  entailed_for: 16195167dcdf62a8
 - id: c24
   section: Compute and training time
   claim: Han et al. (2020) report that in the local connection mode of their human evaluation the TStarBot-X
@@ -1123,3 +1151,211 @@ claims:
     tier: ok
   verified: true
   entailed_for: 2ad8c75812aaea87
+- id: c66
+  section: Race, map and interface restrictions
+  claim: Wang et al. (2020) report, in their Table 2, win rates out of 100 matches of the final SCC reinforcement
+    agent (trained as Terran only on the map Triton) against the built-in Elite and CheatInsane bots,
+    as Terran versus Terran, Protoss and Zerg, on three maps, Triton, KairosJunction and Catalyst, ranging
+    from 0.96 to 1.0.
+  doc_id: arxiv:2012.13169
+  quote: 'Table 2. Win rates (out of 100 matches) of the ﬁnal reinforcement agent versus the built-in
+    elite bot and the CheatInsane bot, on three different maps: Triton, KairosJunction and Catalyst. The
+    agent is trained only on map Triton in the setting of TvT during reinforcement learning. TvT TvP TvZ
+    Map Elite CheatInsane Elite CheatInsane Elite CheatInsane Triton 1.0 1.0 1.0 1.0 1.0 0.99 KairosJunction
+    1.0 1.0 1.0 1.0 1.0 0.96 Catalyst 1.0 0.99 1.0 1.0 1.0 0.96'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 5d9b4cb419a465ff
+- id: c67
+  section: Race, map and interface restrictions
+  claim: Wang et al. (2020) state that in evaluations against built-in AIs the final SCC reinforcement
+    learning agent can play against untrained races and on unseen maps, with dramatically improved win
+    rates.
+  doc_id: arxiv:2012.13169
+  quote: we perform evaluations against built-in AIs again similar to the evaluation of the supervised
+    agent. The evaluation results are shown in Table 2. It shows that the ﬁnal reinforcement learning
+    agent not only can play against untrained races, on unseen maps, but also with dramatically improved
+    win rates.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 9cdffeec3716535c
+- id: c68
+  section: Human-referenced strength
+  claim: Han et al. (2020), Table 5, list the two Master-rank human evaluations of TStarBot-X's main agent,
+    both played locally, a series at training day 47 won by the agent 11 to 0 and a series at training
+    day 49 won 13 to 0.
+  doc_id: arxiv:2011.13729
+  quote: 'Table 5: Overall results from human evaluation. The score formats as “Human player : TStarBot-X’s
+    MA”. Human player rank League region Expertise Played Mode/Lag Score Training days Master CN Protoss
+    Zerg Local 0:11 47 Master CN Protoss, Terran Zerg Local 0:13 49 Grandmaster∗ US Zerg Zerg Remote 0:3
+    55 Grandmaster KR, CN (Top-50) Zerg, Protoss Zerg Remote 1:4 55 Grandmaster∗ US Zerg Zerg Remote 0:4
+    57'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 71716dcbc85e6e07
+- id: c69
+  section: Human-referenced strength
+  claim: Han et al. (2020), Table 5, list three Grandmaster-rank human evaluations of TStarBot-X's main
+    agent, all played remotely, 3 to 0 and 4 to 1 for the agent at training day 55, and 4 to 0 at training
+    day 57, with the table's footnote saying the human player marked with an asterisk (the two US players'
+    rows) played on different dates.
+  doc_id: arxiv:2011.13729
+  quote: 'Table 5: Overall results from human evaluation. The score formats as “Human player : TStarBot-X’s
+    MA”. Human player rank League region Expertise Played Mode/Lag Score Training days Master CN Protoss
+    Zerg Local 0:11 47 Master CN Protoss, Terran Zerg Local 0:13 49 Grandmaster∗ US Zerg Zerg Remote 0:3
+    55 Grandmaster KR, CN (Top-50) Zerg, Protoss Zerg Remote 1:4 55 Grandmaster∗ US Zerg Zerg Remote 0:4
+    57 * The same human player played on diﬀerent dates.'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 0584b607054b69ac
+- id: c70
+  section: Human-referenced strength
+  claim: Ma et al. report, in their Table 3, matches of a fine-tuned Qwen1.8B agent against human players
+    with results of 0 of 10 for a pro gamer (MMR 5918), 0 of 10 for a Grandmaster (MMR 5001), 5 of 10
+    for a Gold player (MMR 2556) and 10 of 10 for a new player, where the table does not label whose count
+    the result column gives.
+  doc_id: arxiv:2312.11865
+  quote: 'Table 3: Match Results: Finetuned Qwen1.8B vs Human. HUMAN PLAYER RANK MMR RESULT PLAYER A PRO
+    GAMER 5918 0/10 PLAYER B GRANDMASTER 5001 0/10 PLAYER C GOLD 2556 5/10 PLAYER D NEW PLAYER / 10/10'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+  entailed_for: b469bede5645294c
+- id: c71
+  section: Compute and training time
+  claim: Han et al. (2020) report that in the remote connection mode of their human evaluation the TStarBot-X
+    agent was deployed on a Tencent Cloud virtual machine with one NVIDIA V100 GPU, and that the human
+    players chose their own local equipment.
+  doc_id: arxiv:2011.13729
+  quote: For remote connection, the AI agent is deployed on a Tencent Cloud Virtual Machine with one NVIDIA
+    v100 GPU, and the human players are free to choose their local equipments.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 843ee58f61e7df39
+- id: c72
+  section: Compute and training time
+  claim: Huang et al. (2023) report that for each agent the full scale of computational resources is 64
+    NVIDIA V100 GPUs and 4600 CPU cores, with about 2400 StarCraft II environments used at the same time
+    to provide training samples for an agent.
+  doc_id: doi:10.52202/075280-2060
+  quote: For each agent, the full scale of computational resources contains 64 NVIDIA v100 GPUs and 4600
+    CPU cores. Each actor worker occupies two CPU cores. About 2400 StarCraft II environments are used
+    simultaneously to provide training samples for an agent.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+  entailed_for: 3771a931ba1a0420
+- id: c73
+  section: Bots against humans (AI Arena and scripted)
+  claim: Reported by the AI Arena wiki page for the SC2AI Arena 2025 tournament (grey), the final is listed
+    as NegativeZero 3-0 Xena.
+  doc_id: web:65da1fefc487
+  quote: 3rd Place Match Eris 1-3 Zozo Final NegativeZero 3-0 Xena
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: d72d06cbb2067ec6
+- id: c74
+  section: Bots against humans (AI Arena and scripted)
+  claim: Reported by the AI Arena wiki page for the SC2AI Arena 2025 tournament (grey), the top 16 bot
+    authors from the SC2AI Arena ladder qualify for the tournament.
+  doc_id: web:65da1fefc487
+  quote: The top 16 bot authors from the SC2AIArena Ladder will qualify for the tournament
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 9670674991bf5bae
+- id: c75
+  section: Bots against humans (AI Arena and scripted)
+  claim: Reported by a ProBots Patreon post (grey), a replay pack from ProBots versus Humans 2022 comes
+    with bonus replays of games against Holyhit, described as the GM Protoss player.
+  doc_id: web:347a758ded26
+  quote: The replay pack from ProBots vs Humans 2022 with bonus replays of games against Holyhit the GM
+    protoss player
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 6198b2ff9cc4aab0
+- id: c76
+  section: Human-referenced strength
+  claim: Ma et al. state that they evaluated the fine-tuned Qwen1.8B model in real time against human
+    players on home PCs, requiring only 4GB of GPU memory, with human players from the Asian server including
+    a Grandmaster, a Gold-level player and a novice, all playing Zerg against the Protoss-configured LLM
+    agent.
+  doc_id: arxiv:2312.11865
+  quote: we evaluated the fine-tuned Qwen1.8B model’s real-time interaction with human players on home
+    PCs, requiring only 4GB of GPU memory. This model faced human players of varied skills from the Asian
+    server, including a Grandmaster, a Gold-level player, and a novice, all playing as Zerg against the
+    Protoss-configured LLM agent.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+  entailed_for: 6b7ad8e7cf8134e1
+- id: c77
+  section: Human-referenced strength
+  claim: Ma et al. state that a more intricate prompt guiding the LLM agent through situation overview,
+    analysis, strategic planning and decision making proved particularly effective against higher built-in
+    difficulty levels, for example Harder (level 5).
+  doc_id: arxiv:2312.11865
+  quote: 'Complex Thought Chain: A more intricate prompt (see Prompt 2) guided the LLM agent through a
+    series of critical phases, including situation overview, analysis, strategic planning, and decisionmaking.
+    This comprehensive approach enabled the agent to engage in advanced strategies like research upgrades,
+    tech tree exploration, and complex military maneuvers. It proved particularly effective against higher
+    difficulty levels (e.g., "Harder" lv 5 ), showcasing enhanced strategic capabilities.'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+  entailed_for: 8989eb8c880e3a3a
