@@ -78,6 +78,16 @@ least about 70 per cent at level 4; a true rate between 0.5 and 0.65 will usuall
   for units waiting at the rally point. No change is made to the bot after the freeze (the harness
   refuses to play if `bots/` differs from the freeze commit); a level flagged map-dependent, or
   one that fails, is only reported.
+- Revision 2026-12-02 (amendment, before the freeze; bot version 3), from the review of pull request 5
+  (threads "Reserve a Probe for the rest of the construction step" and "Retarget only units that
+  actually joined a wave"), made from code reading and unit tests with fakes, without a game.
+  (1) Construction: each Probe now gets at most one construction order per step (Assimilator,
+  Pylon, Gateway, Cybernetics Core); a second order in the same step goes to another free Probe,
+  or is deferred to a later step, so it can no longer replace the first while the Probe travels.
+  (2) Waves: the bot records the tags of units released in a wave (pruned of dead tags); only
+  those are sent on to the next target when idle, and a unit never released is moved to the
+  rally point from wherever it is. No constant changed. Not played against any opponent; the
+  smoke game above ran on version 2. Bot versions written: 3.
 - Baseline: none (this experiment establishes it). Control bots: see Controls.
 
 ## Opponent pool

@@ -15,7 +15,30 @@ ARMY_TYPES = {UnitTypeId.ZEALOT, UnitTypeId.STALKER}
 
 
 class ProtossMacroBot(BotAI):
+    # Probes given a construction order this step (reset every step): one order per Probe per step,
+    # because a later order in the same step would replace the earlier one while the Probe travels.
+    _step_builders: set[int] = frozenset()  # type: ignore[assignment]
+    # Tags of army units released in a wave (pruned of dead tags every step).
+    _wave_tags: set[int] = frozenset()  # type: ignore[assignment]
+
+    def _pick_builder(self, pos):
+        """A Probe for a construction order at `pos` that has no construction order yet this step.
+
+        Uses the library selector, then falls back to the nearest other gathering or idle Probe.
+        Returns None (the caller defers to a later step) when none is free. Reserves the Probe.
+        """
+        worker = self.select_build_worker(pos)
+        if worker is not None and worker.tag in self._step_builders:
+            free = self.workers.filter(
+                lambda w: w.tag not in self._step_builders and (w.is_gathering or w.is_idle)
+            )
+            worker = free.closest_to(pos) if free else None
+        if worker is not None:
+            self._step_builders = set(self._step_builders) | {worker.tag}
+        return worker
+
     async def on_step(self, iteration: int) -> None:
+        self._step_builders = set()
         await self.distribute_workers()
         await self.train_workers()
         await self.build_pylons()
@@ -38,7 +61,9 @@ class ProtossMacroBot(BotAI):
             UnitTypeId.PYLON
         ):
             spot = self.townhalls.first.position.towards(self.game_info.map_center, 8)
-            await self.build(UnitTypeId.PYLON, near=spot)
+            worker = self._pick_builder(spot)
+            if worker is not None:
+                await self.build(UnitTypeId.PYLON, near=spot, build_worker=worker)
 
     async def build_gas(self) -> None:
         """One assimilator at a time, on a free geyser next to a finished nexus."""
@@ -52,7 +77,7 @@ class ProtossMacroBot(BotAI):
             for geyser in self.vespene_geyser.closer_than(15, nexus):
                 if self.gas_buildings.closer_than(1, geyser):
                     continue
-                worker = self.select_build_worker(geyser.position)
+                worker = self._pick_builder(geyser.position)
                 if worker is None:
                     return
                 worker.build_gas(geyser)
@@ -68,12 +93,17 @@ class ProtossMacroBot(BotAI):
             UnitTypeId.GATEWAY
         )
         if gateways < MAX_GATEWAYS and self.can_afford(UnitTypeId.GATEWAY):
-            await self.build(UnitTypeId.GATEWAY, near=pylon)
+            await self._build_with_free_worker(UnitTypeId.GATEWAY, pylon)
         elif self.structures(UnitTypeId.GATEWAY).ready and not self.structures(
             UnitTypeId.CYBERNETICSCORE
         ):
             if self.can_afford(UnitTypeId.CYBERNETICSCORE):
-                await self.build(UnitTypeId.CYBERNETICSCORE, near=pylon)
+                await self._build_with_free_worker(UnitTypeId.CYBERNETICSCORE, pylon)
+
+    async def _build_with_free_worker(self, building, pylon) -> None:
+        worker = self._pick_builder(pylon.position)
+        if worker is not None:
+            await self.build(building, near=pylon, build_worker=worker)
 
     async def train_army(self) -> None:
         have_core = bool(self.structures(UnitTypeId.CYBERNETICSCORE).ready)
@@ -90,7 +120,10 @@ class ProtossMacroBot(BotAI):
             return
         rally = self.start_location.towards(self.game_info.map_center, RALLY_DISTANCE)
         target = self.enemy_structures.random_or(self.enemy_start_locations[0]).position
-        home = army.closer_than(HOME_RADIUS, rally)
+        self._wave_tags = {unit.tag for unit in army if unit.tag in self._wave_tags}
+        in_wave = army.filter(lambda unit: unit.tag in self._wave_tags)
+        fresh = army.filter(lambda unit: unit.tag not in self._wave_tags)
+        home = fresh.closer_than(HOME_RADIUS, rally)
         waiting = home.filter(lambda unit: not unit.is_attacking)
         supply = helpers.army_supply(
             waiting(UnitTypeId.ZEALOT).amount, waiting(UnitTypeId.STALKER).amount
@@ -98,9 +131,11 @@ class ProtossMacroBot(BotAI):
         if helpers.should_attack(supply, ATTACK_SUPPLY):
             for unit in waiting:
                 unit.attack(target)
+            self._wave_tags = set(self._wave_tags) | {unit.tag for unit in waiting}
             return
-        for unit in waiting.idle.further_than(RALLY_SLACK, rally):
+        # Units never released in a wave gather at the rally point from wherever they are.
+        for unit in fresh.idle.further_than(RALLY_SLACK, rally):
             unit.move(rally)
-        # A unit already out on a wave that has run out of orders goes on to the next target.
-        for unit in army.further_than(HOME_RADIUS, rally).idle:
+        # Only a unit released in a wave that has run out of orders goes on to the next target.
+        for unit in in_wave.idle:
             unit.attack(target)
