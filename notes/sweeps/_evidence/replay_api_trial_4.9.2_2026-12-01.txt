@@ -1,0 +1,50 @@
+Trial of Blizzard's replay API for game version 4.9.2, 2026-12-01.
+
+Method: Blizzard's own sample (s2client-proto, samples/replay-api/download_replays.py) read as the
+specification, with a client id and secret from Owen's Blizzard developer account (kept in the
+gitignored .env, never printed). Token from https://us.battle.net/oauth/token (client credentials),
+then /data/sc2/archive_url/base_url and /data/sc2/search/archive on https://us.api.blizzard.com,
+namespace s2-client-replays. Pack sizes are Content-Length values from HEAD requests; nothing was
+downloaded for the size listing.
+
+API answers:
+token request: HTTP 200
+base_url: http://blzdistsc2-a.akamaihd.net/ReplayPacks/
+packs listed per client version:
+  3.16.1: 0     4.8.2: 416    4.8.3: 454    4.8.4: 267    4.8.6: 314
+  4.9.0: 230    4.9.1: 210    4.9.2: 222    4.9.3: 260    4.10.0: 100
+version 4.9.2: 222 packs, 115 of them empty (under 1000 bytes), 107 with data,
+  34,243,062,727 bytes in all (34.24 GB), mean 320 MB per pack with data, no failed request.
+
+Trial pack: 4.9.2.74741-20190619_105810-1.zip, 363,745,001 bytes, 10,000 replays, 717 MB unpacked
+(password as for the other Blizzard archives). Engine-free index of it (mpyq on each replay's
+replay.gamemetadata.json, an MMR that is missing, zero or negative counts as missing):
+
+replays indexed 10000 unreadable or not two players 0 seconds 1
+versions {'4.9.2.74741': 9462, '4.9.1.74456': 538}
+both players have MMR 7343 at least one missing 2657
+both MMR >= 3500: 2386 | at least one >= 3500 : 2787
+both MMR >= 4000: 1231 | at least one >= 4000 : 1547
+both MMR >= 4500: 484 | at least one >= 4500 : 761
+both MMR >= 5000: 169 | at least one >= 5000 : 291
+both MMR >= 5500: 35 | at least one >= 5500 : 90
+both MMR >= 6000: 5 | at least one >= 6000 : 26
+player MMR min 1123 p10 2421 median 3190 p90 4392 p99 5431 max 6672 mean 3310
+matchups {'ProtvTerr': 2448, 'TerrvZerg': 2262, 'ProtvZerg': 1771, 'TerrvTerr': 1583, 'ZergvZerg': 985, 'ProtvProt': 951}
+duration (metadata seconds) p10 19 median 792 p90 1675
+maps {'Acropolis LE': 1076, 'Kairos Junction LE': 983, "King's Cove LE": 893, 'New Repugnancy LE': 892, 'Cyber Forest LE': 860, 'Thunderbird LE': 842, "Turbo Cruise '84 LE": 668, '宿怨战场-天梯版': 353, '凯罗斯中转站-天梯版': 341, '滨海卫城-天梯版': 308, '赛博森林-天梯版': 301, '国王藏宝地-天梯版': 289}
+results {'Win/Loss': 5049, 'Loss/Win': 4887, 'Undecided/Undecided': 64}
+games with a Protoss player and both MMR: 3763 | of those both >= 4500: 268
+
+Playback of one replay of the trial pack on the Linux build 4.9.2 (Versions/Base74741) in WSL 2,
+through the raw protocol with the probe script recorded in replay_playback_3.16.1_2026-12-01.txt
+(observed player 1, 8 loops per step). The replay was the first in the index with a Protoss
+player, both MMRs above 4500 and a duration over 600 metadata seconds.
+
+META {"Title": "Cyber Forest LE", "GameVersion": "4.9.2.74741", "DataBuild": "74741", "DataVersion": "614480EF79264B5BD084E57F912172FF", "BaseBuild": "Base74741", "Duration": 865, "Players": [{"PlayerID": 1, "MMR": 4642, "APM": 243.0, "Result": "Win", "SelectedRace": "Prot", "AssignedRace": "Prot"}, {"PlayerID": 2, "MMR": 4800, "APM": 209.0, "Result": "Loss", "SelectedRace": "Prot", "AssignedRace": "Prot"}]}
+INFO map Cyber Forest LE size 168 184 players [(1, 3, 3), (2, 3, 3)]
+STATE loop=0 t=    0s units_seen=161 own=13 enemy=0 min=50 gas=0 supply=12/15 actions_so_far=0
+STATE loop=5376 t=  240s units_seen=202 own=44 enemy=10 min=155 gas=82 supply=41/47 actions_so_far=590
+STATE loop=10752 t=  480s units_seen=258 own=88 enemy=22 min=690 gas=129 supply=86/86 actions_so_far=1437
+RESULT [(1, 1), (2, 2)] status 5
+END loops=13837 t=618s observations=1731 actions=1960 kinds={'action_raw': 1960} distinct_abilities=45 top_abilities=[(1, 717), (23, 123), (1413, 58), (1006, 37), (881, 17), (3755, 11)] wall=8.3s loops_per_s=1671

@@ -161,6 +161,30 @@ later than 4.10 is offered. Consequences:
 - The Linux packages 4.9.2 and 3.16.1 both downloaded at the sizes the HEAD requests gave, and
   unpack to 4.0 GB and about 2.9 GB. Build 4.9.2 runs under WSL 2 (one smoke game played).
 
+## Addendum (2026-12-01): the replay API works
+
+Evidence: [_evidence/replay_api_trial_4.9.2_2026-12-01.txt](_evidence/replay_api_trial_4.9.2_2026-12-01.txt).
+
+- With a client id and secret from Owen's Blizzard developer account, the API answered every
+  request (token, base URL, search). This closes the gap "whether the replay API still returns
+  packs in 2026" for the versions listed below.
+- Packs listed per client version: 4.8.2 416, 4.8.3 454, 4.8.4 267, 4.8.6 314, 4.9.0 230, 4.9.1
+  210, 4.9.2 222, 4.9.3 260, 4.10.0 100, and 3.16.1 none (that version exists only as the two
+  direct packs).
+- Version 4.9.2: 222 packs, of which 115 are empty and 107 hold data, 34.24 GB in all. The empty
+  packs match the open issue about empty archives; they are skipped, not an error.
+- One pack downloaded as the trial: 10,000 replays in 364 MB (717 MB unpacked). 9,462 are
+  version 4.9.2 and 538 are 4.9.1, so a pack is not pure and each replay's own version decides
+  which build plays it. 7,343 have an MMR for both players. Both at or above 3500: 2,386. At or
+  above 4500: 484. A Protoss player and both at or above 4500: 268. A tenth last 19 metadata
+  seconds or less.
+- One of those (Protoss against Protoss, 4,642 and 4,800 MMR) played back on the 4.9.2 build from
+  start to result: 13,837 loops, 1,731 observations, 1,960 raw unit commands, 8.3 seconds (about
+  1,670 loops per second, 75 times real time).
+- Not measured: the replay count of the other 106 packs. If they resemble the trial pack, version
+  4.9.2 holds on the order of a million replays, about a quarter of them with both players at or
+  above 3500. That is an extrapolation from one pack, to be replaced by the index of all of them.
+
 ## Confabulation catches
 
 One. A web search result summary said MSC "is built on ... the replay pack of about 800,000 matches". The

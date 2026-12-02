@@ -106,6 +106,11 @@ loops in about 6 seconds of wall-clock for one game on one core, roughly 60 time
   the game an absolute replay path through the raw protocol. `~/Documents/StarCraft II/Replays`
   is a link to this build's `Replays` folder. The replays stay inside WSL and are never tracked
   or redistributed.
+- Version 4.9.2 replays come from Blizzard's replay API (steps in the s2client-proto
+  `samples/replay-api` README). It needs a client id and secret from a Blizzard developer account
+  (develop.battle.net, API Access, Create Client), kept as `BLIZZARD_CLIENT_ID` and
+  `BLIZZARD_CLIENT_SECRET` in the gitignored `.env` at the repo root. Packs are stored in WSL
+  under `~/replays/4.9.2/` (zips in `_zips`), outside the repo.
 - The package ships the map packs Ladder 2017 Season 1 to Ladder 2019 Season 1 and Melee.
   Simple64 is there; AcropolisLE is not, so A1's second map still has to be added before A1 can
   run on this build.

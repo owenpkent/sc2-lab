@@ -37,10 +37,16 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
   step is written to that frame, not before it.
 - [ ] Try PySC2 against the 3.16.1 build on Python 3.12 (five replays), as the sweep's first
   choice; the raw-protocol probe is the fallback that already works.
-- [ ] First-choice replay data ([sweep](notes/sweeps/replay_data_2026-12-01.md)): the AlphaStar
-  Unplugged 4.9.2 `test` and `train` sets (about 15 GB). Needs a Blizzard developer key (Owen's
-  account, client id and secret in `.env`) and a small trial with the `debug` set first, since it
-  is unconfirmed that the replay service still answers.
+- [x] Blizzard replay API trial, 2026-12-01
+  ([addendum](notes/sweeps/replay_data_2026-12-01.md)): the key in `.env` works, version 4.9.2
+  lists 107 packs with data (34.24 GB), one pack of 10,000 replays was downloaded, indexed and
+  one replay played back on the 4.9.2 build.
+- [ ] All 107 version 4.9.2 packs: download started 2026-12-01 into `~/replays/4.9.2/_zips` in
+  WSL (resumable, `fetch.sh`). Then unpack, index every replay by version, MMR, race, result and
+  length, and track the summary. The AlphaStar Unplugged `train` and `test` lists (behind a Google
+  sign-in) would give the published split; without them the split is ours, by replay hash.
+- [ ] The 538 version 4.9.1 replays in the trial pack need the 4.9.1 Linux build (3.6 GB) to play
+  back; decide after the full index shows how many there are.
 
 ## Target: Grandmaster strength (Owen, 2026-12-01)
 

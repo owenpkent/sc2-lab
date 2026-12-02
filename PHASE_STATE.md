@@ -36,7 +36,9 @@ installed there at `~/StarCraftII` and has played one smoke game (the revised bo
 Simple64, about 60 times real time). Blizzard's 3.16.1 replay pack (64,396 human replays) and its
 game build are on disk at `~/StarCraftII-3.16.1`; one replay has been played back through the
 raw protocol and the pack is indexed by MMR
-([parsing sweep](notes/sweeps/replay_parsing_2026-12-01.md)); a replay-data sweep
+([parsing sweep](notes/sweeps/replay_parsing_2026-12-01.md)). Blizzard's replay API works with
+Owen's developer key: version 4.9.2 lists 107 packs with data (34 GB), a trial pack of 10,000
+replays is indexed and one replay played back on the 4.9.2 build, and the rest are downloading; a replay-data sweep
 ([notes/sweeps/](notes/sweeps/replay_data_2026-12-01.md)) sizes the human replay sources.
 
 Two frames are drafted, harnessed and through a pre-run adversary pass (both PASS_WITH_FIXES, fixes
