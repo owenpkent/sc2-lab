@@ -53,7 +53,7 @@ call: H10, the frameless-window guard, and the go or no-go on the B0 batch after
 
 ## Last verified state
 
-- Tests: `uv run python tools/run_all_checks.py` (2026-12-01): ruff, pytest (314 tests), style
+- Tests: `uv run python tools/run_all_checks.py` (2026-12-01): ruff, pytest (315 tests), style
   and records gates all passing. B0 `--hook-validate`, `--cpu-smoke` and `--quick` (WSL venv, CPU
   only) all pass at commit `bbba934`; their output is in
   [experiments/b/_evidence/](experiments/b/_evidence/b0_quick.txt).

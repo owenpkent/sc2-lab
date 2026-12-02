@@ -1087,24 +1087,40 @@ def sc2_root() -> Path | None:
         return None
 
 
+def _base_dirs(root: Path) -> tuple[list[tuple[int, Path]], list[str]]:
+    """The build folders as python-sc2's launcher (`latest_executeble`) sees them: every
+    directory under Versions whose name starts with 'Base', with the rest of the name converted
+    by `int()` exactly as the launcher does (so 'Base 90000' is build 90000, and a name `int()`
+    rejects is unusable). Returns ((number, path) pairs, names that do not convert)."""
+    good, bad = [], []
+    for p in (root / "Versions").iterdir():
+        if not (p.is_dir() and p.name.startswith("Base")):
+            continue
+        try:
+            good.append((int(p.name[4:]), p))
+        except ValueError:
+            bad.append(p.name)
+    return good, sorted(bad)
+
+
 def sc2_base_build(root: Path) -> str:
-    """Highest numeric Base<digits> folder under Versions, the build python-sc2's
-    `latest_executeble` launches by default (directories only)."""
-    builds = [p.name for p in (root / "Versions").iterdir()
-              if p.is_dir() and re.fullmatch(r"Base[0-9]+", p.name)]
-    return max(builds, key=lambda n: int(n[4:])) if builds else ""
+    """The name of the build folder python-sc2 launches by default: the launcher's own choice,
+    `max((int(name[4:]), path))` over the 'Base' directories. '' when there is none, or when a
+    'Base' directory does not convert (the launcher raises there; see `versions_problem`)."""
+    good, bad = _base_dirs(root)
+    return max(good)[1].name if good and not bad else ""
 
 
 def versions_problem(root: Path) -> str | None:
-    """python-sc2's launcher (`latest_executeble`) converts the suffix of EVERY directory under
-    Versions whose name starts with 'Base' to an integer, so one stray folder (a backup, say)
-    makes it raise before it can pick an executable. Refuse that layout here, by name, so the
-    harness never approves an installation the launcher cannot start."""
-    bad = sorted(p.name for p in (root / "Versions").iterdir()
-                 if p.is_dir() and p.name.startswith("Base") and not p.name[4:].isdigit())
+    """python-sc2's launcher converts the suffix of EVERY directory under Versions whose name
+    starts with 'Base' with `int()`, so one stray folder (a backup, say) makes it raise before
+    it can pick an executable. Refuse that layout here, by name, using the same conversion, so
+    the harness neither approves an installation the launcher cannot start nor refuses one it
+    can."""
+    bad = _base_dirs(root)[1]
     if bad:
-        return (f"python-sc2 cannot resolve the Versions folder: {bad} start with 'Base' but do "
-                "not end in a build number (rename or move them)")
+        return (f"python-sc2 cannot resolve the Versions folder: {bad} start with 'Base' but "
+                "the rest is not a build number (rename or move them)")
     return None
 
 

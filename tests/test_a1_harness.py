@@ -1099,13 +1099,47 @@ def test_sc2_root_resolves_like_python_sc2(tmp_path, monkeypatch):
     assert h.sc2_root() is None  # fail closed
 
 
+def _launcher_choice(root):
+    import sc2.paths as sc2_paths
+
+    return sc2_paths.latest_executeble(root / "Versions").parent.name
+
+
 def test_sc2_base_build_picks_what_latest_executeble_picks(tmp_path):
     root = tmp_path / "sc2"
-    for name in ("Base9", "Base91115", "Base100000x", "Base", "Other99"):
+    for name in ("Base9", "Base91115", "Other99"):
         (root / "Versions" / name).mkdir(parents=True)
     (root / "Versions" / "Base999999").write_text("a file, not a build", encoding="utf-8")
-    assert h.sc2_base_build(root) == "Base91115"  # numeric, directories only
+    assert h.sc2_base_build(root) == "Base91115" == _launcher_choice(root)  # directories only
 
+
+def test_build_folders_are_parsed_exactly_as_the_launcher_parses_them(tmp_path):
+    frozen = "## Frozen values\n- StarCraft II game version: Base91115\n\n## Z\n"
+    # A hand-named folder int() accepts: the launcher still selects the frozen build, so the
+    # harness must not refuse the installation.
+    root = tmp_path / "a"
+    for name in ("Base91115", "Base 90000"):
+        (root / "Versions" / name).mkdir(parents=True)
+    assert h.versions_problem(root) is None
+    assert h.sc2_base_build(root) == "Base91115" == _launcher_choice(root)
+    assert h.game_version_problem(frozen, h.sc2_base_build(root)) is None
+    # The same kind of folder with a higher number is what the launcher would run: the harness
+    # sees the same folder and refuses, because it is not the frozen build.
+    root = tmp_path / "b"
+    for name in ("Base91115", "Base 99999"):
+        (root / "Versions" / name).mkdir(parents=True)
+    assert h.sc2_base_build(root) == "Base 99999" == _launcher_choice(root)
+    assert h.game_version_problem(frozen, h.sc2_base_build(root)) is not None
+    # A name str.isdigit() accepts and int() rejects (a superscript two): the launcher raises,
+    # so preflight must refuse.
+    root = tmp_path / "c"
+    odd = "Base91115" + chr(0xB2)
+    for name in ("Base91115", odd):
+        (root / "Versions" / name).mkdir(parents=True)
+    with pytest.raises(ValueError):
+        _launcher_choice(root)
+    assert odd in h.versions_problem(root) and h.sc2_base_build(root) == ""
+    assert h.game_version_problem(frozen, h.sc2_base_build(root)) is not None
 
 def test_d0_ping_build_must_equal_the_frozen_build_number():
     def same(a, b):
