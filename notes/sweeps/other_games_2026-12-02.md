@@ -163,10 +163,18 @@ Generals.io Using Self-Play RL (2606.23348, 2026-06-22): plain policy-gradient s
 days on four GPUs, first in all ten weekly standings on "the public 1v1 ladder", and a JAX
 simulator over 40M frames a second on one GPU. Both `[VERIFIED-AT-SOURCE]` (abstract).
 
-Notes. Throughput, data and a bot ladder are all here, MIT. Prior art is already at superhuman
+Notes. Throughput, data and a bot ladder are all here; the simulator is MIT (see the licence
+correction below). Prior art is already at superhuman
 level as of June 2026, so a learned Generals bot is a reproduction, not a finding. Open
 discrepancy: the site FAQ confines bots to the bot server, while 2606.23348 reports standings on
 "the public 1v1 ladder"; which ladder that is was not resolved (the paper body was not read).
+
+Licence correction (2026-12-02, review of pull request 5): the MIT licence in the table covers the
+`generals-bots` software only (LICENSE, "Copyright (c) 2024, Matej Straka", at `954927f`). The 200k
+replays come from the game's operator, and no licence grant for that archive or the bot server was
+found, so their terms are unverified until the distributor states them. The simulator author's
+separate curated replay dataset on Hugging Face (`strakammm/generals_io_replays`, 18,803 replays)
+is tagged `license: apache-2.0` in its dataset card. `[VERIFIED-AT-SOURCE]`
 
 ## 8. SMAX in JaxMARL
 
@@ -193,14 +201,15 @@ Scale: H good, M usable with work, L poor. Transfer means value carried back to 
 | Rocket League | M: versioned botpack, capped skill | H: RocketSim | L: events only | L | M: closed bridge, game needed | L |
 | Lux, Halite, Kore | M: published winners per season | H: JAX for Lux S2 and S3 | L: all closed | M: Lux episodes | H: Apache or MIT engines | M |
 | Battlecode | L: new game each year | M | M: in season only, students for main events | L | L: no engine licence, AGPL scaffold | L |
-| Generals.io | L to M: two scripted agents; release of the papers' trained agents not checked | H: 10M+ steps a second | H: bot server | H: 200k replays | H: MIT | M |
+| Generals.io | L to M: two scripted agents; release of the papers' trained agents not checked | H: 10M+ steps a second | H: bot server | H: 200k replays | M: simulator MIT, archive terms unverified | M |
 | SMAX | M: one heuristic enemy | H | L | L | H: Apache-2.0 | M: micro only |
 
 ## Recommendation ranking
 
 1. microRTS: cheapest real RTS with the best frozen pool, already callable from Python; accept
    that we maintain the install ourselves.
-2. Generals.io: fast sim, live bot server and 200k replays, all MIT; strong prior art means it is
+2. Generals.io: fast sim, live bot server and 200k replays (simulator MIT, archive terms
+   unverified); strong prior art means it is
    a harness and method test, not a novelty claim.
 3. Pokémon Showdown: best data and opponent pool and a live ladder with a written bot policy;
    low SC2 transfer.
@@ -235,7 +244,15 @@ Scale: H good, M usable with work, L poor. Transfer means value carried back to 
   (same top three) from a fresh round robin of 20 games per pair on one 16x16 map. If not, the
   pool is not stable enough to pre-register against.
 - generals-bots fidelity: the README's claim that 10,000 ranked 2026 games replay identically is
-  checked on 100 replays from the 200k archive; any board mismatch kills it as an evaluation sim.
+  checked on 100 replays from the same kind of corpus it was made on: current-format `.gior`
+  replays (format 16 and later) under today's rules. Any board mismatch on those kills it as an
+  evaluation sim. Corrected 2026-12-02 (review of pull request 5): the earlier plan sampled the 200k
+  archive, but the validator behind the 10,000-game figure targets "current-format generals.io
+  games (.gior, format 16+) ... under today's rules" (`paper/validation/replay_recent.py` at
+  commit `954927f`), while the official tools for the older archive support "Only Replay versions
+  5, 6, and 7", and "The only difference between versions 5 and 6 is city regeneration"
+  (vzhou842/generals.io-Replay-Utils README at `552664d`). A mismatch on old-format replays could
+  be an expected rule difference, not a simulator bug. `[VERIFIED-AT-SOURCE]`
 - Generals ladder rule: read 2606.23348 through the research pipeline and settle whether "the
   public 1v1 ladder" is the bot server. If it is the human ladder, the FAQ rule is out of date.
 - Brood War binary: find a Blizzard statement that permits the 1.16.1 copy sc-docker uses. If none

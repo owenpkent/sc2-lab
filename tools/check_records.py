@@ -33,7 +33,8 @@ VERDICT = re.compile(rf"^\W*({TOKEN})")
 MARKUP = r"[\s*_`]*"  # spaces and emphasis marks around a verdict
 ALTERNATIVES = re.compile(rf"^\W*{TOKEN}{MARKUP}(?:/|\||\bor\b){MARKUP}{TOKEN}")
 COUNTS = re.compile(
-    r"^- Claims: (\d+) extracted, (?:(\d+) removed during checking \([^)]*\), (\d+) retained: )?"
+    r"^- Claims: (\d+) extracted, "
+    r"(?:(\d+) removed during checking \(([^;)]*)[^)]*\), (\d+) retained: )?"
     r"(\d+) shown, (\d+) excluded",
     re.M,
 )
@@ -152,7 +153,14 @@ def page_problems(slug, data, page):
                 len(claims) - len(shown))
     else:
         want = (len(claims), None, None, len(shown), len(claims) - len(shown))
-    got = m and tuple(None if g is None else int(g) for g in m.groups())
+    if m:
+        ids = m.group(3)
+        got = tuple(None if g is None else int(g) for g in m.group(1, 2, 4, 5, 6))
+        if removed and ids is not None and ids.split(", ") != removed:
+            bad.append(
+                f"{slug}: the page names removed claims {ids}, the claims file "
+                f"{', '.join(removed)}; re-render"
+            )
     if not m or got != want:
         bad.append(f"{slug}: the page's claim counts are not {want}; run verify, then render")
     return bad

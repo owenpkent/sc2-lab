@@ -31,7 +31,7 @@ Sources and queries:
 - In scope: full-game StarCraft II agents evaluated against human players, with the rank or MMR of those players stated; agents trained by imitation or offline reinforcement learning from human replays, with a stated strength; compute, hardware, training time and replay data of those agents, and any direct cost comparison with AlphaStar; open-source reimplementations of AlphaStar aimed at small-scale hardware; reported strength of AI Arena ladder bots or other scripted bots against human players
 - Out of scope: AlphaStar league mechanics (covered by alphastar-league) except as a stated compute or strength comparison; results against the built-in AI only (covered by sc2-full-game-builtin), except where the same agent also has a human-referenced result; SMAC and other micro scenarios (covered by smac-testbeds); StarCraft Brood War agents
 - Exclusion rules: grey sources (blogs, docs pages, READMEs, ladder pages) support text claims only, and the claim must say "reported by"; documents without retrievable text are not cited
-- Claims: 77 extracted, 3 removed during checking (c35, c42, c17; reasons under Open questions), 74 retained: 74 shown, 0 excluded (failed verification or entailment, or not yet checked)
+- Claims: 78 extracted, 3 removed during checking (c35, c42, c17; reasons under Open questions), 75 retained: 75 shown, 0 excluded (failed verification or entailment, or not yet checked)
 
 ## Human-referenced strength
 
@@ -220,8 +220,9 @@ Sources and queries:
 - Huang et al. (2023) state that SCC displayed comparable performance to professional players in human evaluations, but that its APM surpasses humans by a large margin due to the lack of APM limits. (Huang et al. 2023, Advances in Neural Information Processing Systems 36. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`doi:10.52202/075280-2060`))
 - Huang et al. (2023) state that all their experiments were applied in the race Protoss and that all reinforcement learning training was restricted to the Kairos Junction map. (Huang et al. 2023, Advances in Neural Information Processing Systems 36. [DOI 10.52202/075280-2060](https://doi.org/10.52202/075280-2060) (`doi:10.52202/075280-2060`))
 - Vinyals et al. (2019) report that in the AlphaStar Battle.net evaluation the agent only played opponents who opted to participate and played on four maps, Cyber Forest, Kairos Junction, King's Cove and New Repugnancy. (Vinyals et al. 2019, Nature. [DOI 10.1038/s41586-019-1724-z](https://doi.org/10.1038/s41586-019-1724-z) (`doi:10.1038/s41586-019-1724-z`))
-- Wang et al. (2020) report, in their Table 2, win rates out of 100 matches of the final SCC reinforcement agent (trained as Terran only on the map Triton) against the built-in Elite and CheatInsane bots, as Terran versus Terran, Protoss and Zerg, on three maps, Triton, KairosJunction and Catalyst, ranging from 0.96 to 1.0. (Wang et al. 2020, International Conference on Machine Learning. [arXiv:2012.13169](https://arxiv.org/abs/2012.13169) (`arxiv:2012.13169`))
+- Wang et al. (2020) report, in their Table 2, win rates out of 100 matches of the final SCC reinforcement agent (trained during reinforcement learning only on the map Triton in the Terran versus Terran setting) against the built-in Elite and CheatInsane bots, as Terran versus Terran, Protoss and Zerg, on three maps, Triton, KairosJunction and Catalyst, ranging from 0.96 to 1.0. (Wang et al. 2020, International Conference on Machine Learning. [arXiv:2012.13169](https://arxiv.org/abs/2012.13169) (`arxiv:2012.13169`))
 - Wang et al. (2020) state that in evaluations against built-in AIs the final SCC reinforcement learning agent can play against untrained races and on unseen maps, with dramatically improved win rates. (Wang et al. 2020, International Conference on Machine Learning. [arXiv:2012.13169](https://arxiv.org/abs/2012.13169) (`arxiv:2012.13169`))
+- Wang et al. (2020) state, of results for their supervised model on the three ladder maps Triton, KairosJunction and Catalyst, that their training data does not contain Catalyst, a ladder map in earlier versions of StarCraft, so Catalyst is the unseen map and the other two were seen during training. (Wang et al. 2020, International Conference on Machine Learning. [arXiv:2012.13169](https://arxiv.org/abs/2012.13169) (`arxiv:2012.13169`))
 
 > since AlphaStar learns to play three races on four SC2 maps and we only focus on Zerg vs. Zerg on the Kairos Junction map, we can still observe the scale diﬀerences of the two systems. (c52, preprint)
 
@@ -242,6 +243,8 @@ Sources and queries:
 > Table 2. Win rates (out of 100 matches) of the ﬁnal reinforcement agent versus the built-in elite bot and the CheatInsane bot, on three different maps: Triton, KairosJunction and Catalyst. The agent is trained only on map Triton in the setting of TvT during reinforcement learning. TvT TvP TvZ Map Elite CheatInsane Elite CheatInsane Elite CheatInsane Triton 1.0 1.0 1.0 1.0 1.0 0.99 KairosJunction 1.0 1.0 1.0 1.0 1.0 0.96 Catalyst 1.0 0.99 1.0 1.0 1.0 0.96 (c66)
 
 > we perform evaluations against built-in AIs again similar to the evaluation of the supervised agent. The evaluation results are shown in Table 2. It shows that the ﬁnal reinforcement learning agent not only can play against untrained races, on unseen maps, but also with dramatically improved win rates. (c67)
+
+> Results on three ladder maps, i.e., Triton, KairosJunction and Catalyst, are reported. Note that our training data does not contain Catalyst, which is a ladder map in earlier versions of StarCraft. From the results, we can see that among the three opponent races, the agent achieves the highest win rates in games of Terran versus Terran. Among the three maps, the two seen during training give higher win rates as expected, but surprisingly the agent also plays relatively well on the unseen map Catalyst, which exhibits the generalization capability of the supervised model to different maps. (c78)
 
 ## Bots against humans (AI Arena and scripted)
 
@@ -295,6 +298,7 @@ Sources and queries:
 - Not cached, arXiv API unavailable 2026-12-01: no additional arXiv papers were queued for adding in this pass.
 - Deleted after the re-check (2026-12-01), c35: Wang et al. (2020) say most of the performance came from a small number of replays (4,638 against 105,034), but no single passage ties that sentence to imitation learning; the subject is in the sentence before it.
 - Deleted after the re-check (2026-12-01), c42: Han et al. (2020) say TStarBot-X is trained under "orders of less computations", but the passage names no comparator; the comparison with AlphaStar is carried by c44 and c45 only.
+- SCC training maps (2026-12-02, second review of pull request 5): c66 said the final agent was trained only on Triton, dropping the Table 2 qualifier "during reinforcement learning". The supervised model it starts from was trained on data that includes Triton and KairosJunction; only Catalyst is absent from that data (c78), so Catalyst is the one map unseen throughout training. c66 is narrowed and c78 added.
 
-<!-- claims sha256: f54351d3bcfea4616954c10f2cdd855d4ad706b183de027147b3041630e9d762 -->
-<!-- page sha256: 185d738622f59c2004736d4b7e12c0b943beac764de1581bc68f335fc0753e98 -->
+<!-- claims sha256: 147d3fef243be1bce1dd49b93c2bfc81de9702b29fc9c96930d0a2bc86024c70 -->
+<!-- page sha256: a130c3ebb0242d092baaa3106ca43e6b655a142acddb2bce42cc5b7d9472e625 -->

@@ -110,6 +110,8 @@ def test_page_counts_claims_removed_during_checking():
     assert cr.page_problems("q", data, fixed) == []
     plain = page([c1, c2], (2, 2, 0))  # the old format no longer fits once ids are removed
     assert any("counts" in p for p in cr.page_problems("q", data, plain))
+    swapped = dict(data, removed=["c9"])  # same count, different id
+    assert any("removed claims c3" in p for p in cr.page_problems("q", swapped, fixed))
 
 
 def test_page_text_that_looks_like_a_claim_id_is_not_one():

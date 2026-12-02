@@ -9,17 +9,19 @@ Run in WSL from the repo root (the 2026-12-02 index):
     uv run --no-project --with mpyq python scripts/replay_data/index_replays.py \
         ~/replays/4.9.2 ~/replays/unplugged_lists 4.9.2 ~/replays/4.9.2/index.csv
 <root> holds replays/ and members/ from unpack_packs.sh. Prints a summary to stdout.
+Refuses an empty replay list before touching the output; the CSV is written to a temporary file
+next to the output and renamed only on success, so a failed run never destroys an old index.
+Disk coverage is computed from the replay files actually present, not from the member lists.
 """
 
 import csv
 import json
+import os
 import sys
 import time
 from collections import Counter, defaultdict
 from multiprocessing import Pool
 from pathlib import Path
-
-import mpyq
 
 HEADER = ["replay", "pack", "unplugged_split", "version", "map", "duration",
           "race1", "mmr1", "apm1", "result1", "race2", "mmr2", "apm2", "result2"]
@@ -27,6 +29,8 @@ HEADER = ["replay", "pack", "unplugged_split", "version", "map", "duration",
 
 def read(p):
     try:
+        import mpyq
+
         raw = mpyq.MPQArchive(str(p), listfile=False).read_file("replay.gamemetadata.json")
         m = json.loads(raw.decode("utf-8"))
     except Exception as e:
@@ -48,14 +52,7 @@ def quantile(xs, f):
     return xs[int(f * (len(xs) - 1))]
 
 
-def main():
-    root, lists, version, out = (Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3],
-                                 Path(sys.argv[4]))
-    t0 = time.time()
-    pack_of = defaultdict(list)
-    for f in sorted((root / "members").glob("*.txt")):
-        for line in f.read_text().split():
-            pack_of[Path(line).stem].append(f.stem)
+def load_split(lists, version):
     split = {}
     for name in ("train", "test"):
         for line in (lists / f"offline-{name}.csv").read_text().split():
@@ -64,7 +61,60 @@ def main():
                 if h in split:
                     sys.exit(f"replay {h} is in both {split[h]} and {name}: refusing to label it")
                 split[h] = name
+    return split
+
+
+def load_pack_of(root):
+    pack_of = defaultdict(list)
+    for f in sorted((root / "members").glob("*.txt")):
+        for line in f.read_text().split():
+            pack_of[Path(line).stem].append(f.stem)
+    return pack_of
+
+
+def coverage(disk_stems, pack_of, split, indexed_stems):
+    """Disk coverage from the files actually on disk (not from the pre-extraction member lists)."""
+    disk = set(disk_stems)
+    return {
+        "pack-listed names missing from disk": len(set(pack_of) - disk),
+        "split-list entries missing from disk": len([h for h in split if h not in disk]),
+        "files on disk that failed parsing": len(disk - set(indexed_stems)),
+    }
+
+
+def mmr_stats(rows):
+    """Pure MMR counts. `have` needs both MMRs; `at least one` needs one positive MMR."""
+    both = [(mmr(r[7]), mmr(r[11])) for r in rows]
+    have = [(a, b) for a, b in both if a is not None and b is not None]
+    anyp = [(a, b) for a, b in both if a is not None or b is not None]
+    cuts = {}
+    for cut in (3500, 4000, 4500, 5000, 5500, 6000):
+        cuts[cut] = (
+            sum(1 for a, b in have if min(a, b) >= cut),
+            sum(1 for a, b in anyp if max(x for x in (a, b) if x is not None) >= cut),
+        )
+    allm = sorted(x for pair in have for x in pair)
+    return both, have, anyp, cuts, allm
+
+
+def write_index(out, rows):
+    tmp = out.with_name(out.name + ".tmp")
+    with tmp.open("w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(HEADER)
+        w.writerows(rows)
+    os.replace(tmp, out)
+
+
+def main():
+    root, lists, version, out = (Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3],
+                                 Path(sys.argv[4]))
+    t0 = time.time()
+    pack_of = load_pack_of(root)
+    split = load_split(lists, version)
     files = sorted((root / "replays").glob("*.SC2Replay"))
+    if not files:
+        sys.exit(f"no .SC2Replay files in {root / 'replays'}: refusing to write {out}")
     with Pool(4) as pool:
         res = pool.map(read, files, chunksize=500)
     rows, bad = [], Counter()
@@ -74,11 +124,9 @@ def main():
             continue
         pack = pack_of[stem][0] if pack_of[stem] else ""
         rows.append([stem, pack, split.get(stem, "none")] + r)
-    with out.open("w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(HEADER)
-        w.writerows(rows)
+    write_index(out, rows)
 
+    cov = coverage([p.stem for p in files], pack_of, split, [r[0] for r in rows])
     print("pack member entries", sum(len(v) for v in pack_of.values()),
           "distinct names", len(pack_of),
           "names in more than one pack", sum(1 for v in pack_of.values() if len(v) > 1))
@@ -87,22 +135,27 @@ def main():
     print("versions", dict(Counter(r[3] for r in rows)))
     print("unplugged split of indexed", dict(Counter(r[2] for r in rows)),
           f"| {version} list entries", dict(Counter(split.values())),
-          "| list entries not on disk", sum(1 for h in split if h not in pack_of))
-    both = [(mmr(r[7]), mmr(r[11])) for r in rows]
-    have = [(a, b) for a, b in both if a is not None and b is not None]
-    print("both players have MMR", len(have), "at least one missing", len(rows) - len(have))
-    for cut in (3500, 4000, 4500, 5000, 5500, 6000):
-        print(f"both MMR >= {cut}:", sum(1 for a, b in have if min(a, b) >= cut),
-              "| at least one >=", cut, ":", sum(1 for a, b in have if max(a, b) >= cut))
-    allm = sorted(x for pair in have for x in pair)
-    print("player MMR min", allm[0], "p10", quantile(allm, 0.1), "median", quantile(allm, 0.5),
-          "p90", quantile(allm, 0.9), "p99", quantile(allm, 0.99), "max", allm[-1],
-          "mean", round(sum(allm) / len(allm)))
+          "| list entries not on disk", cov["split-list entries missing from disk"])
+    print("coverage from files on disk:", cov)
+    both, have, anyp, cuts, allm = mmr_stats(rows)
+    print("both players have MMR", len(have), "at least one missing", len(rows) - len(have),
+          "| at least one positive MMR", len(anyp))
+    for cut, (n_both, n_any) in cuts.items():
+        print(f"both MMR >= {cut}:", n_both, "| at least one >=", cut, ":", n_any)
+    if allm:
+        print("player MMR min", allm[0], "p10", quantile(allm, 0.1), "median",
+              quantile(allm, 0.5), "p90", quantile(allm, 0.9), "p99", quantile(allm, 0.99),
+              "max", allm[-1], "mean", round(sum(allm) / len(allm)))
+    else:
+        print("player MMR: no replay has both MMRs")
     matchups = Counter("v".join(sorted([str(r[6]), str(r[10])])) for r in rows)
     print("matchups", dict(matchups.most_common()))
     d = sorted(r[5] for r in rows if isinstance(r[5], (int, float)))
-    print("duration (metadata seconds) p10", d[len(d) // 10], "median", d[len(d) // 2],
-          "p90", d[9 * len(d) // 10])
+    if d:
+        print("duration (metadata seconds) p10", d[len(d) // 10], "median", d[len(d) // 2],
+              "p90", d[9 * len(d) // 10])
+    else:
+        print("duration: none recorded")
     print("maps", dict(Counter(r[4] for r in rows).most_common(12)))
     print("results", dict(Counter(f"{r[9]}/{r[13]}" for r in rows).most_common(6)))
     for race in ("Prot", "Terr", "Zerg"):

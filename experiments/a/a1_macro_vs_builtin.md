@@ -88,6 +88,10 @@ least about 70 per cent at level 4; a true rate between 0.5 and 0.65 will usuall
   those are sent on to the next target when idle, and a unit never released is moved to the
   rally point from wherever it is. No constant changed. Not played against any opponent; the
   smoke game above ran on version 2. Bot versions written: 3.
+  Sub-note 2026-12-02 (amendment, same revision, still bot version 3, before any opponent game):
+  (3) a Probe reserved for a Pylon, Gateway or Cybernetics Core is released again when
+  `BotAI.build()` returns False (no valid placement, no order issued), so a later order in the
+  same step (for example the Assimilator) can use it. Unit test with fakes, no game.
 - Baseline: none (this experiment establishes it). Control bots: see Controls.
 
 ## Opponent pool

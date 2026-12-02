@@ -69,6 +69,8 @@ class FakeBot(ProtossMacroBot):
         self.f_pylons = Group(list(pylons))
         self.f_geysers = Group(list(geysers))
         self.built = []
+        self.build_ok = True
+        self.f_supply = (20, 200)
 
     # game-state reads (properties in BotAI, so overridden at class level)
     workers = property(lambda self: self.f_workers)
@@ -79,6 +81,8 @@ class FakeBot(ProtossMacroBot):
     game_info = property(lambda self: SimpleNamespace(map_center=Point2((100, 100))))
     townhalls = property(lambda self: Group([FakeUnit(800, UnitTypeId.NEXUS)]))
     vespene_geyser = property(lambda self: self.f_geysers)
+    supply_left = property(lambda self: self.f_supply[0])
+    supply_cap = property(lambda self: self.f_supply[1])
     gas_buildings = property(lambda self: Group([]))
 
     def structures(self, type_id=None):
@@ -99,6 +103,8 @@ class FakeBot(ProtossMacroBot):
         return self.workers.closest_to(pos) if self.workers else None
 
     async def build(self, building, near, build_worker=None, **kwargs):
+        if not self.build_ok:
+            return False  # no valid placement: no order issued
         self.built.append(building)
         build_worker.calls.append(("build", building))
         return True
@@ -130,6 +136,22 @@ def test_second_construction_goes_to_another_free_worker():
     asyncio.run(_gas_then_gateway(bot))
     assert [c[0] for c in near.calls] == ["gas", "stop"]
     assert other.calls == [("build", UnitTypeId.GATEWAY)]
+
+
+def test_failed_pylon_placement_releases_probe_for_gas():
+    worker = FakeUnit(1)
+    bot = _construction_bot([worker])
+    bot.build_ok = False
+    bot.f_supply = (0, 15)  # a Pylon is needed
+
+    async def run():
+        bot._step_builders = set()
+        await bot.build_pylons()
+        assert bot._step_builders == set()
+        await bot.build_gas()
+
+    asyncio.run(run())
+    assert [c[0] for c in worker.calls] == ["gas", "stop"]
 
 
 def _rally():

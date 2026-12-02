@@ -71,3 +71,21 @@ indexer reproduces the index.
   Its output csv has sha256 b179b5a79562fce436812003d58dfa91614b495c84786d67dfc687f5b5e126ea,
   the same as the relabelled index above, and its summary lines are the same as in the run above,
   except that the split line now reads train 169,757, test 2,254.
+
+Correction 2026-12-02 (second review of pull request 5): the "at least one >= cut" counts above
+are too low. They were counted only over replays where both players have an MMR, so a replay
+with one MMR of 5000 and one missing was not counted. The indexer now counts them over every
+replay with at least one positive MMR (895,849 replays), checks coverage against the files on
+disk rather than the pack member lists, and writes its output atomically. Rerun in WSL on the
+same corpus (scripts/replay_data/index_replays.py after the fixes): the csv sha256 is unchanged,
+b179b5a79562fce436812003d58dfa91614b495c84786d67dfc687f5b5e126ea. Changed or new summary lines,
+verbatim:
+coverage from files on disk: {'pack-listed names missing from disk': 0, 'split-list entries missing from disk': 0, 'files on disk that failed parsing': 7}
+both players have MMR 676068 at least one missing 252139 | at least one positive MMR 895849
+both MMR >= 3500: 210354 | at least one >= 3500 : 287354
+both MMR >= 4000: 108900 | at least one >= 4000 : 153198
+both MMR >= 4500: 46488 | at least one >= 4500 : 72554
+both MMR >= 5000: 18093 | at least one >= 5000 : 30709
+both MMR >= 5500: 6261 | at least one >= 5500 : 11498
+both MMR >= 6000: 2025 | at least one >= 6000 : 4231
+All other summary lines are as above. The "both" counts, which the notes rely on, are unchanged.

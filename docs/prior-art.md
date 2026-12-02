@@ -109,9 +109,10 @@ Owen's long-term target is Grandmaster strength. Every claim below is rendered i
     GrandMaster-tier player at training day 39 and 5:0 against another at day 47, and 2:0 in each
     of two best-of-three matches against professionals; the longest training schedule is about
     58 days. Against the built-in Elite and CheatInsane bots its final agent wins 96 to 100 per
-    cent as Terran against all three races on Triton, Kairos Junction and Catalyst, though
-    trained only on Triton as Terran versus Terran. Its hardware is not stated in a quotable
-    passage.
+    cent as Terran against all three races on Triton, Kairos Junction and Catalyst. Its reinforcement
+    learning ran only on Triton as Terran versus Terran, but the supervised model it starts from
+    had seen Triton and Kairos Junction, so only Catalyst was unseen throughout training. Its
+    hardware is not stated in a quotable passage.
   - Huang 2023 (Protoss versus Protoss on Kairos Junction): a win rate of no less than 50 per cent
     over 20 matches against each of three professionals after 50 days of league training, on 64
     V100 GPUs and 4600 CPU cores per agent. Match hardware is not stated.
@@ -135,11 +136,12 @@ Owen's long-term target is Grandmaster strength. Every claim below is rendered i
 
 - No cached source reports training an agent to Grandmaster level on a single machine. Playing
   at that level needs far less: TStarBot-X played its Grandmaster games on one V100 and its Master
-  games on a laptop GPU. The hardware figures are not at one scope (per agent for Huang, whole
-  league for Han, unknown for SCC), so they give no minimum; the smallest stated per-agent
-  training budget is Huang's 64 V100s. The earliest human-level checkpoint is SCC's 3:2 against a
-  GrandMaster-tier player at day 39. One desktop GPU for training is outside everything published
-  here, so this target has no recipe to reproduce.
+  games on a laptop GPU. The training figures are at different scopes: Huang states 64 V100s per
+  agent; Han states 144 V100s for the whole learner and actor system, of which generally 32 train
+  the main agent and the rest train exploiters or run inference; SCC states none. So they give no
+  minimum, and the hardware needed to reproduce either result stays open. The earliest
+  human-level checkpoint is SCC's 3:2 against a GrandMaster-tier player at day 39. One desktop GPU
+  for training is outside everything published here, so this target has no recipe to reproduce.
 - Ladder bots have played humans in exhibitions (ProBots against Holyhit in 2022), but no source
   relates a bot's ladder Elo to a human ladder rank, so the ladder is still a proxy of unknown
   human-equivalent strength.

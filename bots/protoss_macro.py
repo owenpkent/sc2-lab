@@ -25,7 +25,8 @@ class ProtossMacroBot(BotAI):
         """A Probe for a construction order at `pos` that has no construction order yet this step.
 
         Uses the library selector, then falls back to the nearest other gathering or idle Probe.
-        Returns None (the caller defers to a later step) when none is free. Reserves the Probe.
+        Returns None (the caller defers to a later step) when none is free. Reserves the Probe;
+        release it with `_release_builder` if no order is issued.
         """
         worker = self.select_build_worker(pos)
         if worker is not None and worker.tag in self._step_builders:
@@ -36,6 +37,15 @@ class ProtossMacroBot(BotAI):
         if worker is not None:
             self._step_builders = set(self._step_builders) | {worker.tag}
         return worker
+
+    def _release_builder(self, worker) -> None:
+        """Give back a reservation when no construction order was issued."""
+        self._step_builders = set(self._step_builders) - {worker.tag}
+
+    async def _build_reserved(self, building, near, worker) -> None:
+        """`build()` with a reserved Probe; frees the Probe if no order was queued."""
+        if not await self.build(building, near=near, build_worker=worker):
+            self._release_builder(worker)
 
     async def on_step(self, iteration: int) -> None:
         self._step_builders = set()
@@ -63,7 +73,7 @@ class ProtossMacroBot(BotAI):
             spot = self.townhalls.first.position.towards(self.game_info.map_center, 8)
             worker = self._pick_builder(spot)
             if worker is not None:
-                await self.build(UnitTypeId.PYLON, near=spot, build_worker=worker)
+                await self._build_reserved(UnitTypeId.PYLON, spot, worker)
 
     async def build_gas(self) -> None:
         """One assimilator at a time, on a free geyser next to a finished nexus."""
@@ -103,7 +113,7 @@ class ProtossMacroBot(BotAI):
     async def _build_with_free_worker(self, building, pylon) -> None:
         worker = self._pick_builder(pylon.position)
         if worker is not None:
-            await self.build(building, near=pylon, build_worker=worker)
+            await self._build_reserved(building, pylon, worker)
 
     async def train_army(self) -> None:
         have_core = bool(self.structures(UnitTypeId.CYBERNETICSCORE).ready)
