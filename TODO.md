@@ -14,6 +14,21 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
   smoke test passes on the GPU ([scripts/smax_smoke.py](scripts/smax_smoke.py)).
 - [ ] Later: the headless Linux SC2 build in WSL (see [SETUP.md](SETUP.md#6-headless-linux-later)).
 
+## Target: Grandmaster strength (Owen, 2026-12-01)
+
+The long-term target is a bot of Grandmaster strength. The Battle.net ladder is not open to us, so
+the target is reached through a staircase of proxies we can measure, each step its own
+pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
+
+- [ ] **Step 1: the baseline.** A1 with the revised bot gives L* against built-in levels 1 to 7.
+- [ ] **Step 2: level 7** (VeryHard, the strongest non-cheating built-in AI), on both A1 maps.
+- [ ] **Step 3: level 10** (CheatInsane). Published hybrids (scripted macro, learned decisions)
+  have done it ([sc2-full-game-builtin](docs/research/sc2-full-game-builtin.md)).
+- [ ] **Step 4: the top tier of the AI Arena ladder.** Any submission is Owen's decision.
+- [ ] **Step 5: a human-referenced check.** What this can be is the subject of the research
+  question `gm-reduced-compute` (strongest human-level results below AlphaStar's compute, and how
+  ladder bots compare with humans). Define the step from its page, not before.
+
 ## Candidate frames (not registered)
 
 - [ ] **A1: macro bot vs built-in difficulties.**
@@ -21,6 +36,10 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
   AcropolisLE, 50 games per level). Done: draft, harness, pre-run adversary pass with fixes,
   re-check (PASS_WITH_FIXES), its four blocking fixes. To do: install SC2 and maps, then the
   freeze sequence in the registration.
+  Bot revised 2026-12-01 before any game (the scaffold bot mined no gas, so it could not make
+  Stalkers, and it attacked one unit at a time): assimilators and wave attacks added, recorded in
+  the registration under "Bots under test". The revision has had no adversary pass and no game;
+  the first smoke game is its first test.
 - [ ] **A2: attack-threshold sweep.** On development seeds only, at the lowest level A1 fails:
   which fixed army-supply threshold wins most? A fixed grid of thresholds named in advance,
   multiple-comparison correction across them. Output: one tuned threshold, frozen. Exit: no

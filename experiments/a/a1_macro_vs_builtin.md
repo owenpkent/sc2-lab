@@ -58,12 +58,21 @@ least about 70 per cent at level 4; a true rate between 0.5 and 0.65 will usuall
 ## Bots under test
 
 - Candidate: `ProtossMacroBot` in `bots/protoss_macro.py`, at the frozen commit. Constants:
-  `ATTACK_SUPPLY = 30`, `MAX_GATEWAYS = 3`. Tuning history (gate 7): both were set by hand when the
-  bot was written in the scaffold commit (1f69ed6, 2026-11-30) and have never been tried against any
-  opponent, since no game has been played on this machine. Configurations tried before this
-  experiment: 1. No change is made to the bot after the freeze (the harness refuses to play if
-  `bots/` differs from the freeze commit); a level flagged map-dependent, or one that fails, is
-  only reported.
+  `ATTACK_SUPPLY = 30`, `MAX_GATEWAYS = 3`, `RALLY_DISTANCE = 12`, `HOME_RADIUS = 20`,
+  `RALLY_SLACK = 5`, and two assimilators per finished nexus. Tuning history (gate 7): the first
+  two were set by hand when the bot was written in the scaffold commit (1f69ed6, 2026-11-30). The
+  bot was revised once before the freeze, on 2026-12-01, from a reading of the code and not from
+  any game: the scaffold version built no assimilator, so it could never afford a Stalker and its
+  Stalker branch was dead code, and after the first attack it sent each new unit alone. The
+  revision adds assimilators (one at a time, after the first gateway is placed) and sends the army
+  in waves: units gather at a rally point and leave together when the supply waiting there reaches
+  `ATTACK_SUPPLY`. The three new constants were set by hand in that revision. Neither version has
+  been tried against any opponent, since no game has been played on this machine. Bot versions
+  written: 2. Configurations run against an opponent before this experiment: 0. Known gaps left
+  in on purpose (the baseline stays minimal): one base, no upgrades, no warpgate, no defence rule
+  for units waiting at the rally point. No change is made to the bot after the freeze (the harness
+  refuses to play if `bots/` differs from the freeze commit); a level flagged map-dependent, or
+  one that fails, is only reported.
 - Baseline: none (this experiment establishes it). Control bots: see Controls.
 
 ## Opponent pool

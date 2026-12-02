@@ -11,13 +11,20 @@ def target_worker_count(bases: int, cap: int = 66) -> int:
     return max(0, min(WORKERS_PER_BASE * bases, cap))
 
 
+def target_gas_buildings(bases: int, gateways: int, per_base: int = 2) -> int:
+    """Gas buildings to hold: none before the first gateway, then two per finished base."""
+    if gateways <= 0:
+        return 0
+    return max(0, per_base * bases)
+
+
 def needs_pylon(supply_left: int, pylons_pending: int, supply_cap: int, threshold: int = 6) -> bool:
     """Build a pylon when supply is tight, nothing is already coming, and we are under 200."""
     return supply_left < threshold and pylons_pending == 0 and supply_cap < 200
 
 
 def should_attack(army_supply: int, threshold: int) -> bool:
-    """Commit the army once it reaches the supply threshold."""
+    """Send a wave once the army supply waiting at home reaches the threshold."""
     return army_supply >= threshold
 
 
