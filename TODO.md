@@ -18,8 +18,9 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
 
 - [ ] **A1: macro bot vs built-in difficulties.**
   [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md) (Terran levels 1 to 7, Simple64 and
-  AcropolisLE, 50 games per level). Done: draft, harness, pre-run adversary pass with fixes. To do:
-  adversary re-check, install SC2 and maps, then the freeze sequence in the registration.
+  AcropolisLE, 50 games per level). Done: draft, harness, pre-run adversary pass with fixes,
+  re-check (PASS_WITH_FIXES). To do: the re-check's blocking fixes, install SC2 and maps, then the
+  freeze sequence in the registration.
 - [ ] **A2: attack-threshold sweep.** On development seeds only, at the lowest level A1 fails:
   which fixed army-supply threshold wins most? A fixed grid of thresholds named in advance,
   multiple-comparison correction across them. Output: one tuned threshold, frozen. Exit: no
@@ -27,7 +28,8 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
 - [ ] **B0: SMAX calibration.**
   [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md) (JaxMARL reference IPPO vs MAPPO,
   all 14 SMAX scenarios, 10 seeds). Done: draft, vendored trainers, harness, hook validation, pre-run
-  adversary pass with fixes. To do: adversary re-check, pilot when the GPU is free, then freeze.
+  adversary pass with fixes, re-check (PASS_WITH_FIXES). To do: the re-check's blocking fixes, pilot
+  when the GPU is free, then freeze.
 - [ ] **B1: does learning when to attack beat the best fixed threshold?** Candidate: the macro
   bot with the attack decision learned; everything else (production, unit control) identical to
   the baseline. Baseline: the same bot with the A2 threshold. Both frozen before evaluation.
@@ -51,6 +53,50 @@ Drafts and the decision on each:
   difference, and IPPO is the fallback for a practically equivalent or uncertain result.
 - [x] **A2 and B1 direction** (approved): the two candidate frames above are reworded.
 - [ ] **B0 batch go or no-go (Owen):** after the pilot, accept or refuse its wall-clock estimate.
+
+## Open: adversary re-check (2026-12-01)
+
+Both PASS_WITH_FIXES, grade MOVED; reports
+[A1](experiments/a/_a1_macro_vs_builtin_preRun_recheck_adversary.md) and
+[B0](experiments/b/_b0_smax_ippo_vs_mappo_preRun_recheck_adversary.md). Numbers are the
+reports' own. The three marked "checked" were confirmed against the code in the main loop; the
+rest are the adversary's findings as reported. Non-blocking items are in the reports.
+
+A1, blocking the freeze:
+
+- [ ] **A1-1:** `--full --restart` can re-roll a level: no cap, no recorded reason, and the log does
+  not show the discarded wins and losses.
+- [ ] **A1-2 (checked):** `restart_split` keeps a row whose result is not a valid outcome and counts
+  it as a loss.
+- [ ] **A1-3 (checked):** the frozen StarCraft II game version is never compared with the installed
+  build.
+- [ ] **A1-4:** registration wording against the code and itself: "no tuning" against a later
+  passage, D0 "start positions" (the code compares the enemy's only), "last commit before the
+  freeze commit", K1 "timeout" with no mechanism, secondary measures with no code, no tracked
+  place for the C3 table.
+
+B0, blocking the pilot:
+
+- [ ] **B0-R1:** re-run `--cpu-smoke`, `--hook-validate` and `--quick` in WSL at the pilot commit and
+  commit the evidence; the smoke file predates the current hook and `b0_quick.txt` names no commit.
+
+B0, blocking the freeze:
+
+- [ ] **B0-R2 (checked):** `--pilot` does not run hook validation and the freeze gate never reads
+  it, though "Modes" says the pilot includes it.
+- [ ] **B0-R3:** a run that ends in NaN is not restarted, contrary to the registration; a NaN
+  training win rate also passes the hook check.
+- [ ] **B0-R4:** `pilot_problems` checks structure only: four identical P0 lines, a junk date or a
+  wall-clock of 0 pass.
+- [ ] **B0-R5:** `summarise` and the resume path never call `validate_row`; a row with win rate 5.0
+  was accepted, and duplicates fail only after the batch.
+- [ ] **B0-R6:** registration wording: the null plan banks a result without a fit pipeline, K1 is
+  not an early stop, "below 50 per cent is a failure to learn" is wrong for the six outnumbered
+  scenarios, the margin's endpoint convention and "same commit" on resume are unstated.
+- [ ] **B0-R7:** an out-of-memory error becomes a zero-scored crash row, and the pilot never tries
+  the largest scenarios, so one method could crash more than the other.
+- [ ] **B0-R8:** performance profiles and the C4 mix are registered with no code; the summary is
+  printed, not saved to a tracked file.
 
 ## Open: harness review (2026-12-01)
 

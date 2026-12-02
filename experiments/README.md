@@ -22,5 +22,9 @@ adversary report):
 | A1 | [a1_macro_vs_builtin](a/a1_macro_vs_builtin.md) | [a1_macro_vs_builtin.py](a/a1_macro_vs_builtin.py) | [PASS_WITH_FIXES](a/_a1_macro_vs_builtin_preRun_adversary.md) | StarCraft II and maps |
 | B0 | [b0_smax_ippo_vs_mappo](b/b0_smax_ippo_vs_mappo.md) | [b0_smax_ippo_vs_mappo.py](b/b0_smax_ippo_vs_mappo.py) | [PASS_WITH_FIXES](b/_b0_smax_ippo_vs_mappo_preRun_adversary.md) | a free GPU for the pilot |
 
+Re-check of the pre-run fixes (2026-12-01), both PASS_WITH_FIXES with fixes open:
+[A1](a/_a1_macro_vs_builtin_preRun_recheck_adversary.md),
+[B0](b/_b0_smax_ippo_vs_mappo_preRun_recheck_adversary.md).
+
 Vendored third-party code lives under `<track>/vendor/`, byte-identical to its source commit (sha256
 in its README), excluded from pre-commit hooks and from line-ending conversion.

@@ -26,7 +26,7 @@ StarCraft II is not installed, no game has been played, LEARNINGS is empty. WSL 
 `~/venvs/marl`; a SMAX smoke test passes on the GPU.
 
 Two frames are drafted, harnessed and through a pre-run adversary pass (both PASS_WITH_FIXES, fixes
-applied), not yet frozen:
+applied) and a re-check (both PASS_WITH_FIXES, fixes open), not yet frozen:
 - [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md): macro bot vs Terran built-in levels 1
   to 7, two maps, 50 games per level. Waits on StarCraft II and the two maps.
 - [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md): JaxMARL reference IPPO vs MAPPO on
@@ -34,8 +34,11 @@ applied), not yet frozen:
   CPU. Waits on a free GPU for the pilot.
 
 **Frameless-window guard in force.** Next decisions (Owen): install StarCraft II ([SETUP.md](SETUP.md)) to
-freeze A1; say when the GPU is free (UE5 is using it) to run the B0 pilot. Before either freeze, a
-short adversary re-check of the fixes (CPU only), which now also covers the
+freeze A1; say when the GPU is free (UE5 is using it) to run the B0 pilot. The adversary re-check
+ran on 2026-12-01 (CPU only): [A1](experiments/a/_a1_macro_vs_builtin_preRun_recheck_adversary.md) and
+[B0](experiments/b/_b0_smax_ippo_vs_mappo_preRun_recheck_adversary.md) are both PASS_WITH_FIXES,
+grade MOVED. Four fixes block the A1 freeze; one blocks the B0 pilot and seven block the B0 freeze.
+None is applied yet; the list is in [TODO.md](TODO.md). The re-check also covered the
 [harness review](notes/reviews/harness_review_2026-12-01.md) fixes: all but H10 are fixed and merged to
 `main` in pull request 2 (freeze gates hash the registered text, A1 has a logged restart path, B0
 checks its environment hash, pipeline verdicts are tied to their claims, a records check joined the
