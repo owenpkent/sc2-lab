@@ -344,6 +344,8 @@ To do, in this order:
   cent, then launched at 00:02:46 at commit `c96c182`. It took 27.7 minutes. P0: both methods
   won 0.997 to 1.000 of 1,024 evaluation episodes on 2s3z, 265 to 323 s per run. C3 repeated
   exactly (largest parameter difference 0). M0: all four memory probes ok at memory fraction
-  0.5. Estimate for the batch: 302 s per run, 23.5 h for 280 runs and 14 C1 controls, based on
-  2s3z and so a lower bound. `pilot_problems` and `memory_problems` return no problems.
+  0.5. Estimate for the batch: 302 s per run, 23.5 h for 280 runs and 14 C1 controls. That is a
+  rough planning figure, not a bound: it applies the mean of the four 2s3z runs to all 280 runs,
+  the other 13 scenarios were not timed at the full budget, and the same IPPO seed took 312 s in
+  P0 and 260 s in C3. `pilot_problems` and `memory_problems` return no problems.
   Evidence: [_evidence/b0_pilot.txt](_evidence/b0_pilot.txt).
