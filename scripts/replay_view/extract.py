@@ -7,6 +7,7 @@ raw and score interfaces, then repeated RequestStep plus RequestObservation). Ne
 not covered by the tests; render.py and the stats code are.
 
 Records: first {"type":"meta"}, then {"type":"frame"} every N loops, last {"type":"end"}.
+The meta record carries "schema" (current: 2, enemies filtered to what the player sees).
 Unit rows are [alliance, type_name, x, y, radius, is_structure, health_fraction] with alliance
 1 self, 2 ally, 3 neutral, 4 enemy (the SC2 API values).
 """
@@ -17,6 +18,7 @@ import asyncio
 import json
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 STRUCTURE_ATTR = 8  # s2clientprotocol Attribute.Structure
@@ -25,7 +27,10 @@ RESULT_NAMES = {1: "Victory", 2: "Defeat", 3: "Tie", 4: "Undecided"}
 
 TERMINAL_LOOP = 4294967295  # SC2's result-only terminal observation carries this unsigned sentinel
 VISIBLE = 1  # raw.proto DisplayType.Visible (Snapshot 2, Hidden 3, Placeholder 4)
-MAP_VISIBLE_MIN = 2  # visibility image: 0 hidden, 1 fogged, 2 visible, 3 fully visible
+MAP_VISIBLE = 2  # visibility image: 0 hidden, 1 fogged, 2 visible, 3 FullHidden (not visible)
+SCHEMA = 2  # 1 = first export (no marker, hidden enemies kept); 2 = player-visible enemies only
+STATUS_ENDED = 5  # sc2api Status.ended
+MAX_ENDED_POLLS = 100
 
 
 def same_file(a: Path, b: Path) -> bool:
@@ -36,6 +41,12 @@ def same_file(a: Path, b: Path) -> bool:
         return os.path.samefile(a, b)
     except OSError:
         return False
+
+
+def staging_file(out: Path):
+    """Create a unique staging file next to out (exclusive create). Returns (path, text handle)."""
+    fd, name = tempfile.mkstemp(prefix=out.name + ".", suffix=".partial", dir=out.parent)
+    return Path(name), os.fdopen(fd, "w", encoding="utf-8")
 
 
 def _vis_lookup(obs):
@@ -65,7 +76,7 @@ def visible_units(obs):
         if int(u.alliance) == 4:
             if int(u.display_type) != VISIBLE:
                 continue
-            if vis is not None and vis(u.pos.x, u.pos.y) < MAP_VISIBLE_MIN:
+            if vis is not None and vis(u.pos.x, u.pos.y) != MAP_VISIBLE:
                 continue
         out.append(u)
     return out
@@ -123,7 +134,7 @@ async def capture(server, f, every: int, structure_types: set[int], header_loops
     result-only terminal observation (loop sentinel) is not written as a frame; the duration then comes
     from the replay header."""
     from s2clientprotocol import sc2api_pb2 as sc_pb
-    last_loop, n, duration = 0, 0, None
+    last_loop, n, duration, ended_polls = 0, 0, None, 0
     while True:
         obs_resp = await server._execute(observation=sc_pb.RequestObservation())
         obs = obs_resp.observation.observation
@@ -133,12 +144,20 @@ async def capture(server, f, every: int, structure_types: set[int], header_loops
                 raise RuntimeError("terminal loop sentinel without a player_result")
             duration = header_loops or last_loop
             break
-        last_loop = obs.game_loop
-        f.write(json.dumps(frame_record(obs, structure_types), separators=(",", ":")) + "\n")
-        n += 1
+        ended = getattr(obs_resp, "status", None) == STATUS_ENDED
+        if not (n and obs.game_loop == last_loop):  # a repeated poll of the same loop is not a new frame
+            last_loop = obs.game_loop
+            f.write(json.dumps(frame_record(obs, structure_types), separators=(",", ":")) + "\n")
+            n += 1
         if done:
             duration = last_loop
             break
+        if ended:
+            # the game has ended but the player result lags: observe again, never step an ended game
+            ended_polls += 1
+            if ended_polls > MAX_ENDED_POLLS:
+                raise RuntimeError("game ended but no player_result arrived")
+            continue
         await server._execute(step=sc_pb.RequestStep(count=every))
     return n, last_loop, duration
 
@@ -173,6 +192,8 @@ async def extract(replay: Path, out: Path, every: int, player_id: int) -> None:
         pa = gi.start_raw.playable_area
         meta = {
             "type": "meta",
+            "schema": SCHEMA,
+            "visibility": "player_visible_enemies_only",
             "replay": replay.name,
             "map_name": info.map_name or gi.map_name,
             "map_size": [gi.start_raw.map_size.x, gi.start_raw.map_size.y],
@@ -190,9 +211,9 @@ async def extract(replay: Path, out: Path, every: int, player_id: int) -> None:
             ],
         }
         # write to a sibling temp file and publish only after the protocol confirmed the end
-        tmp = out.with_name(out.name + ".partial")
+        tmp, fh = staging_file(out)
         try:
-            with tmp.open("w", encoding="utf-8") as f:
+            with fh as f:
                 f.write(json.dumps(meta) + "\n")
                 n, last_loop, duration = await capture(server, f, every, structure_types,
                                                        info.game_duration_loops)

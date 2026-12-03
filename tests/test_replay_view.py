@@ -36,7 +36,7 @@ def _frame(loop, workers, army, enemy=(), minerals=50):
 
 def _write(path, n=5, step=2000, enemy_from=3):
     recs = [{"type": "meta", "replay": "x.SC2Replay", "map_name": "Test LE", "map_size": [64, 64],
-             "playable_area": [8, 8, 56, 56], "game_version": "4.9.2.74741", "player_id": 1,
+             "playable_area": [8, 8, 56, 56], "schema": 2, "game_version": "4.9.2.74741", "player_id": 1,
              "result": "Victory"}]
     for i in range(n):
         enemy = [[4, "SCV", 40.0, 40.0, 0.4, False, 1.0]] if i == 1 else []
@@ -149,7 +149,8 @@ def test_hidden_and_fogged_enemies_dropped():
 
 
 class _FakeResp:
-    def __init__(self, loop, done, units=()):
+    def __init__(self, loop, done, units=(), status=None):
+        self.status = status
         self.observation = types.SimpleNamespace(
             observation=types.SimpleNamespace(
                 game_loop=loop, player_common=None, score=None,
@@ -212,3 +213,70 @@ def test_extract_refuses_input_path(tmp_path):
     finally:
         sys.argv = old
     assert rep.read_bytes() == b"replay"
+
+
+def test_value_three_cell_is_hidden():
+    vis = _Img(2, 1, [3, 2])  # 3 = FullHidden, 2 = Visible
+    units = [_unit(4, 0.5, 0.5, 1), _unit(4, 1.5, 0.5, 1)]
+    kept = ex.visible_units(_obs(units, vis))
+    assert [u.pos.x for u in kept] == [1.5]
+
+
+def test_staging_file_is_unique_and_never_the_source(tmp_path):
+    rep = tmp_path / "a.SC2Replay"
+    rep.write_bytes(b"replay")
+    out = tmp_path / "o.jsonl"
+    os.link(rep, tmp_path / "o.jsonl.partial")  # the old fixed sibling name, linked to the replay
+    p1, f1 = ex.staging_file(out)
+    p2, f2 = ex.staging_file(out)
+    f1.write("x")
+    f1.close()
+    f2.close()
+    assert p1 != p2 and p1.name != "o.jsonl.partial" and p1.parent == tmp_path
+    assert rep.read_bytes() == b"replay"
+
+
+def test_delayed_result_after_ended_status_is_kept(monkeypatch):
+    script = [_FakeResp(2000, False), object(), _FakeResp(4480, False, status=5),
+              _FakeResp(4480, True, status=5)]  # ended, result lags one observation; no step in between
+    (n, last, duration), _ = _run_capture(script, monkeypatch, header=4480)
+    assert (n, last, duration) == (2, 4480, 4480)
+
+
+def test_legacy_end_short_of_header_is_partial():
+    meta = {"replay": "x", "game_duration_loops": 12292, "result": "Victory"}  # no schema: old export
+    frames = [_frame(0, 12, 0), _frame(11, 12, 0)]
+    st = rr.compute_stats(meta, frames, {"type": "end", "loop": 11, "t": 0.49, "result": "Victory"})
+    assert st["complete"] is False and st["result"] is None
+    ok = rr.compute_stats(meta, frames, {"type": "end", "loop": 12292, "t": 548.7, "result": "Victory"})
+    assert ok["complete"] is True and ok["result"] == "Victory"
+
+
+def test_legacy_export_marks_enemy_sightings_unavailable():
+    meta = {"replay": "x", "result": "Victory"}  # no schema marker
+    frames = [_frame(0, 12, 0, [[4, "MARINE", 41.0, 41.0, 0.4, False, 1.0]])]
+    st = rr.compute_stats(meta, frames, {"loop": 0, "t": 0.0, "result": "Victory"})
+    assert st["legacy"] and st["contact"]["any_enemy_t"] is None
+    assert "unavailable" in rr.stats_markdown(meta, st)
+    cur = rr.compute_stats({**meta, "schema": 2}, frames, {"loop": 0, "t": 0.0, "result": "Victory"})
+    assert cur["contact"]["enemy_army_type"] == "MARINE"
+
+
+def test_unsampled_worker_milestone_not_game_ended_earlier():
+    meta = {"replay": "x", "schema": 2}
+    frames = [_frame(2000, 30, 0), _frame(4023, 40, 0)]  # last sample 179.6 s
+    st = rr.compute_stats(meta, frames, {"loop": 4035, "t": 180.1, "result": "Victory"})
+    md = rr.stats_markdown(meta, st)
+    assert "game ended earlier" not in md.split("Workers at 3 min")[1].splitlines()[0]
+    assert "milestone unsampled" in md
+
+
+def test_header_only_capture_never_reports_header_result(tmp_path):
+    p = tmp_path / "h.jsonl"
+    _write(p, n=5, step=2000)
+    lines = p.read_text(encoding="utf-8").splitlines()
+    p.write_text(chr(10).join(lines[:3]) + chr(10), encoding="utf-8")
+    meta, frames, end = rr.load_jsonl(p)
+    meta["game_duration_loops"] = 12292
+    md = rr.stats_markdown(meta, rr.compute_stats(meta, frames, end))
+    assert "Victory" not in md and "PARTIAL" in md
