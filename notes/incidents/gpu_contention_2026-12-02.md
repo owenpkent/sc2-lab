@@ -87,9 +87,11 @@ failed write leaves the job running with no guard. The launch holds the worker f
 3. Write the PID file. If the write fails, `kill -KILL $pid` and abort.
 4. Check that `ps -o stat= -p $pid` starts with `T` (held) and that its command line is the job's.
    Otherwise kill it and abort.
-5. Start the guard on that PID and wait for it to confirm it is watching (a marker file it
-   writes after its first successful `kill -0`). If it does not confirm in time, kill the held
-   worker and abort.
+5. Start the guard on that PID and wait for its confirmation, a marker file it writes only
+   after its monitoring loop is running and its first full render check has completed and found
+   no render, video or other GPU workload. `kill -0` alone is not enough: it shows the guard can
+   signal the PID, not that it has looked at the host. If the first check fails, finds a
+   workload, or does not confirm in time, kill the held worker and abort.
 6. Only then `kill -CONT $pid`, and check that the PID's command line is now Python's.
 
 Checked on 2026-12-03 in WSL with a harmless worker (`sleep`): the held worker showed state `T`,
