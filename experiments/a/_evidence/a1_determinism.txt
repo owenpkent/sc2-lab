@@ -1,0 +1,11 @@
+A1 determinism check, seed 999, Simple64 vs VeryEasy
+run 0: {'kind': 'det', 'seed': 999, 'map': 'Simple64', 'level': 1, 'opponent': 'Terran/VeryEasy/RandomBuild', 'start_pos': (28.5, 60.5), 'enemy_start_pos': [(59.5, 27.5)], 'result': 'win', 'game_length_s': 463.6, 'crash': 0, 'sc2_ping_build': 74741, 'sc2_base_build': 'Base74741', 'burnysc2_version': '7.3.0', 'bot_commit': 'b3e482f163e3b255d46dd74ca9fd06e4567c501b'}
+run 1: {'kind': 'det', 'seed': 999, 'map': 'Simple64', 'level': 1, 'opponent': 'Terran/VeryEasy/RandomBuild', 'start_pos': (28.5, 60.5), 'enemy_start_pos': [(59.5, 27.5)], 'result': 'win', 'game_length_s': 463.6, 'crash': 0, 'sc2_ping_build': 74741, 'sc2_base_build': 'Base74741', 'burnysc2_version': '7.3.0', 'bot_commit': 'b3e482f163e3b255d46dd74ca9fd06e4567c501b'}
+result: True
+game_length_s: True
+start_pos: True
+enemy_start_pos: True
+reproducible: True
+completed: True
+sc2_ping_build: 74741
+commit: b3e482f163e3b255d46dd74ca9fd06e4567c501b
