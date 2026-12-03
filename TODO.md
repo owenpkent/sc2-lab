@@ -19,10 +19,10 @@ Open work only. Check items off, then on a compaction pass rotate checked items 
   ([evidence](experiments/a/_evidence/smoke_linux_4.9.2_2026-12-01.txt)). Seen in it, not acted on:
   gas floats at about 500 from the fourth minute, so six gas workers are more than three gateways
   use. That is a candidate for A2, not a change before the A1 freeze.
-- [ ] Decide (Owen) where A1 runs: the Windows install (current game version, as registered) or
-  the Linux build 4.9.2 (installed now, about 60 times real time, but an old patch and AcropolisLE
-  has to be added).
-- [ ] AcropolisLE is not in the Linux package's map packs: add it before A1 can run there.
+- [x] Decide (Owen) where A1 runs: the Linux build 4.9.2 in WSL (Owen, 2026-12-03); amendment in
+  the registration.
+- [x] AcropolisLE added to the Linux build from the Ladder 2019 Season 2 pack, 2026-12-03; a smoke
+  game on it passed ([evidence](experiments/a/_evidence/smoke_linux_4.9.2_acropolis_2026-12-03.txt)).
 - [x] Fallback replay data on disk, 2026-12-01: Blizzard's 3.16.1 Pack 1 (64,396 replays) with
   the 3.16.1 Linux build, at `~/StarCraftII-3.16.1` in WSL
   (see [SETUP.md](SETUP.md#6-headless-linux-later)).
@@ -78,8 +78,8 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
 - [ ] **A1: macro bot vs built-in difficulties.**
   [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md) (Terran levels 1 to 7, Simple64 and
   AcropolisLE, 50 games per level). Done: draft, harness, pre-run adversary pass with fixes,
-  re-check (PASS_WITH_FIXES), its four blocking fixes. To do: install SC2 and maps, then the
-  freeze sequence in the registration.
+  re-check (PASS_WITH_FIXES), its four blocking fixes. Runs on the Linux build 4.9.2 (Owen, 2026-12-03),
+  both maps installed. To do: the short adversary pass, then the freeze sequence in the registration.
   Bot revised 2026-12-01 before any game (the scaffold bot mined no gas, so it could not make
   Stalkers, and it attacked one unit at a time): assimilators and wave attacks added, recorded in
   the registration under "Bots under test". The revision has had no adversary pass; it has played

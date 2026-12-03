@@ -32,8 +32,9 @@ checkpoints of 39 to 57 training days on a GPU cluster, and none trained on one 
 StarCraft II is not installed on Windows, no evaluation game has been played, LEARNINGS is empty. WSL 2 is installed
 (Ubuntu 26.04, RTX 5090 visible, capped at 16 threads and 32 GB) with JAX and JaxMARL in
 `~/venvs/marl`; a SMAX smoke test passes on the GPU. The headless Linux game (build 4.9.2) is
-installed there at `~/StarCraftII` and has played one smoke game (the revised bot beat VeryEasy on
-Simple64, about 60 times real time). Blizzard's 3.16.1 replay pack (64,396 human replays) and its
+installed there at `~/StarCraftII` and has played three smoke games (the revised bot beat VeryEasy
+twice on Simple64, about 60 times real time, and once on AcropolisLE, 9.4 s of wall-clock with
+the game length not recorded). Blizzard's 3.16.1 replay pack (64,396 human replays) and its
 game build are on disk at `~/StarCraftII-3.16.1`; one replay has been played back through the
 raw protocol and the pack is indexed by MMR
 ([parsing sweep](notes/sweeps/replay_parsing_2026-12-01.md)). Blizzard's replay API works with
@@ -44,10 +45,11 @@ replays is indexed and one replay played back on the 4.9.2 build, and all 107 pa
 Two frames are drafted, harnessed and through a pre-run adversary pass (both PASS_WITH_FIXES, fixes
 applied) and a re-check (both PASS_WITH_FIXES, blocking fixes applied), not yet frozen:
 - [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md): macro bot vs Terran built-in levels 1
-  to 7, two maps, 50 games per level. Waits on StarCraft II and the two maps. The bot was revised
+  to 7, two maps, 50 games per level. Runs on the Linux build 4.9.2 (Owen, 2026-12-03); both maps are installed. The bot was revised
   on 2026-12-01 after both adversary passes (it mined no gas and attacked one unit at a time; it
-  now builds assimilators and attacks in waves); the revision is recorded in the registration, has
-  had no adversary pass, and has played one smoke game (a win).
+  now builds assimilators and attacks in waves) and again on 2026-12-02 (version 3, review fixes);
+  both revisions are recorded in the registration and have had no adversary pass. Smoke games:
+  version 2 twice on Simple64, version 3 once on AcropolisLE, all wins against VeryEasy.
 - [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md): JaxMARL reference IPPO vs MAPPO on
   all 14 SMAX scenarios, 10 seeds. Vendored trainers pinned by sha256; the eval hook is validated on
   CPU at commit `bbba934` and that is now a gate. The pilot passed on 2026-12-03 (attempt 2;

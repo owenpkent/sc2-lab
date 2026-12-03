@@ -115,8 +115,12 @@ loops in about 6 seconds of wall-clock for one game on one core, roughly 60 time
   its header). Do not use AlphaStar Unplugged's `get_replays.sh` with this key: it prints the
   secret and passes it on the command line.
 - The package ships the map packs Ladder 2017 Season 1 to Ladder 2019 Season 1 and Melee.
-  Simple64 is there; AcropolisLE is not, so A1's second map still has to be added before A1 can
-  run on this build.
+  Simple64 is there; AcropolisLE (A1's second map) is not. It was added on 2026-12-03 from
+  Blizzard's Ladder 2019 Season 2 pack (the season of 4.9.2), unpacked with the password by
+  Python's `zipfile` with `Maps/` as the extraction root (the archive already holds the
+  `Ladder2019Season2/` folder; extracting into that folder nests it twice, and `maps.get` then
+  does not find the map). Result: `Maps/Ladder2019Season2/AcropolisLE.SC2Map`, sha256
+  `7a2788390662e907a4359ca17dd5149fef081a45ec315443d096b637694d753f`. A smoke game on it passed.
 - Ubuntu had no `unzip` and `sudo` needs a password, so the archive was unpacked with an `unzip`
   binary taken from the Ubuntu package without installing it (`apt-get download unzip`, then
   `dpkg -x` into a scratch folder). The archive does not carry Unix permissions: run
