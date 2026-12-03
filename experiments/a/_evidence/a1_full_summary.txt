@@ -1,0 +1,19 @@
+A1 batch summary, printed by --full at its end (2026-12-03 15:46 MST), WSL clone at commit 083ff1a, log ~/logs/a1_full_2026-12-03.log (untracked).
+
+L* = 4; K1 clear; restarts: 0
+C3 audit sample seeds: [1109, 1033, 1007, 1179, 1102, 1100, 1084, 1070, 1047, 1135]
+level 1: pooled 50/50 [0.929, 1.000]; Simple64 25/25 [0.867, 1.000]; AcropolisLE 25/25 [0.867, 1.000]
+level 2: pooled 47/50 [0.838, 0.979]; Simple64 25/25 [0.867, 1.000]; AcropolisLE 22/25 [0.700, 0.958]
+level 3: pooled 44/50 [0.762, 0.944]; Simple64 24/25 [0.805, 0.993]; AcropolisLE 20/25 [0.609, 0.911]
+level 4: pooled 35/50 [0.562, 0.809]; Simple64 12/25 [0.300, 0.665]; AcropolisLE 23/25 [0.750, 0.978]; MAP-DEPENDENT
+level 5: pooled 27/50 [0.404, 0.670]; Simple64 13/25 [0.335, 0.700]; AcropolisLE 14/25 [0.371, 0.733]
+level 6: pooled 6/50 [0.056, 0.238]; Simple64 4/25 [0.064, 0.347]; AcropolisLE 2/25 [0.022, 0.250]
+level 7: pooled 5/50 [0.043, 0.214]; Simple64 4/25 [0.064, 0.347]; AcropolisLE 1/25 [0.007, 0.195]
+L* = 4 rests on map-dependent levels [4]: look at the weaker map's losses first.
+level 1: median game length 377.6 s (game time, 50 of 50 games, crashes excluded); wins within 15 min 50/50
+level 2: median game length 401.7 s (game time, 50 of 50 games, crashes excluded); wins within 15 min 47/47
+level 3: median game length 577.5 s (game time, 50 of 50 games, crashes excluded); wins within 15 min 39/44
+level 4: median game length 722.0 s (game time, 50 of 50 games, crashes excluded); wins within 15 min 30/35
+level 5: median game length 683.5 s (game time, 50 of 50 games, crashes excluded); wins within 15 min 25/27
+level 6: median game length 750.4 s (game time, 50 of 50 games, crashes excluded); wins within 15 min 6/6
+level 7: median game length 620.9 s (game time, 50 of 50 games, crashes excluded); wins within 15 min 5/5
