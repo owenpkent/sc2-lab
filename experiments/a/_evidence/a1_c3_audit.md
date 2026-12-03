@@ -6,7 +6,9 @@ on a single exploit" when the replay shows it came from one opponent malfunction
 strength (units stuck or idle while being killed, a pathing failure, or the opponent not rebuilding
 after an early loss it could afford to replace).
 
-Method: each replay was stepped on the Linux build 4.9.2 with `scripts/replay_view/extract.py` (raw
+Method: each replay was stepped on the Linux build 4.9.2 with `scripts/replay_view/extract.py` from
+`main` at `0afc3fa` (the viewer's last commit is `8d67402`; the scripts are not on the A1 branch; the
+extracted files are in the untracked `replays/views/a1_audit/`) (raw
 interface, player 1, every 11 game loops; the game's own result was Victory in all 10 and matched
 the replay metadata) and rendered with `render.py`. The numbers below come from the extracted unit
 lists (enemy units only when visible to the bot). Two games were also checked by eye from rendered

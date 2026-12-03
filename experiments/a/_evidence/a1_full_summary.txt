@@ -17,3 +17,9 @@ level 4: median game length 722.0 s (game time, 50 of 50 games, crashes excluded
 level 5: median game length 683.5 s (game time, 50 of 50 games, crashes excluded); wins within 15 min 25/27
 level 6: median game length 750.4 s (game time, 50 of 50 games, crashes excluded); wins within 15 min 6/6
 level 7: median game length 620.9 s (game time, 50 of 50 games, crashes excluded); wins within 15 min 5/5
+
+Listing of the WSL clone's experiments/a/_evidence/ after the batch (2026-12-03), recorded for the
+restart count: a1_determinism.txt, smoke_linux_4.9.2_2026-12-01.txt,
+smoke_linux_4.9.2_acropolis_2026-12-03.txt. No restart log exists, so no --full --restart ran.
+Ties (not printed above): 2, seeds 1142 (level 3, AcropolisLE, 1201.4 s) and 1240 (level 5,
+AcropolisLE, 1195.4 s). Undecided 0, crashes 0.

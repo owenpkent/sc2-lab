@@ -1,6 +1,6 @@
 # A1: macro_vs_builtin. PRE-REGISTRATION (FROZEN 2026-12-03)
 
-Status: PLANNED. Drafted 2026-12-01, before StarCraft II is installed. Revised 2026-12-01 after the
+Status: DONE 2026-12-03 (results under Post-freeze record; banked as LEARNINGS #1). Drafted 2026-12-01, before StarCraft II is installed. Revised 2026-12-01 after the
 pre-run adversary pass ([_a1_macro_vs_builtin_preRun_adversary.md](_a1_macro_vs_builtin_preRun_adversary.md)).
 To freeze: fill every placeholder value under "Frozen values", change the title line to exactly
 `# A1: macro_vs_builtin. PRE-REGISTRATION (FROZEN YYYY-MM-DD)`, and commit, before the first
@@ -320,10 +320,22 @@ To do, in this order:
    the printed hash on the `Registration sha256:` header line, set the title to
    `(FROZEN YYYY-MM-DD)`, and register the A1 frame in [TODO.md](../../TODO.md) (question, numbered
    exits, tripwire, expiry; see [OPERATIONS.md](../../OPERATIONS.md)). All of it in that one commit.
-4. Run D0 (`--determinism`) and commit `_evidence/a1_determinism.txt`. `--full` reads it back and
+4. [x] (2026-12-03, `083ff1a`) Run D0 (`--determinism`) and commit `_evidence/a1_determinism.txt`. `--full` reads it back and
    refuses unless both D0 games finished and the file was recorded at a commit whose `bots/` and
    harness file equal the freeze commit's. A D0 that finished but differs does not refuse: it is
    reported as in control D0.
-5. Run `--full`, which also refuses if the registered text (from the first section heading down to
+5. [x] (2026-12-03, `27a08c1`) Run `--full`, which also refuses if the registered text (from the first section heading down to
    "Post-freeze record") no longer matches the recorded hash. Tick these steps off here; this
    checklist is outside the hash.
+
+### Results (2026-12-03)
+
+The batch ran in the WSL clone at `083ff1a` (bots and harness equal to the freeze commit
+`383bc76`) from about 13:18 to 15:46 MST: 350 evaluation games and 8 control games, no restarts
+(the clone's `_evidence/` holds no restart log). L* = 4, level 4 flagged map-dependent. Pooled and
+per-map wins with Wilson intervals are in [_evidence/a1_full_summary.txt](_evidence/a1_full_summary.txt).
+Crashes 0, undecided 0, ties 2 (seeds 1142 and 1240, both AcropolisLE, at 1201.4 and 1195.4 game
+seconds, below the 30-minute limit; cause not established). K1, K2 and K3 clear; C3 audit in
+[_evidence/a1_c3_audit.md](_evidence/a1_c3_audit.md). Post-run adversary pass:
+[PASS_WITH_FIXES](_a1_macro_vs_builtin_postRun_adversary.md), grade UNMOVED; its blocking fixes are
+applied. Banked as LEARNINGS #1.

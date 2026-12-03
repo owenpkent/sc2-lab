@@ -56,7 +56,8 @@ The long-term target is a bot of Grandmaster strength. The Battle.net ladder is 
 the target is reached through a staircase of proxies we can measure, each step its own
 pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
 
-- [ ] **Step 1: the baseline.** A1 with the revised bot gives L* against built-in levels 1 to 7.
+- [x] **Step 1: the baseline.** A1 with the revised bot gives L* against built-in levels 1 to 7.
+  Done 2026-12-03: L* = 4 (MediumHard), LEARNINGS #1. Levels 6 and 7 won 6/50 and 5/50.
 - [ ] **Step 2: level 7** (VeryHard, the strongest non-cheating built-in AI), on both A1 maps.
 - [ ] **Step 3: level 10** (CheatInsane). Published hybrids (scripted macro, learned decisions)
   have done it ([sc2-full-game-builtin](docs/research/sc2-full-game-builtin.md)).
@@ -88,11 +89,14 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
     register a successor frame for any rerun.
 - Tripwire: three consecutive UNMOVED adversary grades within this frame trigger a frame audit.
 - Expiry: 2026-12-17. With no exit by then the frame closes and Owen decides what follows.
-- [ ] D0, then the batch (`--full`), then the adversary pass, then E1, E2 or E3.
+- [x] D0, then the batch (`--full`), then the adversary pass, then E1, E2 or E3. Closed
+  2026-12-03 by E1: L* = 4, banked as LEARNINGS #1.
+- [ ] Optional, exploratory and post hoc (adversary fix 6): audit level 4 wins on AcropolisLE and
+  level 4 losses on Simple64 frame by frame; only 1 of 35 level 4 wins was audited.
 
 ## Candidate frames (not registered)
 
-- [ ] **A1: macro bot vs built-in difficulties.**
+- [x] **A1: macro bot vs built-in difficulties.** Banked as LEARNINGS #1 (2026-12-03).
   [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md) (Terran levels 1 to 7, Simple64 and
   AcropolisLE, 50 games per level). Done: draft, harness, pre-run adversary pass with fixes,
   re-check (PASS_WITH_FIXES), its four blocking fixes. Runs on the Linux build 4.9.2 (Owen, 2026-12-03),
