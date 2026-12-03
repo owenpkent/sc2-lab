@@ -106,6 +106,17 @@ least about 70 per cent at level 4; a true rate between 0.5 and 0.65 will usuall
   `scripts/run_local.py`, once with the logging subclass); version 3 played once on AcropolisLE.
   Configurations run against an opponent before this experiment: 2 (version 2 and version 3), no
   tuning from either.
+- Amendment 2026-12-03 (before the freeze; bot version 4). Exploratory level check, development
+  seeds 2 to 8, AcropolisLE, Terran RandomBuild, bot version 3, one game per level: wins against
+  VeryEasy, Easy, Medium, MediumHard and Hard; a loss against Harder (15:00); against VeryHard the
+  bot crashed (`AssertionError: Units object is empty`) after its Nexus was destroyed, because
+  Pylon placement read `townhalls.first`. Rerun on seed 8, same crash. Version 4 anchors Pylon
+  placement on the start location when no Nexus is left, and nothing else changes; a unit test
+  with fakes covers it and fails on version 3. Version 4 then played seed 8 again: a loss at
+  10:32, no crash. These games were not used to tune anything; the fix only turns a crash into
+  play on. Bot versions written: 4. Configurations run against an opponent before this
+  experiment: 3 (versions 2, 3 and 4). Games so far: 12 (version 2: 2, version 3: 9, version 4:
+  1), all on development seeds.
 - Baseline: none (this experiment establishes it). Control bots: see Controls.
 
 ## Opponent pool

@@ -48,8 +48,11 @@ applied) and a re-check (both PASS_WITH_FIXES, blocking fixes applied), not yet 
   to 7, two maps, 50 games per level. Runs on the Linux build 4.9.2 (Owen, 2026-12-03); both maps are installed. The bot was revised
   on 2026-12-01 after both adversary passes (it mined no gas and attacked one unit at a time; it
   now builds assimilators and attacks in waves) and again on 2026-12-02 (version 3, review fixes);
-  both revisions are recorded in the registration and have had no adversary pass. Smoke games:
-  version 2 twice on Simple64, version 3 once on AcropolisLE, all wins against VeryEasy.
+  both revisions are recorded in the registration and have had no adversary pass. Current bot:
+  version 4 (2026-12-03), which only stops a crash when the Nexus is lost. An exploratory level
+  check on development seeds (version 3, one game per level on AcropolisLE) won against levels 1
+  to 5, lost to Harder and crashed against VeryHard; version 4 replayed that seed as an ordinary
+  loss. All 12 practice games are listed in the registration's amendments.
 - [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md): JaxMARL reference IPPO vs MAPPO on
   all 14 SMAX scenarios, 10 seeds. Vendored trainers pinned by sha256; the eval hook is validated on
   CPU at commit `bbba934` and that is now a gate. The pilot passed on 2026-12-03 (attempt 2;

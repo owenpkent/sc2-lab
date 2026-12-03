@@ -79,7 +79,11 @@ class FakeBot(ProtossMacroBot):
     enemy_start_locations = property(lambda self: [ENEMY])
     enemy_structures = property(lambda self: Group([]))
     game_info = property(lambda self: SimpleNamespace(map_center=Point2((100, 100))))
-    townhalls = property(lambda self: Group([FakeUnit(800, UnitTypeId.NEXUS)]))
+    townhalls = property(
+        lambda self: self.f_townhalls
+        if hasattr(self, "f_townhalls")
+        else Group([FakeUnit(800, UnitTypeId.NEXUS)])
+    )
     vespene_geyser = property(lambda self: self.f_geysers)
     supply_left = property(lambda self: self.f_supply[0])
     supply_cap = property(lambda self: self.f_supply[1])
@@ -152,6 +156,21 @@ def test_failed_pylon_placement_releases_probe_for_gas():
 
     asyncio.run(run())
     assert [c[0] for c in worker.calls] == ["gas", "stop"]
+
+
+def test_pylon_with_no_nexus_left_does_not_crash():
+    worker = FakeUnit(1)
+    bot = _construction_bot([worker])
+    bot.f_townhalls = Group([])
+    bot.f_supply = (0, 15)  # a Pylon is needed, and the Nexus is gone
+
+    async def run():
+        bot._step_builders = set()
+        await bot.build_pylons()
+
+    asyncio.run(run())
+    assert not bot.townhalls  # the fake really has no Nexus
+    assert bot.built == [UnitTypeId.PYLON]
 
 
 def _rally():
