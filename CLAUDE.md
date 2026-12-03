@@ -84,6 +84,10 @@ Never cite into the scratchpad or `replays/`, which are untracked.
 - StarCraft II is NOT installed on this machine yet. WSL 2 is installed (Ubuntu, GPU visible, capped
   at 16 threads and 32 GB in `.wslconfig`) for Blizzard's headless Linux build and for JAX/SMAX. Never launch a game until [SETUP.md](SETUP.md) is done
   and Owen has said so. Tests must run without the game.
+- **The GPU is shared** with Owen's other projects (Unreal renders, ComfyUI, video). A GPU job runs
+  only when Owen says plainly that it is free for a stated time ("relatively free" is not a yes),
+  and only after checking that no render or video process is running. Signal jobs by recorded PID,
+  never `pkill -f`. See [notes/incidents/gpu_contention_2026-12-02.md](notes/incidents/gpu_contention_2026-12-02.md).
 - Replays go under `replays/` (gitignored). Only summaries (win counts, seeds, versions) are tracked.
 - Terms: Blizzard's AI and Machine Learning License covers API use; do not redistribute maps or replays.
 

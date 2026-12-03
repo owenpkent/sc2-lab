@@ -332,3 +332,10 @@ To do, in this order:
    which refuses if the registered text (from the first section heading down to "Post-freeze
    record") no longer matches that hash. Tick these steps off here; this checklist is outside the
    hash.
+
+### Pilot attempts
+
+- 2026-12-02, attempt 1, aborted. Launched before step 1 (the adversary re-check), out of the
+  registered order. The GPU was shared with another project's Unreal renders. Killed after about
+  4 minutes at Owen's request. It wrote no evidence and produced no numbers. Write-up:
+  [notes/incidents/gpu_contention_2026-12-02.md](../../notes/incidents/gpu_contention_2026-12-02.md).
