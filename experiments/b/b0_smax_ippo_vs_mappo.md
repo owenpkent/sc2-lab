@@ -329,7 +329,10 @@ To do, in this order:
    `python experiments/b/b0_smax_ippo_vs_mappo.py --env-hash` and paste the printed environment
    hash into "Frozen values". Then run
    `uv run python experiments/b/b0_smax_ippo_vs_mappo.py --registration-hash`, paste the printed hash
-   on the `Registration sha256:` header line, set the FROZEN title, commit. Only then run `--full`,
+   on the `Registration sha256:` header line, set the title to `(FROZEN YYYY-MM-DD)`, register the
+   B0 frame in [TODO.md](../../TODO.md) (question, numbered exits, tripwire, expiry; see
+   [OPERATIONS.md](../../OPERATIONS.md)), and commit all of it as one commit. Only then, after
+   Owen's go-ahead on the GPU, run `--full`,
    which refuses if the registered text (from the first section heading down to "Post-freeze
    record") no longer matches that hash. Tick these steps off here; this checklist is outside the
    hash.

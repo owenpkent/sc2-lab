@@ -35,7 +35,10 @@ The owner is Owen, a wheelchair user with muscular dystrophy.
 
 1. **Pre-registration first.** Copy [experiments/TEMPLATE_preregistration.md](experiments/TEMPLATE_preregistration.md),
    fill it, and commit it BEFORE any game of the evaluation is played. Changes afterwards are dated
-   amendments, never silent edits.
+   amendments, never silent edits. The freeze is one commit: frozen values, registration hash and
+   FROZEN title together. No adversary pass is needed before a freeze, except for an evaluation
+   expected to take more than about 8 hours of compute, which gets one short pre-freeze pass
+   (Owen, 2026-12-03). Gate 11 still applies to every result.
 2. **Fixed opponent pool and map pool.** Named in the pre-registration, with race, difficulty and build
    for built-in AIs, and version or commit for any bot opponent. No swapping opponents after seeing results.
 3. **Game count and stopping rule are fixed in advance.** No optional stopping: stopping when the win rate

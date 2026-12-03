@@ -299,16 +299,20 @@ To do, in this order:
    from the Ladder 2019 Season 2 pack; a smoke game passed on each map.
 2. [x] A short adversary re-check of the fixes (done 2026-12-01,
    [report](_a1_macro_vs_builtin_preRun_recheck_adversary.md)).
-   - [ ] 2a. A short adversary pass on the four fixes that re-check asked for (open in
-     [TODO.md](../../TODO.md)). Do not go on to step 3 before it passes.
-3. Fill "Frozen values": "Commit at freeze" is HEAD at this point (bots and harness final), plus the
-   game version (`Base<digits>`, the installed base build folder name), map packs and hashes. Run
-   `uv run python experiments/a/a1_macro_vs_builtin.py --registration-hash`, paste the printed hash
-   on the `Registration sha256:` header line, and commit with the title still DRAFT.
+   - [x] 2a. A short adversary pass on the four fixes that re-check asked for. Waived by Owen on
+     2026-12-03 under the new freeze rule in [CLAUDE.md](../../CLAUDE.md) (a pre-freeze pass only
+     for evaluations over about 8 hours of compute; A1 takes 2 to 4). The adversary pass after the
+     run (gate 11) still gates LEARNINGS.
+3. The freeze, one commit: fill "Frozen values" ("Commit at freeze" is HEAD at this point, bots and
+   harness final; the game version `Base<digits>`, the installed base build folder name; map packs
+   and hashes), run `uv run python experiments/a/a1_macro_vs_builtin.py --registration-hash`, paste
+   the printed hash on the `Registration sha256:` header line, set the title to
+   `(FROZEN YYYY-MM-DD)`, and register the A1 frame in [TODO.md](../../TODO.md) (question, numbered
+   exits, tripwire, expiry; see [OPERATIONS.md](../../OPERATIONS.md)). All of it in that one commit.
 4. Run D0 (`--determinism`) and commit `_evidence/a1_determinism.txt`. `--full` reads it back and
    refuses unless both D0 games finished and the file was recorded at a commit whose `bots/` and
    harness file equal the freeze commit's. A D0 that finished but differs does not refuse: it is
    reported as in control D0.
-5. Set the title to `(FROZEN YYYY-MM-DD)` and commit. Only then run `--full`, which also refuses if
-   the registered text (from the first section heading down to "Post-freeze record") no longer
-   matches the recorded hash. Tick these steps off here; this checklist is outside the hash.
+5. Run `--full`, which also refuses if the registered text (from the first section heading down to
+   "Post-freeze record") no longer matches the recorded hash. Tick these steps off here; this
+   checklist is outside the hash.

@@ -79,7 +79,8 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
   [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md) (Terran levels 1 to 7, Simple64 and
   AcropolisLE, 50 games per level). Done: draft, harness, pre-run adversary pass with fixes,
   re-check (PASS_WITH_FIXES), its four blocking fixes. Runs on the Linux build 4.9.2 (Owen, 2026-12-03),
-  both maps installed. To do: the short adversary pass, then the freeze sequence in the registration.
+  both maps installed. Pre-freeze adversary pass waived (Owen, 2026-12-03). To do: the freeze (one
+  commit, which also registers the A1 frame here), D0, then the batch.
   Bot revised 2026-12-01 before any game (the scaffold bot mined no gas, so it could not make
   Stalkers, and it attacked one unit at a time): assimilators and wave attacks added, recorded in
   the registration under "Bots under test". The revision has had no adversary pass; it has played
@@ -92,7 +93,8 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
   [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md) (JaxMARL reference IPPO vs MAPPO,
   all 14 SMAX scenarios, 10 seeds). Done: draft, vendored trainers, harness, hook validation, pre-run
   adversary pass with fixes, re-check (PASS_WITH_FIXES), its eight blocking fixes, CPU evidence
-  at `bbba934`, pilot passed 2026-12-03 (attempt 2). To do: the short adversary pass, then freeze.
+  at `bbba934`, pilot passed 2026-12-03 (attempt 2). To do: the short adversary pass, then the
+  freeze (one commit, which also registers the B0 frame here).
 - [ ] **B1: does learning when to attack beat the best fixed threshold?** Candidate: the macro
   bot with the attack decision learned; everything else (production, unit control) identical to
   the baseline. Baseline: the same bot with the A2 threshold. Both frozen before evaluation.
@@ -169,7 +171,8 @@ marked "design call" are choices made in the main loop, for Owen to overrule.
   pilot evidence lost on a missing dependency). All five are fixed; each regression test was
   run against the old code and failed there.
 - [ ] Non-blocking items from both reports (A1 5 to 10, B0 R9 to R12) are open; see the reports.
-- [ ] A short adversary pass on these fixes before either freeze.
+- [ ] A short adversary pass on the B0 fixes before the B0 freeze (its batch is over 8 hours).
+  Waived for A1 by Owen on 2026-12-03 under the new freeze rule in [CLAUDE.md](CLAUDE.md).
 
 ## Open: harness review (2026-12-01)
 
@@ -189,10 +192,12 @@ registrations are drafts, so none of this needed an amendment.
 - [x] **H8:** surveyor agent has no Bash, so it cannot run the research pipeline.
 - [x] **H9:** no mechanical check for gate 11 (LEARNINGS needs an adversary PASS) or for
   hand-edited rendered pages.
-- [ ] **H10 (Owen):** the frameless-window guard in [OPERATIONS.md](OPERATIONS.md) allows only
+- [x] **H10 (Owen):** the frameless-window guard in [OPERATIONS.md](OPERATIONS.md) allows only
   standing lanes while no frame is registered, yet four literature questions and two harnesses
   were built in that window. Decide which setup work is allowed before an experiment is
-  registered: register a setup frame, or reword the guard to allow sweeps and drafting.
+  registered: register a setup frame, or reword the guard to allow sweeps and drafting. Decided
+  2026-12-03: the guard is reworded in [OPERATIONS.md](OPERATIONS.md) to allow setup work and
+  development-seed runs; evaluation games and banking still need a frozen registration.
 - [x] **H11 to H14:** A1 restart path (`--full --restart`), B0 environment hash recomputed at
   `--full`, B0 `restarts` and `head_commit` columns, B0 C3 comparison must have run.
 - [x] B0 `--quick` re-run in the WSL venv (CPU only) after the H13 and H14 edits, 2026-12-01: all

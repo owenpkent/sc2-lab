@@ -56,8 +56,10 @@ applied) and a re-check (both PASS_WITH_FIXES, blocking fixes applied), not yet 
   [evidence](experiments/b/_evidence/b0_pilot.txt)): about 5 minutes per run on 2s3z, a rough
   batch estimate of 23.5 h from those runs only. Next: the short adversary pass on the fixes, then the freeze.
 
-**Frameless-window guard in force.** Next: the short adversary pass on both frames' fixes, then the A1 and B0
-freezes; Owen's go or no-go on the B0 batch (roughly 23.5 h of GPU from 2s3z timings, shared with Unreal renders). The adversary re-check
+**Frameless-window guard in force** (reworded 2026-12-03: setup and development-seed runs allowed).
+Next: the A1 freeze (one commit, no pre-freeze pass, registering the A1 frame with its exits and
+expiry), D0 and the A1 batch; for B0, the short adversary
+pass, the freeze, and Owen's go or no-go on the B0 batch (roughly 23.5 h of GPU from 2s3z timings, shared with Unreal renders). The adversary re-check
 ran on 2026-12-01 (CPU only): [A1](experiments/a/_a1_macro_vs_builtin_preRun_recheck_adversary.md) and
 [B0](experiments/b/_b0_smax_ippo_vs_mappo_preRun_recheck_adversary.md) are both PASS_WITH_FIXES,
 grade MOVED. All twelve blocking fixes are applied (four for A1; one blocking the B0 pilot and
@@ -70,9 +72,9 @@ checks its environment hash, pipeline verdicts are tied to their claims, a recor
 gate), and so are the seventeen defects three reviews of pull request 2 found in those fixes. Three
 design decisions from those reviews are applied: A1 reports the per-map split beside each pooled
 level, B0 registers what its result decides (the sign of D picks the trainer, only when the
-pipeline is fit), and A2 and B1 are reworded as one question about attack timing. Still Owen's
-call: H10, the frameless-window guard, and the go or no-go on the B0 batch after the pilot
-([TODO.md](TODO.md)).
+pipeline is fit), and A2 and B1 are reworded as one question about attack timing. H10 is settled
+(2026-12-03: the guard allows setup work and development-seed runs). Still Owen's call: the go or
+no-go on the B0 batch ([TODO.md](TODO.md)).
 
 ## Last verified state
 

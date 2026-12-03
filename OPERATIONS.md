@@ -27,8 +27,13 @@ State lives in files, not in chat. A fresh session must be able to pick up from
 A frame is one registered research question with a finite budget. Registration (in TODO.md under the
 frame's heading) names: the question, the experiments, numbered exits (what ends the frame, success or
 kill), a tripwire (three consecutive UNMOVED adversary grades triggers a frame audit), and an expiry
-date. A frame cannot exempt itself from its own exits. When a frame closes, only standing lanes run until
-a successor frame is registered (frameless-window guard).
+date. A frame cannot exempt itself from its own exits. When no frame is open, standing lanes and setup
+work run: prior-art sweeps and research-pipeline questions, drafting pre-registrations and harnesses,
+installs, and smoke games, pilots and other runs on development seeds, each recorded where its
+experiment's registration says. No evaluation game is played and nothing is banked until the
+experiment is registered and frozen (frameless-window guard, reworded by Owen on 2026-12-03, H10).
+An experiment that belongs to no open frame registers its frame in TODO.md in its freeze commit, so
+the exits, tripwire and expiry are set before any evaluation game.
 
 **Standing lanes** run regardless of frame: the gate, version pin checks, and replication of banked results.
 
