@@ -65,3 +65,35 @@ before the freeze, not before the pilot.
 Correction (2026-12-02, review of pull request 6): the first version of this note said the pilot
 ran before step 1. That was wrong, and so was its advice to signal by a bracketed pattern and to
 pause a GPU job; both are corrected above.
+
+## Addendum (2026-12-03): attempt 2 and a wrong PID
+
+Attempt 2 waited for 30 idle minutes and ran with a guard that would kill it by PID if a render
+started. The launch line was `cd ... && git merge ... && nohup python ... & echo $! > pidfile`.
+The `&` applies to the whole `&&` list, so bash ran the list in a subshell and `$!` was that
+subshell's PID, not Python's. The guard found that PID gone and stopped after 5 seconds, so the
+pilot ran unguarded for about 30 seconds until the real PID (from `pgrep -af
+b0_smax_ippo_vs_mappo.py`, one candidate, its command line read) was written and the guard
+restarted.
+
+Rule (revised after the review of pull request 7): a GPU job that needs a guard does not start
+until the guard is armed. Writing the PID file after the job starts is not enough, because a
+failed write leaves the job running with no guard. The launch holds the worker first:
+
+1. Run the setup steps (fetch, merge) as their own commands, before the job.
+2. Start a held worker: `nohup bash -c 'kill -STOP $$; exec python ...' > log 2>&1 & pid=$!`. The
+   shell stops itself before Python starts; `exec` later replaces it with Python under the same
+   PID.
+3. Write the PID file. If the write fails, `kill -KILL $pid` and abort.
+4. Check that `ps -o stat= -p $pid` starts with `T` (held) and that its command line is the job's.
+   Otherwise kill it and abort.
+5. Start the guard on that PID and wait for its confirmation, a marker file it writes only
+   after its monitoring loop is running and its first full render check has completed and found
+   no render, video or other GPU workload. `kill -0` alone is not enough: it shows the guard can
+   signal the PID, not that it has looked at the host. If the first check fails, finds a
+   workload, or does not confirm in time, kill the held worker and abort.
+6. Only then `kill -CONT $pid`, and check that the PID's command line is now Python's.
+
+Checked on 2026-12-03 in WSL with a harmless worker (`sleep`): the held worker showed state `T`,
+resumed as `sleep` under the same PID, and with an unwritable PID-file path it was killed before
+it ran.

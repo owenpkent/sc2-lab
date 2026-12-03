@@ -92,7 +92,7 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
   [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md) (JaxMARL reference IPPO vs MAPPO,
   all 14 SMAX scenarios, 10 seeds). Done: draft, vendored trainers, harness, hook validation, pre-run
   adversary pass with fixes, re-check (PASS_WITH_FIXES), its eight blocking fixes, CPU evidence
-  at `bbba934`. To do: pilot when the GPU is free (it now includes the memory probe), then freeze.
+  at `bbba934`, pilot passed 2026-12-03 (attempt 2). To do: the short adversary pass, then freeze.
 - [ ] **B1: does learning when to attack beat the best fixed threshold?** Candidate: the macro
   bot with the attack decision learned; everything else (production, unit control) identical to
   the baseline. Baseline: the same bot with the A2 threshold. Both frozen before evaluation.

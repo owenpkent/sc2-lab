@@ -50,10 +50,12 @@ applied) and a re-check (both PASS_WITH_FIXES, blocking fixes applied), not yet 
   had no adversary pass, and has played one smoke game (a win).
 - [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md): JaxMARL reference IPPO vs MAPPO on
   all 14 SMAX scenarios, 10 seeds. Vendored trainers pinned by sha256; the eval hook is validated on
-  CPU at commit `bbba934` and that is now a gate. Waits on a free GPU for the pilot.
+  CPU at commit `bbba934` and that is now a gate. The pilot passed on 2026-12-03 (attempt 2;
+  [evidence](experiments/b/_evidence/b0_pilot.txt)): about 5 minutes per run on 2s3z, a rough
+  batch estimate of 23.5 h from those runs only. Next: the short adversary pass on the fixes, then the freeze.
 
-**Frameless-window guard in force.** Next decisions (Owen): install StarCraft II ([SETUP.md](SETUP.md)) to
-freeze A1; say when the GPU is free (UE5 is using it) to run the B0 pilot. The adversary re-check
+**Frameless-window guard in force.** Next: the short adversary pass on both frames' fixes, then the A1 and B0
+freezes; Owen's go or no-go on the B0 batch (roughly 23.5 h of GPU from 2s3z timings, shared with Unreal renders). The adversary re-check
 ran on 2026-12-01 (CPU only): [A1](experiments/a/_a1_macro_vs_builtin_preRun_recheck_adversary.md) and
 [B0](experiments/b/_b0_smax_ippo_vs_mappo_preRun_recheck_adversary.md) are both PASS_WITH_FIXES,
 grade MOVED. All twelve blocking fixes are applied (four for A1; one blocking the B0 pilot and
