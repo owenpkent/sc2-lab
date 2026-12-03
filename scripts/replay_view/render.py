@@ -79,18 +79,32 @@ def first_enemy_contact(frames: list[dict]) -> dict:
     return {"any_enemy_t": any_t, "enemy_army_t": army_t, "enemy_army_type": army_type}
 
 
+def nearest_frame(frames: list[dict], t: float) -> dict | None:
+    """Sampled frame nearest to t, or None when the capture ends before t."""
+    if frames[-1]["t"] < t:
+        return None
+    return min(frames, key=lambda fr: abs(fr["t"] - t))
+
+
+def is_complete(end: dict | None) -> bool:
+    return bool(end) and not end.get("truncated", False)
+
+
 def compute_stats(meta: dict, frames: list[dict], end: dict | None) -> dict:
     last = frames[-1]
-    length = (end or {}).get("t", last["t"])
+    complete = is_complete(end)
+    length = end.get("t", last["t"]) if complete else last["t"]
     peak_supply = max(fr["stats"]["food_used"] for fr in frames)
     peak_army = max(fr["stats"]["food_army"] for fr in frames)
     workers_at = {}
     for minutes in (3, 5, 8):
-        fr = _at_or_after(frames, minutes * 60)
-        workers_at[minutes] = fr["stats"]["food_workers"] if fr else None
+        fr = nearest_frame(frames, minutes * 60)
+        workers_at[minutes] = {"workers": fr["stats"]["food_workers"], "t": fr["t"]} if fr else None
     return {
         "length_s": length,
-        "result": (end or {}).get("result") or meta.get("result"),
+        "complete": complete,
+        # a capture without a terminal record has no trustworthy result: never fall back to the header
+        "result": ((end or {}).get("result") or meta.get("result")) if complete else None,
         "peak_supply": peak_supply,
         "peak_army": peak_army,
         "peak_army_t": next(fr["t"] for fr in frames if fr["stats"]["food_army"] == peak_army),
@@ -102,6 +116,7 @@ def compute_stats(meta: dict, frames: list[dict], end: dict | None) -> dict:
 
 def stats_markdown(meta: dict, stats: dict) -> str:
     c = stats["contact"]
+    complete = stats["complete"]
 
     def when(t):
         return fmt_time(t) if t is not None else "not seen"
@@ -110,19 +125,23 @@ def stats_markdown(meta: dict, stats: dict) -> str:
         ("Replay", meta.get("replay", "")),
         ("Map", meta.get("map_name", "")),
         ("Game version", meta.get("game_version", "")),
-        ("Result (our bot)", stats["result"] or "unknown"),
-        ("Game length", f"{fmt_time(stats['length_s'])} ({stats['length_s']:.0f} s)"),
+        ("Capture", "complete" if complete else "PARTIAL (no terminal record)"),
+        ("Result (our bot)", (stats["result"] or "unknown") if complete else "not available (partial capture)"),
+        ("Game length", f"{fmt_time(stats['length_s'])} ({stats['length_s']:.0f} s)" if complete
+         else f"not available (captured up to {fmt_time(stats['length_s'])})"),
         ("Peak supply used", stats["peak_supply"]),
         ("Peak army supply", f"{stats['peak_army']} at {fmt_time(stats['peak_army_t'])}"),
     ]
     for m, w in stats["workers_at"].items():
-        rows.append((f"Workers at {m} min", w if w is not None else "game ended earlier"))
+        rows.append((f"Workers at {m} min",
+                     f"{w['workers']} (sampled at {fmt_time(w['t'])})" if w is not None
+                     else ("game ended earlier" if complete else "capture ended earlier")))
     rows.append(("First enemy unit seen", when(c["any_enemy_t"])))
     army = when(c["enemy_army_t"]) + (f" ({c['enemy_army_type']})" if c["enemy_army_t"] is not None else "")
     rows.append(("First enemy army unit seen", army))
     out = ["| Stat | Value |", "|---|---|"] + [f"| {k} | {v} |" for k, v in rows]
-    out += ["", "Enemy contact is what our bot could see (fog of war), so it is a lower bound on "
-            "when the enemy was actually near."]
+    out += ["", "Enemy contact is the first time our bot observed the enemy (fog of war). The enemy may "
+            "have been present earlier."]
     return "\n".join(out) + "\n"
 
 
@@ -154,15 +173,17 @@ def draw_stats_chart(meta: dict, frames: list[dict], stats: dict, out: Path) -> 
         ax.legend(facecolor=PANEL, edgecolor=GRID, labelcolor=INK, fontsize=8, loc="upper left")
         ax.set_xlim(0, max(t))
         ax.set_ylim(bottom=0)
-    result = stats["result"] or "result unknown"
-    fig.suptitle(f"{meta.get('replay', '')}   {meta.get('map_name', '')}   {result}   "
-                 f"{fmt_time(stats['length_s'])}", color=ACCENT, fontsize=11, x=0.01, ha="left")
+    result = (stats["result"] or "result unknown") if stats["complete"] else "PARTIAL CAPTURE"
+    length = fmt_time(stats["length_s"]) + ("" if stats["complete"] else " (captured)")
+    fig.suptitle(f"{meta.get('replay', '')}   {meta.get('map_name', '')}   {result}   {length}",
+                 color=ACCENT, fontsize=11, x=0.01, ha="left")
     fig.tight_layout(rect=(0, 0, 1, 0.95))
     fig.savefig(out, facecolor=BG)
     plt.close(fig)
 
 
-def render_video(meta: dict, frames: list[dict], out: Path, seconds_per_frame: float, fps: int) -> int:
+def render_video(meta: dict, frames: list[dict], out: Path, seconds_per_frame: float, fps: int,
+                 result: str | None = None) -> int:
     """Draw frames and pipe raw RGB to ffmpeg. Returns the number of video frames written."""
     import matplotlib
 
@@ -220,7 +241,7 @@ def render_video(meta: dict, frames: list[dict], out: Path, seconds_per_frame: f
            "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "veryfast", "-movflags", "+faststart",
            str(out)]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
-    result = meta.get("result") or ""
+    result = result or "not available (partial capture)"
     try:
         for fr in picked:
             groups = {"n": [], "g": [], "es": [], "ss": [], "eu": [], "su": []}
@@ -276,7 +297,8 @@ def render_all(jsonl: Path, out_dir: Path | None = None, seconds_per_frame: floa
     (out_dir / f"{stem}_stats.md").write_text(stats_markdown(meta, stats), encoding="utf-8")
     draw_stats_chart(meta, frames, stats, out_dir / f"{stem}_stats.png")
     stats["video_frames"] = render_video(meta, frames, out_dir / f"{stem}.mp4", seconds_per_frame,
-                                         fps) if video else 0
+                                         fps, stats["result"] or "unknown" if stats["complete"] else None
+                                         ) if video else 0
     return stats
 
 
@@ -293,7 +315,8 @@ def main() -> int:
     except (OSError, ReplayFormatError) as e:
         print(f"abstain: {e}", file=sys.stderr)
         return 2
-    print(f"{a.jsonl.stem}: {fmt_time(stats['length_s'])} {stats['result']} "
+    outcome = stats["result"] if stats["complete"] else "PARTIAL capture, no result"
+    print(f"{a.jsonl.stem}: {fmt_time(stats['length_s'])} {outcome} "
           f"video frames {stats['video_frames']}")
     return 0
 

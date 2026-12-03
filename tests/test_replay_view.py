@@ -1,7 +1,10 @@
 """replay_view render.py and stats, on a synthetic JSONL (no game, needs matplotlib and ffmpeg)."""
+import asyncio
 import importlib.util
 import json
+import os
 import shutil
+import types
 from pathlib import Path
 
 import pytest
@@ -10,6 +13,12 @@ _P = Path(__file__).resolve().parents[1] / "scripts" / "replay_view" / "render.p
 _spec = importlib.util.spec_from_file_location("replay_render", _P)
 rr = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rr)
+
+
+_PE = Path(__file__).resolve().parents[1] / "scripts" / "replay_view" / "extract.py"
+_spec_e = importlib.util.spec_from_file_location("replay_extract", _PE)
+ex = importlib.util.module_from_spec(_spec_e)
+_spec_e.loader.exec_module(ex)
 
 
 def _frame(loop, workers, army, enemy=(), minerals=50):
@@ -47,8 +56,8 @@ def test_stats_values(tmp_path):
     st = rr.compute_stats(meta, frames, end)
     assert st["result"] == "Victory"
     assert st["peak_supply"] == 52 + 8 and st["peak_army"] == 8
-    assert st["workers_at"][3] == 42  # first frame at or after 180 s is index 3
-    assert st["workers_at"][5] == 52
+    assert st["workers_at"][3] == {"workers": 32, "t": frames[2]["t"]}  # nearest to 180 s is 178.6 s
+    assert st["workers_at"][5] == {"workers": 42, "t": frames[3]["t"]}  # nearest to 300 s is 267.9 s
     assert st["workers_at"][8] is None
     assert st["contact"]["any_enemy_t"] == frames[1]["t"]  # a scouting SCV counts as seen
     assert st["contact"]["enemy_army_t"] == frames[3]["t"]
@@ -81,3 +90,125 @@ def test_render_all_outputs(tmp_path):
     assert st["video_frames"] >= 2
     for name in ("synthetic.mp4", "synthetic_stats.png", "synthetic_stats.md"):
         assert (tmp_path / name).stat().st_size > 0
+
+
+def test_partial_capture_is_not_a_victory(tmp_path):
+    p = tmp_path / "p.jsonl"
+    _write(p, n=5, step=2000)
+    lines = p.read_text(encoding="utf-8").splitlines()
+    p.write_text("\n".join(lines[:3]) + "\n", encoding="utf-8")  # meta + two frames, no end
+    meta, frames, end = rr.load_jsonl(p)
+    st = rr.compute_stats(meta, frames, end)
+    assert st["complete"] is False and st["result"] is None
+    md = rr.stats_markdown(meta, st)
+    assert "PARTIAL" in md and "Victory" not in md and "not available" in md
+    # an explicit truncated flag on an end record is also partial
+    st2 = rr.compute_stats(meta, frames, {"type": "end", "t": 1.0, "result": "Victory", "truncated": True})
+    assert st2["complete"] is False and st2["result"] is None
+
+
+def test_worker_milestone_shows_sample_time():
+    meta = {"replay": "x"}
+    frames = [_frame(2000, 30, 0), _frame(6000, 42, 0), _frame(12000, 50, 0)]  # 89 s, 268 s, 536 s
+    st = rr.compute_stats(meta, frames, {"t": 536.0, "result": "Victory"})
+    assert st["workers_at"][3]["t"] == frames[1]["t"]
+    assert "42 (sampled at 4:27)" in rr.stats_markdown(meta, st)
+
+
+def test_contact_caption_direction():
+    st = rr.compute_stats({}, [_frame(0, 12, 0)], {"t": 0, "result": "Tie"})
+    md = " ".join(rr.stats_markdown({"replay": "x"}, st).split())
+    assert "lower bound" not in md and "may have been present earlier" in md
+
+
+class _Img:
+    def __init__(self, w, h, vals):
+        self.size = types.SimpleNamespace(x=w, y=h)
+        self.bits_per_pixel = 8
+        self.data = bytes(vals)
+
+
+def _unit(alliance, x, y, display=1, utype=1):
+    return types.SimpleNamespace(alliance=alliance, display_type=display, unit_type=utype,
+                                 pos=types.SimpleNamespace(x=x, y=y), radius=0.5, health=10, health_max=10)
+
+
+def _obs(units, vis=None, loop=100):
+    img = vis or _Img(4, 4, [2] * 16)
+    return types.SimpleNamespace(
+        game_loop=loop,
+        raw_data=types.SimpleNamespace(units=units, map_state=types.SimpleNamespace(visibility=img)))
+
+
+def test_hidden_and_fogged_enemies_dropped():
+    vis = _Img(4, 4, [2, 2, 2, 2] + [1, 1, 1, 1] + [2] * 8)  # row y=1 is fogged
+    units = [_unit(4, 0.5, 0.5, 1), _unit(4, 1.5, 0.5, 3), _unit(4, 1.5, 1.5, 2),
+             _unit(4, 1.5, 1.5, 1), _unit(1, 1.5, 1.5, 2), _unit(3, 2.5, 2.5, 2)]
+    kept = ex.visible_units(_obs(units, vis))
+    assert [(int(u.alliance), u.pos.x, u.pos.y) for u in kept] == [(4, 0.5, 0.5), (1, 1.5, 1.5), (3, 2.5, 2.5)]
+
+
+class _FakeResp:
+    def __init__(self, loop, done, units=()):
+        self.observation = types.SimpleNamespace(
+            observation=types.SimpleNamespace(
+                game_loop=loop, player_common=None, score=None,
+                raw_data=types.SimpleNamespace(units=list(units), map_state=types.SimpleNamespace(
+                    visibility=_Img(0, 0, [])))),
+            player_result=[1] if done else [])
+
+
+class _FakeServer:
+    def __init__(self, script):
+        self.script = list(script)
+
+    async def _execute(self, **kw):
+        item = self.script.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+
+def _run_capture(script, monkeypatch, header=4480):
+    pytest.importorskip("s2clientprotocol")
+    monkeypatch.setattr(ex, "frame_record", lambda obs, st: {"type": "frame", "loop": obs.game_loop})
+    import io
+    buf = io.StringIO()
+    out = asyncio.run(ex.capture(_FakeServer(script), buf, 11, set(), header))
+    return out, buf.getvalue()
+
+
+def test_step_disconnect_propagates(monkeypatch):
+    with pytest.raises(ConnectionError):
+        _run_capture([_FakeResp(0, False), object(), _FakeResp(2240, False), ConnectionError("gone")],
+                     monkeypatch)
+
+
+def test_terminal_sentinel_not_recorded(monkeypatch):
+    script = [_FakeResp(2000, False), object(), _FakeResp(ex.TERMINAL_LOOP, True)]
+    (n, last, duration), text = _run_capture(script, monkeypatch, header=4480)
+    assert (n, last, duration) == (1, 2000, 4480) and text.count("frame") == 1
+
+
+def test_extract_refuses_input_path(tmp_path):
+    rep = tmp_path / "a.SC2Replay"
+    rep.write_bytes(b"replay")
+    assert ex.same_file(rep, rep)
+    assert ex.same_file(rep, tmp_path / "sub" / ".." / "a.SC2Replay")
+    link = tmp_path / "link.jsonl"
+    try:
+        link.symlink_to(rep)
+    except (OSError, NotImplementedError):
+        os.link(rep, link)
+    assert ex.same_file(rep, link)
+    assert not ex.same_file(rep, tmp_path / "other.jsonl")
+    assert ex.main.__module__  # CLI abstains before starting SC2
+    import sys
+    old = sys.argv
+    sys.argv = ["extract.py", str(rep), str(link)]
+    os.environ["SC2PATH"] = "x"
+    try:
+        assert ex.main() == 2
+    finally:
+        sys.argv = old
+    assert rep.read_bytes() == b"replay"

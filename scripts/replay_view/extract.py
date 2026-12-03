@@ -19,17 +19,60 @@ import os
 import sys
 from pathlib import Path
 
-from s2clientprotocol import common_pb2 as common_pb
-from s2clientprotocol import sc2api_pb2 as sc_pb
-from sc2.ids.unit_typeid import UnitTypeId
-from sc2.main import get_replay_version
-from sc2.sc2process import SC2Process
-
 STRUCTURE_ATTR = 8  # s2clientprotocol Attribute.Structure
 RESULT_NAMES = {1: "Victory", 2: "Defeat", 3: "Tie", 4: "Undecided"}
 
 
+TERMINAL_LOOP = 4294967295  # SC2's result-only terminal observation carries this unsigned sentinel
+VISIBLE = 1  # raw.proto DisplayType.Visible (Snapshot 2, Hidden 3, Placeholder 4)
+MAP_VISIBLE_MIN = 2  # visibility image: 0 hidden, 1 fogged, 2 visible, 3 fully visible
+
+
+def same_file(a: Path, b: Path) -> bool:
+    """True when two paths name the same file: identical, resolving to each other, or linked."""
+    if Path(os.path.abspath(a)) == Path(os.path.abspath(b)) or Path(a).resolve() == Path(b).resolve():
+        return True
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return False
+
+
+def _vis_lookup(obs):
+    """Return f(x, y) -> visibility value from the map_state image, or None when unavailable."""
+    try:
+        img = obs.raw_data.map_state.visibility
+        w, h, bpp, data = img.size.x, img.size.y, img.bits_per_pixel, img.data
+    except AttributeError:
+        return None
+    if not data or w <= 0 or h <= 0 or bpp != 8 or len(data) < w * h:
+        return None
+
+    def at(x: float, y: float) -> int:
+        xi, yi = int(x), int(y)
+        if not (0 <= xi < w and 0 <= yi < h):
+            return 0
+        return data[yi * w + xi]  # row 0 is the map's y = 0 row (pysc2 flips only when drawing)
+    return at
+
+
+def visible_units(obs):
+    """Units the observed player can actually see now. Enemy snapshots and hidden units are dropped
+    (display type not Visible, or the unit's map cell not currently visible); own and neutral rows stay."""
+    vis = _vis_lookup(obs)
+    out = []
+    for u in obs.raw_data.units:
+        if int(u.alliance) == 4:
+            if int(u.display_type) != VISIBLE:
+                continue
+            if vis is not None and vis(u.pos.x, u.pos.y) < MAP_VISIBLE_MIN:
+                continue
+        out.append(u)
+    return out
+
+
 def type_name(tid: int) -> str:
+    from sc2.ids.unit_typeid import UnitTypeId
     try:
         return UnitTypeId(tid).name
     except ValueError:
@@ -57,7 +100,7 @@ def frame_record(obs, structure_types: set[int]) -> dict:
         "type": "frame",
         "loop": loop,
         "t": round(loop / 22.4, 2),
-        "units": [unit_row(u, structure_types) for u in obs.raw_data.units],
+        "units": [unit_row(u, structure_types) for u in visible_units(obs)],
         "stats": {
             "minerals": pc.minerals,
             "vespene": pc.vespene,
@@ -73,7 +116,41 @@ def frame_record(obs, structure_types: set[int]) -> dict:
     }
 
 
+async def capture(server, f, every: int, structure_types: set[int], header_loops: int):
+    """Step and record until SC2 reports a player result. Returns (frames, last_loop, duration_loops).
+
+    Any step or observation error propagates: only a protocol player_result ends the capture. The
+    result-only terminal observation (loop sentinel) is not written as a frame; the duration then comes
+    from the replay header."""
+    from s2clientprotocol import sc2api_pb2 as sc_pb
+    last_loop, n, duration = 0, 0, None
+    while True:
+        obs_resp = await server._execute(observation=sc_pb.RequestObservation())
+        obs = obs_resp.observation.observation
+        done = bool(obs_resp.observation.player_result)
+        if obs.game_loop == TERMINAL_LOOP:
+            if not done:
+                raise RuntimeError("terminal loop sentinel without a player_result")
+            duration = header_loops or last_loop
+            break
+        last_loop = obs.game_loop
+        f.write(json.dumps(frame_record(obs, structure_types), separators=(",", ":")) + "\n")
+        n += 1
+        if done:
+            duration = last_loop
+            break
+        await server._execute(step=sc_pb.RequestStep(count=every))
+    return n, last_loop, duration
+
+
 async def extract(replay: Path, out: Path, every: int, player_id: int) -> None:
+    from s2clientprotocol import common_pb2 as common_pb
+    from s2clientprotocol import sc2api_pb2 as sc_pb
+    from sc2.main import get_replay_version
+    from sc2.sc2process import SC2Process
+
+    if same_file(replay, out):
+        raise RuntimeError(f"refusing to write {out}: it is the input replay")
     base_build, data_version = get_replay_version(replay)
     out.parent.mkdir(parents=True, exist_ok=True)
     async with SC2Process(fullscreen=False, base_build=base_build, data_hash=data_version) as server:
@@ -112,25 +189,21 @@ async def extract(replay: Path, out: Path, every: int, player_id: int) -> None:
                 for p in info.player_info
             ],
         }
-        last_loop = 0
-        n = 0
-        with out.open("w", encoding="utf-8") as f:
-            f.write(json.dumps(meta) + "\n")
-            while True:
-                obs_resp = await server._execute(observation=sc_pb.RequestObservation())
-                obs = obs_resp.observation.observation
-                last_loop = obs.game_loop
-                f.write(json.dumps(frame_record(obs, structure_types), separators=(",", ":")) + "\n")
-                n += 1
-                if obs_resp.observation.player_result:
-                    break
-                try:
-                    await server._execute(step=sc_pb.RequestStep(count=every))
-                except Exception as e:  # game over closes the step
-                    print(f"step ended: {e}", file=sys.stderr)
-                    break
-            f.write(json.dumps({"type": "end", "loop": last_loop, "t": round(last_loop / 22.4, 2),
-                                "result": result, "frames": n}) + "\n")
+        # write to a sibling temp file and publish only after the protocol confirmed the end
+        tmp = out.with_name(out.name + ".partial")
+        try:
+            with tmp.open("w", encoding="utf-8") as f:
+                f.write(json.dumps(meta) + "\n")
+                n, last_loop, duration = await capture(server, f, every, structure_types,
+                                                       info.game_duration_loops)
+                f.write(json.dumps({"type": "end", "loop": duration, "t": round(duration / 22.4, 2),
+                                    "last_frame_loop": last_loop, "result": result, "frames": n,
+                                    "truncated": False}) + "\n")
+            if same_file(replay, out):
+                raise RuntimeError(f"refusing to write {out}: it is the input replay")
+            os.replace(tmp, out)
+        finally:
+            tmp.unlink(missing_ok=True)
     print(f"{replay.name}: {n} frames, last loop {last_loop}, result {result} -> {out}")
 
 
@@ -146,6 +219,9 @@ def main() -> int:
         return 2
     if not os.environ.get("SC2PATH"):
         print("abstain: SC2PATH is not set", file=sys.stderr)
+        return 2
+    if same_file(a.replay, a.out):
+        print(f"abstain: output path {a.out} is the input replay", file=sys.stderr)
         return 2
     asyncio.run(extract(a.replay.resolve(), a.out, a.every_loops, a.player_id))
     return 0
