@@ -7,9 +7,13 @@ dependencies = ["burnysc2"]
 
 [dependency-groups]
 dev = ["pytest", "ruff", "requests", "pyyaml", "pypdf"]
+viz = [
+    "matplotlib>=3.11.2",
+]
 
 [tool.uv]
 package = false
+default-groups = ["dev", "viz"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -21,3 +25,7 @@ extend-exclude = ["replays", "experiments/b/vendor"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "W"]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/replay_view/*" = ["E501"]
+"tests/test_replay_view.py" = ["E501"]
