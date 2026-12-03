@@ -35,9 +35,7 @@
    GPU looked idle between jobs.
 2. **No check for other agents or GPU applications** (Unreal, ComfyUI, After Effects, renders)
    before launch.
-3. **Out of registered order.** The B0 freeze sequence puts a short adversary re-check (step 1)
-   before the pilot (step 3). Step 1 had not been done.
-4. **The pause command matched itself.** `pkill -f` with the pattern inside the same command line
+3. **The pause command matched itself.** `pkill -f` with the pattern inside the same command line
    stops or kills its own shell.
 
 ## Rules from now on
@@ -45,14 +43,24 @@
 - The GPU is shared with Owen's other projects. A GPU job runs only after Owen says plainly that
   the GPU is free for a stated length of time. "Relatively free" is not a yes. Before launch, also
   check that no Unreal, ComfyUI, render or video process is running, and stop if one is.
-- Signal a GPU job by its PID, recorded at launch (`echo $! > pidfile`). Never use `pkill -f`
-  where the pattern is part of the same command line. If a pattern is unavoidable, use the
-  bracket trick (`'[b]0_smax'`).
-- To pause instead of kill: `kill -STOP <pid>` stops compute but keeps the GPU memory. To free
-  the GPU, kill the process.
-- Run the B0 freeze sequence in its registered order.
+- Signal a GPU job only by its PID, recorded at launch (`echo $! > pidfile`). Never signal by
+  pattern (`pkill -f`): a pattern can match its own shell, and a short one such as the script name
+  also matches other runs of the same harness (a CPU smoke run, a hook validation). If the PID
+  file is lost, list candidates with `pgrep -af`, read each full command line, and signal the one
+  PID.
+- Do not pause to give the GPU back. `kill -STOP <pid>` stops the Python process, but GPU work it
+  has already queued keeps running, and its GPU memory stays allocated. To free the GPU for
+  another workload, kill the process.
 
 ## Effect on B0
 
 This aborted pilot attempt is counted in the registration's post-freeze record. It produced no
-evidence file and no numbers. The next pilot run follows the adversary re-check.
+evidence file and no numbers. It was not out of the registered order: the freeze sequence's step 1
+(the adversary re-check) ran on 2026-12-01
+([report](../../experiments/b/_b0_smax_ippo_vs_mappo_preRun_recheck_adversary.md)) but had not
+been ticked off. The short adversary pass on that re-check's fixes is still open and is due
+before the freeze, not before the pilot.
+
+Correction (2026-12-02, review of pull request 6): the first version of this note said the pilot
+ran before step 1. That was wrong, and so was its advice to signal by a bracketed pattern and to
+pause a GPU job; both are corrected above.
