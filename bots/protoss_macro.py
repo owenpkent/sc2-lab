@@ -70,7 +70,10 @@ class ProtossMacroBot(BotAI):
         if helpers.needs_pylon(self.supply_left, pending, self.supply_cap) and self.can_afford(
             UnitTypeId.PYLON
         ):
-            spot = self.townhalls.first.position.towards(self.game_info.map_center, 8)
+            # With no Nexus left (it was destroyed), anchor on the start location so the bot
+            # plays on instead of crashing on an empty Units object (bot version 4).
+            anchor = self.townhalls.first.position if self.townhalls else self.start_location
+            spot = anchor.towards(self.game_info.map_center, 8)
             worker = self._pick_builder(spot)
             if worker is not None:
                 await self._build_reserved(UnitTypeId.PYLON, spot, worker)
