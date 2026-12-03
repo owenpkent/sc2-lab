@@ -299,6 +299,8 @@ To do, in this order:
    from the Ladder 2019 Season 2 pack; a smoke game passed on each map.
 2. [x] A short adversary re-check of the fixes (done 2026-12-01,
    [report](_a1_macro_vs_builtin_preRun_recheck_adversary.md)).
+2a. [ ] A short adversary pass on the four fixes that re-check asked for (open in
+   [TODO.md](../../TODO.md)). Do not go on to step 3 before it passes.
 3. Fill "Frozen values": "Commit at freeze" is HEAD at this point (bots and harness final), plus the
    game version (`Base<digits>`, the installed base build folder name), map packs and hashes. Run
    `uv run python experiments/a/a1_macro_vs_builtin.py --registration-hash`, paste the printed hash
