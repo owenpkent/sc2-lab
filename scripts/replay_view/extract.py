@@ -127,11 +127,26 @@ def frame_record(obs, structure_types: set[int]) -> dict:
     }
 
 
+def result_name(player_result) -> str | None:
+    """Name of a PlayerResult's result, or None when the field is unset. The protocol is proto2 and
+    Victory is the first enum value, so an unset `result` reads back as Victory: check HasField."""
+    if player_result is None or not player_result.HasField("result"):
+        return None
+    return RESULT_NAMES.get(int(player_result.result))
+
+
+def metadata_result(player_info_extra) -> str | None:
+    """The replay header's result for one player, or None when the header omits it."""
+    if not player_info_extra.HasField("player_result"):
+        return None
+    return result_name(player_info_extra.player_result)
+
+
 def observed_result(player_results, player_id: int) -> str | None:
     """Name of the observed player's result in a terminal observation, or None."""
     for pr in player_results:
         if int(pr.player_id) == player_id:
-            return RESULT_NAMES.get(int(pr.result))
+            return result_name(pr)
     return None
 
 
@@ -190,7 +205,7 @@ async def extract(replay: Path, out: Path, every: int, player_id: int) -> None:
         result = None
         for pi in info.player_info:
             if pi.player_info.player_id == player_id:
-                result = RESULT_NAMES.get(int(pi.player_result.result), str(pi.player_result.result))
+                result = metadata_result(pi)
         opts = sc_pb.InterfaceOptions(
             raw=True, score=True, show_cloaked=True, raw_affects_selection=True,
             raw_crop_to_playable_area=False)
@@ -218,7 +233,7 @@ async def extract(replay: Path, out: Path, every: int, player_id: int) -> None:
             "result": result,
             "players": [
                 {"id": p.player_info.player_id, "race": common_pb.Race.Name(p.player_info.race_actual),
-                 "result": RESULT_NAMES.get(int(p.player_result.result))}
+                 "result": metadata_result(p)}
                 for p in info.player_info
             ],
         }
@@ -237,7 +252,8 @@ async def extract(replay: Path, out: Path, every: int, player_id: int) -> None:
             os.replace(tmp, out)
         finally:
             tmp.unlink(missing_ok=True)
-    print(f"{replay.name}: {n} frames, last loop {last_loop}, result {result} -> {out}")
+    print(f"{replay.name}: {n} frames, last loop {last_loop}, observed result {observed}"
+          f" (metadata {result}) -> {out}")
 
 
 def main() -> int:

@@ -148,6 +148,13 @@ def test_hidden_and_fogged_enemies_dropped():
     assert [(int(u.alliance), u.pos.x, u.pos.y) for u in kept] == [(4, 0.5, 0.5), (1, 1.5, 1.5), (3, 2.5, 2.5)]
 
 
+def _pb_result(player_id, result):
+    """A real PlayerResult, so HasField behaves as it does on the wire."""
+    from s2clientprotocol import sc2api_pb2 as sc_pb
+
+    return sc_pb.PlayerResult(player_id=player_id, result=result)
+
+
 class _FakeResp:
     def __init__(self, loop, done, units=(), status=None):
         self.status = status
@@ -156,7 +163,7 @@ class _FakeResp:
                 game_loop=loop, player_common=None, score=None,
                 raw_data=types.SimpleNamespace(units=list(units), map_state=types.SimpleNamespace(
                     visibility=_Img(0, 0, [])))),
-            player_result=[types.SimpleNamespace(player_id=1, result=2)] if done else [])
+            player_result=[_pb_result(1, 2)] if done else [])
 
 
 class _FakeServer:
@@ -323,3 +330,31 @@ def test_header_only_capture_never_reports_header_result(tmp_path):
     meta["game_duration_loops"] = 12292
     md = rr.stats_markdown(meta, rr.compute_stats(meta, frames, end))
     assert "Victory" not in md and "PARTIAL" in md
+
+
+def test_unset_protobuf_result_is_not_victory():
+    # proto2: an unset enum field reads back as its first value, Victory; it must count as no result
+    from s2clientprotocol import sc2api_pb2 as sc_pb
+
+    unset = sc_pb.PlayerResult(player_id=1)
+    defeat = sc_pb.PlayerResult(player_id=1, result=sc_pb.Defeat)
+    assert int(unset.result) == sc_pb.Victory  # the trap itself
+    assert ex.result_name(unset) is None
+    assert ex.observed_result([unset], 1) is None
+    assert ex.observed_result([defeat], 1) == "Defeat"
+
+
+def test_header_without_winner_gives_no_metadata_result():
+    from s2clientprotocol import sc2api_pb2 as sc_pb
+
+    info = sc_pb.ResponseReplayInfo()
+    no_result = info.player_info.add()
+    no_result.player_info.player_id = 1
+    empty_result = info.player_info.add()
+    empty_result.player_info.player_id = 2
+    empty_result.player_result.player_id = 2  # PlayerResult present, result unset
+    assert ex.metadata_result(no_result) is None
+    assert ex.metadata_result(empty_result) is None
+    # so render reports the observed Defeat, not a conflict with a phantom Victory
+    meta = {"result": ex.metadata_result(no_result)}
+    assert rr.resolve_result(meta, {"observed_result": "Defeat"}, True) == ("Defeat", None)
