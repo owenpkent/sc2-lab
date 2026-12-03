@@ -73,14 +73,31 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
   request on 2026-12-01); its eight arXiv seeds returned nothing, and the papers cited were already
   in the cache or came through OpenAlex and Semantic Scholar.
 
+## Frame: A1-baseline (registered 2026-12-03, at the A1 freeze)
+
+- Question: how far up the built-in levels (1 to 7) does the scripted macro bot, version 4, win
+  against Terran on Simple64 and AcropolisLE? Primary quantity L*, as defined in
+  [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md).
+- Experiments: A1 only.
+- Exits:
+  - E1. The A1 batch is done and its adversary pass returns PASS or PASS_WITH_FIXES (fixes
+    applied): bank L* (H1 or H0) in LEARNINGS; the frame closes.
+  - E2. A kill criterion of A1 fires (K1 crash rate above 5 per cent, K2 recording controls, K3
+    wins resting on one exploit): bank the kill as the result; the frame closes.
+  - E3. The harness fails beyond its 3 logged restarts: the frame closes unbanked; fix, then
+    register a successor frame for any rerun.
+- Tripwire: three consecutive UNMOVED adversary grades within this frame trigger a frame audit.
+- Expiry: 2026-12-17. With no exit by then the frame closes and Owen decides what follows.
+- [ ] D0, then the batch (`--full`), then the adversary pass, then E1, E2 or E3.
+
 ## Candidate frames (not registered)
 
 - [ ] **A1: macro bot vs built-in difficulties.**
   [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md) (Terran levels 1 to 7, Simple64 and
   AcropolisLE, 50 games per level). Done: draft, harness, pre-run adversary pass with fixes,
   re-check (PASS_WITH_FIXES), its four blocking fixes. Runs on the Linux build 4.9.2 (Owen, 2026-12-03),
-  both maps installed. Pre-freeze adversary pass waived (Owen, 2026-12-03). To do: the freeze (one
-  commit, which also registers the A1 frame here), D0, then the batch.
+  both maps installed. Pre-freeze adversary pass waived (Owen, 2026-12-03). FROZEN 2026-12-03;
+  now under the A1-baseline frame above.
   Bot revised 2026-12-01 before any game (the scaffold bot mined no gas, so it could not make
   Stalkers, and it attacked one unit at a time): assimilators and wave attacks added, recorded in
   the registration under "Bots under test". The revision has had no adversary pass; it has played

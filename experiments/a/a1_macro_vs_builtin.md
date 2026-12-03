@@ -1,4 +1,4 @@
-# A1: macro_vs_builtin. PRE-REGISTRATION (DRAFT, NOT FROZEN)
+# A1: macro_vs_builtin. PRE-REGISTRATION (FROZEN 2026-12-03)
 
 Status: PLANNED. Drafted 2026-12-01, before StarCraft II is installed. Revised 2026-12-01 after the
 pre-run adversary pass ([_a1_macro_vs_builtin_preRun_adversary.md](_a1_macro_vs_builtin_preRun_adversary.md)).
@@ -8,16 +8,16 @@ evaluation game. The harness refuses to play while any placeholder remains, the 
 match, or the registered text no longer matches the hash below. After freezing, changes are dated
 amendments under "Post-freeze record" only.
 
-Registration sha256: TBD-AT-FREEZE
+Registration sha256: 80c9e336d4a5efb4c0630328b32af9309b3ff19f8a9c0827c703854a0c818542
 
 ## Frozen values
 
-- Commit at freeze: TBD-AT-FREEZE
-- StarCraft II game version: TBD-AT-FREEZE
-- Simple64 map pack: TBD-AT-FREEZE
-- Simple64 sha256: TBD-AT-FREEZE
-- AcropolisLE map pack: TBD-AT-FREEZE
-- AcropolisLE sha256: TBD-AT-FREEZE
+- Commit at freeze: 383bc76fd9674b5c556f6e947287256409a7a568
+- StarCraft II game version: Base74741
+- Simple64 map pack: Melee (shipped with Blizzard's Linux package SC2.4.9.2.zip)
+- Simple64 sha256: a0ce9f46e9033a4e75b1fb1d9804ad4ad452d843839a3a088a81ec0339783fef
+- AcropolisLE map pack: Ladder2019Season2 (Blizzard's Ladder2019Season2.zip, zip sha256 64678f86c42c1b83dbc94d3015dfc21a0ac7ee9dcf7089bacc7e3ba064e0ac09)
+- AcropolisLE sha256: 7a2788390662e907a4359ca17dd5149fef081a45ec315443d096b637694d753f
 
 "Commit at freeze" is HEAD at the moment "Frozen values" are filled in, that is the parent of the
 commit that records them; the harness refuses unless `bots/` and the harness file are unchanged
@@ -314,7 +314,7 @@ To do, in this order:
      2026-12-03 under the new freeze rule in [CLAUDE.md](../../CLAUDE.md) (a pre-freeze pass only
      for evaluations over about 8 hours of compute; A1 takes 2 to 4). The adversary pass after the
      run (gate 11) still gates LEARNINGS.
-3. The freeze, one commit: fill "Frozen values" ("Commit at freeze" is HEAD at this point, bots and
+3. [x] (2026-12-03) The freeze, one commit: fill "Frozen values" ("Commit at freeze" is HEAD at this point, bots and
    harness final; the game version `Base<digits>`, the installed base build folder name; map packs
    and hashes), run `uv run python experiments/a/a1_macro_vs_builtin.py --registration-hash`, paste
    the printed hash on the `Registration sha256:` header line, set the title to
