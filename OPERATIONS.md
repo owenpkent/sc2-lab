@@ -32,6 +32,8 @@ work run: prior-art sweeps and research-pipeline questions, drafting pre-registr
 installs, and smoke games, pilots and other runs on development seeds, each recorded where its
 experiment's registration says. No evaluation game is played and nothing is banked until the
 experiment is registered and frozen (frameless-window guard, reworded by Owen on 2026-12-03, H10).
+An experiment that belongs to no open frame registers its frame in TODO.md in its freeze commit, so
+the exits, tripwire and expiry are set before any evaluation game.
 
 **Standing lanes** run regardless of frame: the gate, version pin checks, and replication of banked results.
 

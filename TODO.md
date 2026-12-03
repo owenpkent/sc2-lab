@@ -79,7 +79,8 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
   [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md) (Terran levels 1 to 7, Simple64 and
   AcropolisLE, 50 games per level). Done: draft, harness, pre-run adversary pass with fixes,
   re-check (PASS_WITH_FIXES), its four blocking fixes. Runs on the Linux build 4.9.2 (Owen, 2026-12-03),
-  both maps installed. To do: the short adversary pass, then the freeze sequence in the registration.
+  both maps installed. Pre-freeze adversary pass waived (Owen, 2026-12-03). To do: the freeze (one
+  commit, which also registers the A1 frame here), D0, then the batch.
   Bot revised 2026-12-01 before any game (the scaffold bot mined no gas, so it could not make
   Stalkers, and it attacked one unit at a time): assimilators and wave attacks added, recorded in
   the registration under "Bots under test". The revision has had no adversary pass; it has played
