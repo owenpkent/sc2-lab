@@ -92,6 +92,17 @@ least about 70 per cent at level 4; a true rate between 0.5 and 0.65 will usuall
   (3) a Probe reserved for a Pylon, Gateway or Cybernetics Core is released again when
   `BotAI.build()` returns False (no valid placement, no order issued), so a later order in the
   same step (for example the Assimilator) can use it. Unit test with fakes, no game.
+- Amendment 2026-12-03 (before the freeze): platform. Owen chose the headless Linux build 4.9.2 in
+  WSL (`Versions/Base74741`) for A1, in place of a Windows install. The earlier remark that 4.9.2
+  "is not the build A1 will be frozen against" is superseded. The game version is still filled in
+  at the freeze from the installed build folder. AcropolisLE comes from Blizzard's Ladder 2019
+  Season 2 pack (the 4.9.2 season), file sha256
+  `7a2788390662e907a4359ca17dd5149fef081a45ec315443d096b637694d753f`. Bot version 3 then played
+  one smoke game (development seed 1, VeryEasy Terran, AcropolisLE): a win, about 9 seconds of
+  wall-clock from game start to result
+  ([_evidence/smoke_linux_4.9.2_acropolis_2026-12-03.txt](_evidence/smoke_linux_4.9.2_acropolis_2026-12-03.txt)).
+  No change to the bot after it. Configurations run against an opponent before this experiment:
+  2 (version 2 and version 3, one smoke game each, development seed 1, no tuning from either).
 - Baseline: none (this experiment establishes it). Control bots: see Controls.
 
 ## Opponent pool

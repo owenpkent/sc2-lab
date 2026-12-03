@@ -1,0 +1,18 @@
+Smoke game of bot version 3 on AcropolisLE, 2026-12-03. Not an evaluation game and not part of A1.
+
+Purpose: check that the Linux build 4.9.2 loads AcropolisLE, A1's second map, after Owen chose
+that build for A1.
+
+Setup: headless Linux StarCraft II 4.9.2 (Versions/Base74741) in WSL 2, burnysc2 7.3.0, repo at
+commit c96c182 (bots/ last changed at 6bd51c9, bot version 3), opponent Computer(Terran,
+VeryEasy, RandomBuild), development seed 1, realtime off.
+Map: AcropolisLE.SC2Map from Blizzard's Ladder2019Season2.zip (zip sha256
+64678f86c42c1b83dbc94d3015dfc21a0ac7ee9dcf7089bacc7e3ba064e0ac09), unpacked to
+Maps/Ladder2019Season2/; map sha256
+7a2788390662e907a4359ca17dd5149fef081a45ec315443d096b637694d753f.
+Command, from ~/src/sc2-lab: SC2PATH=$HOME/StarCraftII SC2_WSL_DETECT=0 uv run python
+scripts/run_local.py --race terran --difficulty veryeasy --map AcropolisLE --seed 1
+
+Result: Victory. In game 11:09:01.000, ended 11:09:10.366 (about 9.4 s of wall-clock). Game
+length not recorded. Replay sha256
+b72b12f4a088ee115a38bb62b138a2d86453d8c01fb06307782a456763ca4941, kept locally under replays/.

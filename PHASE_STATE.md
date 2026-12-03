@@ -44,7 +44,7 @@ replays is indexed and one replay played back on the 4.9.2 build, and all 107 pa
 Two frames are drafted, harnessed and through a pre-run adversary pass (both PASS_WITH_FIXES, fixes
 applied) and a re-check (both PASS_WITH_FIXES, blocking fixes applied), not yet frozen:
 - [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md): macro bot vs Terran built-in levels 1
-  to 7, two maps, 50 games per level. Waits on StarCraft II and the two maps. The bot was revised
+  to 7, two maps, 50 games per level. Runs on the Linux build 4.9.2 (Owen, 2026-12-03); both maps are installed and each has passed a smoke game. The bot was revised
   on 2026-12-01 after both adversary passes (it mined no gas and attacked one unit at a time; it
   now builds assimilators and attacks in waves); the revision is recorded in the registration, has
   had no adversary pass, and has played one smoke game (a win).
@@ -52,8 +52,7 @@ applied) and a re-check (both PASS_WITH_FIXES, blocking fixes applied), not yet 
   all 14 SMAX scenarios, 10 seeds. Vendored trainers pinned by sha256; the eval hook is validated on
   CPU at commit `bbba934` and that is now a gate. Waits on a free GPU for the pilot.
 
-**Frameless-window guard in force.** Next decisions (Owen): install StarCraft II ([SETUP.md](SETUP.md)) to
-freeze A1; say when the GPU is free (UE5 is using it) to run the B0 pilot. The adversary re-check
+**Frameless-window guard in force.** Next: the short adversary pass on both frames' fixes, then the A1 freeze; say when the GPU is free (UE5 is using it) to run the B0 pilot. The adversary re-check
 ran on 2026-12-01 (CPU only): [A1](experiments/a/_a1_macro_vs_builtin_preRun_recheck_adversary.md) and
 [B0](experiments/b/_b0_smax_ippo_vs_mappo_preRun_recheck_adversary.md) are both PASS_WITH_FIXES,
 grade MOVED. All twelve blocking fixes are applied (four for A1; one blocking the B0 pilot and
