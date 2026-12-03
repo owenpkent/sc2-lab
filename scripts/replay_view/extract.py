@@ -127,18 +127,30 @@ def frame_record(obs, structure_types: set[int]) -> dict:
     }
 
 
-async def capture(server, f, every: int, structure_types: set[int], header_loops: int):
-    """Step and record until SC2 reports a player result. Returns (frames, last_loop, duration_loops).
+def observed_result(player_results, player_id: int) -> str | None:
+    """Name of the observed player's result in a terminal observation, or None."""
+    for pr in player_results:
+        if int(pr.player_id) == player_id:
+            return RESULT_NAMES.get(int(pr.result))
+    return None
+
+
+async def capture(server, f, every: int, structure_types: set[int], header_loops: int,
+                  player_id: int = 1):
+    """Step and record until SC2 reports a player result. Returns
+    (frames, last_loop, duration_loops, observed_result).
 
     Any step or observation error propagates: only a protocol player_result ends the capture. The
     result-only terminal observation (loop sentinel) is not written as a frame; the duration then comes
     from the replay header."""
     from s2clientprotocol import sc2api_pb2 as sc_pb
-    last_loop, n, duration, ended_polls = 0, 0, None, 0
+    last_loop, n, duration, ended_polls, result = 0, 0, None, 0, None
     while True:
         obs_resp = await server._execute(observation=sc_pb.RequestObservation())
         obs = obs_resp.observation.observation
         done = bool(obs_resp.observation.player_result)
+        if done:
+            result = observed_result(obs_resp.observation.player_result, player_id)
         if obs.game_loop == TERMINAL_LOOP:
             if not done:
                 raise RuntimeError("terminal loop sentinel without a player_result")
@@ -159,7 +171,7 @@ async def capture(server, f, every: int, structure_types: set[int], header_loops
                 raise RuntimeError("game ended but no player_result arrived")
             continue
         await server._execute(step=sc_pb.RequestStep(count=every))
-    return n, last_loop, duration
+    return n, last_loop, duration, result
 
 
 async def extract(replay: Path, out: Path, every: int, player_id: int) -> None:
@@ -215,10 +227,10 @@ async def extract(replay: Path, out: Path, every: int, player_id: int) -> None:
         try:
             with fh as f:
                 f.write(json.dumps(meta) + "\n")
-                n, last_loop, duration = await capture(server, f, every, structure_types,
-                                                       info.game_duration_loops)
+                n, last_loop, duration, observed = await capture(
+                    server, f, every, structure_types, info.game_duration_loops, player_id)
                 f.write(json.dumps({"type": "end", "loop": duration, "t": round(duration / 22.4, 2),
-                                    "last_frame_loop": last_loop, "result": result, "frames": n,
+                                    "last_frame_loop": last_loop, "observed_result": observed, "frames": n,
                                     "truncated": False}) + "\n")
             if same_file(replay, out):
                 raise RuntimeError(f"refusing to write {out}: it is the input replay")

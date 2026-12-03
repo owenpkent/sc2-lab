@@ -45,7 +45,7 @@ def _write(path, n=5, step=2000, enemy_from=3):
                      [4, "BARRACKS", 45.0, 45.0, 1.8, True, 1.0]]
         recs.append(_frame(i * step, 12 + 10 * i, 2 * i, enemy))
     recs.append({"type": "end", "loop": (n - 1) * step, "t": round((n - 1) * step / 22.4, 2),
-                 "result": "Victory", "frames": n})
+                 "observed_result": "Victory", "frames": n})
     path.write_text("\n".join(json.dumps(r) for r in recs) + "\n", encoding="utf-8")
 
 
@@ -103,20 +103,20 @@ def test_partial_capture_is_not_a_victory(tmp_path):
     md = rr.stats_markdown(meta, st)
     assert "PARTIAL" in md and "Victory" not in md and "not available" in md
     # an explicit truncated flag on an end record is also partial
-    st2 = rr.compute_stats(meta, frames, {"type": "end", "t": 1.0, "result": "Victory", "truncated": True})
+    st2 = rr.compute_stats(meta, frames, {"type": "end", "t": 1.0, "observed_result": "Victory", "truncated": True})
     assert st2["complete"] is False and st2["result"] is None
 
 
 def test_worker_milestone_shows_sample_time():
     meta = {"replay": "x"}
     frames = [_frame(2000, 30, 0), _frame(6000, 42, 0), _frame(12000, 50, 0)]  # 89 s, 268 s, 536 s
-    st = rr.compute_stats(meta, frames, {"t": 536.0, "result": "Victory"})
+    st = rr.compute_stats(meta, frames, {"t": 536.0, "observed_result": "Victory"})
     assert st["workers_at"][3]["t"] == frames[1]["t"]
     assert "42 (sampled at 4:27)" in rr.stats_markdown(meta, st)
 
 
 def test_contact_caption_direction():
-    st = rr.compute_stats({}, [_frame(0, 12, 0)], {"t": 0, "result": "Tie"})
+    st = rr.compute_stats({}, [_frame(0, 12, 0)], {"t": 0, "observed_result": "Tie"})
     md = " ".join(rr.stats_markdown({"replay": "x"}, st).split())
     assert "lower bound" not in md and "may have been present earlier" in md
 
@@ -156,7 +156,7 @@ class _FakeResp:
                 game_loop=loop, player_common=None, score=None,
                 raw_data=types.SimpleNamespace(units=list(units), map_state=types.SimpleNamespace(
                     visibility=_Img(0, 0, [])))),
-            player_result=[1] if done else [])
+            player_result=[types.SimpleNamespace(player_id=1, result=2)] if done else [])
 
 
 class _FakeServer:
@@ -187,8 +187,8 @@ def test_step_disconnect_propagates(monkeypatch):
 
 def test_terminal_sentinel_not_recorded(monkeypatch):
     script = [_FakeResp(2000, False), object(), _FakeResp(ex.TERMINAL_LOOP, True)]
-    (n, last, duration), text = _run_capture(script, monkeypatch, header=4480)
-    assert (n, last, duration) == (1, 2000, 4480) and text.count("frame") == 1
+    (n, last, duration, res), text = _run_capture(script, monkeypatch, header=4480)
+    assert (n, last, duration, res) == (1, 2000, 4480, "Defeat") and text.count("frame") == 1
 
 
 def test_extract_refuses_input_path(tmp_path):
@@ -239,33 +239,76 @@ def test_staging_file_is_unique_and_never_the_source(tmp_path):
 def test_delayed_result_after_ended_status_is_kept(monkeypatch):
     script = [_FakeResp(2000, False), object(), _FakeResp(4480, False, status=5),
               _FakeResp(4480, True, status=5)]  # ended, result lags one observation; no step in between
-    (n, last, duration), _ = _run_capture(script, monkeypatch, header=4480)
-    assert (n, last, duration) == (2, 4480, 4480)
+    (n, last, duration, res), _ = _run_capture(script, monkeypatch, header=4480)
+    assert (n, last, duration, res) == (2, 4480, 4480, "Defeat")
 
 
-def test_legacy_end_short_of_header_is_partial():
-    meta = {"replay": "x", "game_duration_loops": 12292, "result": "Victory"}  # no schema: old export
+def test_end_short_of_header_is_partial():
+    meta = {"replay": "x", "schema": 2, "game_duration_loops": 12292, "result": "Victory"}
     frames = [_frame(0, 12, 0), _frame(11, 12, 0)]
-    st = rr.compute_stats(meta, frames, {"type": "end", "loop": 11, "t": 0.49, "result": "Victory"})
+    st = rr.compute_stats(meta, frames, {"type": "end", "loop": 11, "t": 0.49, "observed_result": "Victory"})
     assert st["complete"] is False and st["result"] is None
-    ok = rr.compute_stats(meta, frames, {"type": "end", "loop": 12292, "t": 548.7, "result": "Victory"})
+    ok = rr.compute_stats(meta, frames, {"type": "end", "loop": 12292, "t": 548.7, "observed_result": "Victory"})
     assert ok["complete"] is True and ok["result"] == "Victory"
 
 
-def test_legacy_export_marks_enemy_sightings_unavailable():
-    meta = {"replay": "x", "result": "Victory"}  # no schema marker
-    frames = [_frame(0, 12, 0, [[4, "MARINE", 41.0, 41.0, 0.4, False, 1.0]])]
-    st = rr.compute_stats(meta, frames, {"loop": 0, "t": 0.0, "result": "Victory"})
-    assert st["legacy"] and st["contact"]["any_enemy_t"] is None
-    assert "unavailable" in rr.stats_markdown(meta, st)
-    cur = rr.compute_stats({**meta, "schema": 2}, frames, {"loop": 0, "t": 0.0, "result": "Victory"})
-    assert cur["contact"]["enemy_army_type"] == "MARINE"
+@pytest.mark.parametrize("with_sentinel", [False, True])
+def test_legacy_export_is_refused_and_writes_nothing(tmp_path, with_sentinel):
+    p = tmp_path / "old.jsonl"
+    recs = [{"type": "meta", "replay": "x", "map_name": "M", "map_size": [64, 64], "result": "Victory"},
+            _frame(0, 12, 0), _frame(2000, 20, 1)]
+    if with_sentinel:
+        recs.append(_frame(4294967295, 20, 1))
+    recs.append({"type": "end", "loop": 2000, "t": 89.3, "result": "Victory"})
+    p.write_text("\n".join(json.dumps(r) for r in recs) + "\n", encoding="utf-8")
+    out = tmp_path / "out"
+    with pytest.raises(rr.ReplayFormatError, match="legacy or unknown export: re-extract with extract.py"):
+        rr.render_all(p, out, video=False)
+    assert not out.exists() or not any(out.iterdir())
+    import sys
+    old = sys.argv
+    sys.argv = ["render.py", str(p), "--out-dir", str(out), "--no-video"]
+    try:
+        assert rr.main() != 0
+    finally:
+        sys.argv = old
+    assert not out.exists() or not any(out.iterdir())
+
+
+def test_schema2_frame_beyond_game_is_corrupt(tmp_path):
+    for bad in (4294967295, 13000):
+        p = tmp_path / "c.jsonl"
+        _write(p, n=3, step=1000)
+        lines = p.read_text(encoding="utf-8").splitlines()
+        meta = json.loads(lines[0])
+        meta["game_duration_loops"] = 12292
+        bad_frame = json.dumps(_frame(bad, 20, 1))
+        p.write_text("\n".join([json.dumps(meta)] + lines[1:-1] + [bad_frame, lines[-1]]) + "\n", encoding="utf-8")
+        with pytest.raises(rr.ReplayFormatError, match="corrupt export"):
+            rr.load_jsonl(p)
+
+
+def test_result_comes_only_from_the_observation():
+    frames = [_frame(0, 12, 0)]
+    end = {"t": 0, "loop": 0, "observed_result": "Defeat"}
+    st = rr.compute_stats({"replay": "x", "schema": 2}, frames, end)  # metadata winner missing
+    assert st["result"] == "Defeat"
+    st = rr.compute_stats({"replay": "x", "schema": 2, "result": "Victory"}, frames, end)
+    assert st["result"] is None
+    md = rr.stats_markdown({"replay": "x"}, st)
+    assert "not available (conflict" in md and "Victory | " not in md.replace("metadata Victory", "")
+    st = rr.compute_stats({"replay": "x", "schema": 2, "result": "Victory"}, frames, {"t": 0, "loop": 0})
+    assert st["result"] is None
+    assert "| Result (our bot) | not available (" in rr.stats_markdown({"replay": "x"}, st)
+    # the old end-record "result" key (copied from metadata) is not an observation
+    st = rr.compute_stats({"replay": "x", "schema": 2}, frames, {"t": 0, "loop": 0, "result": "Victory"})
+    assert st["result"] is None
 
 
 def test_unsampled_worker_milestone_not_game_ended_earlier():
     meta = {"replay": "x", "schema": 2}
     frames = [_frame(2000, 30, 0), _frame(4023, 40, 0)]  # last sample 179.6 s
-    st = rr.compute_stats(meta, frames, {"loop": 4035, "t": 180.1, "result": "Victory"})
+    st = rr.compute_stats(meta, frames, {"loop": 4035, "t": 180.1, "observed_result": "Victory"})
     md = rr.stats_markdown(meta, st)
     assert "game ended earlier" not in md.split("Workers at 3 min")[1].splitlines()[0]
     assert "milestone unsampled" in md

@@ -26,6 +26,7 @@ WORKERS = {"PROBE", "SCV", "DRONE", "MULE"}
 ALWAYS_SKIP = {"LARVA", "EGG"}
 SCHEMA_CURRENT = 2  # extract.py meta "schema": 2 = enemies filtered to the player's view
 LOOPS_PER_S = 22.4
+TERMINAL_LOOP = 4294967295  # SC2 result-only terminal observation sentinel; never a real frame
 
 
 class ReplayFormatError(ValueError):
@@ -49,8 +50,15 @@ def load_jsonl(path: Path) -> tuple[dict, list[dict], dict | None]:
                 end = rec
     if meta is None:
         raise ReplayFormatError(f"{path}: no meta record")
+    if meta.get("schema") != SCHEMA_CURRENT:
+        raise ReplayFormatError("legacy or unknown export: re-extract with extract.py")
     if not frames:
         raise ReplayFormatError(f"{path}: no frame records")
+    dur = meta.get("game_duration_loops")
+    for fr in frames:
+        loop = fr.get("loop")
+        if loop == TERMINAL_LOOP or (dur and loop is not None and loop > dur):
+            raise ReplayFormatError(f"{path}: corrupt export (frame at loop {loop} beyond the game)")
     return meta, frames, end
 
 
@@ -88,8 +96,18 @@ def nearest_frame(frames: list[dict], t: float) -> dict | None:
     return min(frames, key=lambda fr: abs(fr["t"] - t))
 
 
-def is_legacy(meta: dict) -> bool:
-    return int(meta.get("schema") or 1) < SCHEMA_CURRENT
+def resolve_result(meta: dict, end: dict | None, complete: bool) -> tuple[str | None, str | None]:
+    """(result, reason). Only the terminal observation's player result counts; the replay metadata
+    may confirm it but never supplies it, and a disagreement hides both."""
+    if not complete:
+        return None, "partial capture"
+    observed = (end or {}).get("observed_result")
+    if not observed:
+        return None, "no terminal observation result"
+    declared = meta.get("result")
+    if declared and declared != observed:
+        return None, f"conflict: observation {observed}, metadata {declared}"
+    return observed, None
 
 
 def is_complete(end: dict | None, meta: dict | None = None) -> bool:
@@ -108,7 +126,7 @@ def is_complete(end: dict | None, meta: dict | None = None) -> bool:
 def compute_stats(meta: dict, frames: list[dict], end: dict | None) -> dict:
     last = frames[-1]
     complete = is_complete(end, meta)
-    legacy = is_legacy(meta)
+    result, result_note = resolve_result(meta, end, complete)
     length = end.get("t", last["t"]) if complete else last["t"]
     peak_supply = max(fr["stats"]["food_used"] for fr in frames)
     peak_army = max(fr["stats"]["food_army"] for fr in frames)
@@ -123,16 +141,13 @@ def compute_stats(meta: dict, frames: list[dict], end: dict | None) -> dict:
     return {
         "length_s": length,
         "complete": complete,
-        "legacy": legacy,
-        # a capture without a terminal record has no trustworthy result: never fall back to the header
-        "result": ((end or {}).get("result") or meta.get("result")) if complete else None,
+        "result": result,
+        "result_note": result_note,
         "peak_supply": peak_supply,
         "peak_army": peak_army,
         "peak_army_t": next(fr["t"] for fr in frames if fr["stats"]["food_army"] == peak_army),
         "workers_at": workers_at,
-        # an old export kept hidden enemies; its sightings cannot be trusted
-        "contact": ({"any_enemy_t": None, "enemy_army_t": None, "enemy_army_type": None}
-                    if legacy else first_enemy_contact(frames)),
+        "contact": first_enemy_contact(frames),
         "frames": len(frames),
     }
 
@@ -148,9 +163,8 @@ def stats_markdown(meta: dict, stats: dict) -> str:
         ("Replay", meta.get("replay", "")),
         ("Map", meta.get("map_name", "")),
         ("Game version", meta.get("game_version", "")),
-        ("Capture", ("complete" if complete else "PARTIAL (no valid terminal record)")
-         + (" [legacy export]" if stats["legacy"] else "")),
-        ("Result (our bot)", (stats["result"] or "unknown") if complete else "not available (partial capture)"),
+        ("Capture", "complete" if complete else "PARTIAL (no valid terminal record)"),
+        ("Result (our bot)", stats["result"] or f"not available ({stats['result_note']})"),
         ("Game length", f"{fmt_time(stats['length_s'])} ({stats['length_s']:.0f} s)" if complete
          else f"not available (captured up to {fmt_time(stats['length_s'])})"),
         ("Peak supply used", stats["peak_supply"]),
@@ -162,13 +176,9 @@ def stats_markdown(meta: dict, stats: dict) -> str:
                       if w.get("unsampled") else f"{w['workers']} (sampled at {fmt_time(w['t'])})")
                      if w is not None
                      else ("game ended earlier" if complete else "capture ended earlier")))
-    if stats["legacy"]:
-        na = "unavailable (legacy export kept hidden enemies; re-extract with the current extract.py)"
-        rows += [("First enemy unit seen", na), ("First enemy army unit seen", na)]
-    else:
-        rows.append(("First enemy unit seen", when(c["any_enemy_t"])))
-        army = when(c["enemy_army_t"]) + (f" ({c['enemy_army_type']})" if c["enemy_army_t"] is not None else "")
-        rows.append(("First enemy army unit seen", army))
+    rows.append(("First enemy unit seen", when(c["any_enemy_t"])))
+    army = when(c["enemy_army_t"]) + (f" ({c['enemy_army_type']})" if c["enemy_army_t"] is not None else "")
+    rows.append(("First enemy army unit seen", army))
     out = ["| Stat | Value |", "|---|---|"] + [f"| {k} | {v} |" for k, v in rows]
     out += ["", "Enemy contact is the first time our bot observed the enemy (fog of war). The enemy may "
             "have been present earlier."]
@@ -203,7 +213,7 @@ def draw_stats_chart(meta: dict, frames: list[dict], stats: dict, out: Path) -> 
         ax.legend(facecolor=PANEL, edgecolor=GRID, labelcolor=INK, fontsize=8, loc="upper left")
         ax.set_xlim(0, max(t))
         ax.set_ylim(bottom=0)
-    result = (stats["result"] or "result unknown") if stats["complete"] else "PARTIAL CAPTURE"
+    result = stats["result"] or ("PARTIAL CAPTURE" if not stats["complete"] else "result not available")
     length = fmt_time(stats["length_s"]) + ("" if stats["complete"] else " (captured)")
     fig.suptitle(f"{meta.get('replay', '')}   {meta.get('map_name', '')}   {result}   {length}",
                  color=ACCENT, fontsize=11, x=0.01, ha="left")
@@ -214,7 +224,6 @@ def draw_stats_chart(meta: dict, frames: list[dict], stats: dict, out: Path) -> 
 
 def render_video(meta: dict, frames: list[dict], out: Path, seconds_per_frame: float, fps: int,
                  result: str | None = None) -> int:
-    legacy = is_legacy(meta)
     """Draw frames and pipe raw RGB to ffmpeg. Returns the number of video frames written."""
     import matplotlib
 
@@ -272,7 +281,7 @@ def render_video(meta: dict, frames: list[dict], out: Path, seconds_per_frame: f
            "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "veryfast", "-movflags", "+faststart",
            str(out)]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
-    result = result or "not available (partial capture)"
+    result = result or "not available"
     try:
         for fr in picked:
             groups = {"n": [], "g": [], "es": [], "ss": [], "eu": [], "su": []}
@@ -287,8 +296,6 @@ def render_video(meta: dict, frames: list[dict], out: Path, seconds_per_frame: f
                     elif "MINERAL" in name:
                         groups["n"].append(u)
                 elif al == ENEMY_A:
-                    if legacy:
-                        continue
                     groups["es" if u[5] else "eu"].append(u)
                 elif al in (SELF, ALLY):
                     groups["ss" if u[5] else "su"].append(u)
@@ -306,7 +313,7 @@ def render_video(meta: dict, frames: list[dict], out: Path, seconds_per_frame: f
                          f"army {st['food_army']}   minerals {st['minerals']}   gas {st['vespene']}")
             lines = ["OUR UNITS"] + [f"{n:<18}{c:>3}" for n, c in counts.most_common(18)]
             ne = len(groups["eu"]) + len(groups["es"])
-            lines += ["", ("enemy visible     n/a (legacy)" if legacy else f"enemy visible     {ne:>3}"), "", f"result: {result}" if fr is picked[-1] else ""]
+            lines += ["", f"enemy visible     {ne:>3}", "", f"result: {result}" if fr is picked[-1] else ""]
             side.set_text("\n".join(lines))
             fig.canvas.draw()
             proc.stdin.write(np.asarray(fig.canvas.buffer_rgba())[:, :, :3].tobytes())
@@ -330,7 +337,7 @@ def render_all(jsonl: Path, out_dir: Path | None = None, seconds_per_frame: floa
     (out_dir / f"{stem}_stats.md").write_text(stats_markdown(meta, stats), encoding="utf-8")
     draw_stats_chart(meta, frames, stats, out_dir / f"{stem}_stats.png")
     stats["video_frames"] = render_video(meta, frames, out_dir / f"{stem}.mp4", seconds_per_frame,
-                                         fps, stats["result"] or "unknown" if stats["complete"] else None
+                                         fps, stats["result"] or "not available"
                                          ) if video else 0
     return stats
 
@@ -348,7 +355,8 @@ def main() -> int:
     except (OSError, ReplayFormatError) as e:
         print(f"abstain: {e}", file=sys.stderr)
         return 2
-    outcome = stats["result"] if stats["complete"] else "PARTIAL capture, no result"
+    outcome = stats["result"] or ("PARTIAL capture, no result" if not stats["complete"]
+                                  else f"result not available ({stats['result_note']})")
     print(f"{a.jsonl.stem}: {fmt_time(stats['length_s'])} {outcome} "
           f"video frames {stats['video_frames']}")
     return 0
