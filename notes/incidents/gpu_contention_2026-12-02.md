@@ -65,3 +65,14 @@ before the freeze, not before the pilot.
 Correction (2026-12-02, review of pull request 6): the first version of this note said the pilot
 ran before step 1. That was wrong, and so was its advice to signal by a bracketed pattern and to
 pause a GPU job; both are corrected above.
+
+## Addendum (2026-12-03): attempt 2 and a wrong PID
+
+Attempt 2 waited for 30 idle minutes and ran with a guard that would kill it by PID if a render
+started. The launch line was `cd ... && git merge ... && nohup python ... & echo $! > pidfile`.
+The `&` applies to the whole `&&` list, so bash ran the list in a subshell and `$!` was that
+subshell's PID, not Python's. The guard found that PID gone and stopped after 5 seconds, so the
+pilot ran unguarded for about 30 seconds until the real PID (from `pgrep -af
+b0_smax_ippo_vs_mappo.py`, one candidate, its command line read) was written and the guard
+restarted. Rule: run the setup steps first, then start the job as its own command, `nohup python
+... & echo $! > pidfile`, and check that the PID's command line is the job's before relying on it.

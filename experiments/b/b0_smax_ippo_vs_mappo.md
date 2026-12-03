@@ -323,7 +323,7 @@ To do, in this order:
 2. At the final code and commit, in the WSL venv on CPU (`JAX_PLATFORMS=cpu`): run
    `--hook-validate`, `--cpu-smoke` and `--quick`; commit their output under `_evidence/` (each
    names its commit on its first line).
-3. When Owen says the GPU is free: `--pilot` (refuses without the passing hook-validation file;
+3. [x] (2026-12-03, attempt 2) When Owen says the GPU is free: `--pilot` (refuses without the passing hook-validation file;
    P0, C3, M0); commit the evidence.
 4. Fill "Frozen values" ("Commit at freeze" is HEAD at that point). In the WSL venv run
    `python experiments/b/b0_smax_ippo_vs_mappo.py --env-hash` and paste the printed environment
@@ -339,3 +339,11 @@ To do, in this order:
 - 2026-12-02, attempt 1, aborted. The GPU was shared with another project's Unreal renders. Killed after about
   4 minutes at Owen's request. It wrote no evidence and produced no numbers. Write-up:
   [notes/incidents/gpu_contention_2026-12-02.md](../../notes/incidents/gpu_contention_2026-12-02.md).
+- 2026-12-03, attempt 2, passed. Owen's condition: the GPU idle for 30 minutes after the Unreal
+  renders. A watcher required 30 minutes with no render process and GPU load at or below 25 per
+  cent, then launched at 00:02:46 at commit `c96c182`. It took 27.7 minutes. P0: both methods
+  won 0.997 to 1.000 of 1,024 evaluation episodes on 2s3z, 265 to 323 s per run. C3 repeated
+  exactly (largest parameter difference 0). M0: all four memory probes ok at memory fraction
+  0.5. Estimate for the batch: 302 s per run, 23.5 h for 280 runs and 14 C1 controls, based on
+  2s3z and so a lower bound. `pilot_problems` and `memory_problems` return no problems.
+  Evidence: [_evidence/b0_pilot.txt](_evidence/b0_pilot.txt).
