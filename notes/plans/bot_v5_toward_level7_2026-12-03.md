@@ -1,0 +1,67 @@
+# Plan: bot version 5, toward level 7 (2026-12-03)
+
+Status: proposal, not registered. Written after [LEARNINGS #1](../../experiments/LEARNINGS.md)
+(A1 banked: L* = 4). Target: staircase step 2 in [TODO.md](../../TODO.md), winning at level 7
+(VeryHard) on both A1 maps. Owen has not yet chosen among the options at the end.
+
+## Where the bot stands
+
+From A1 (350 evaluation games, Terran built-in AI, Linux build 4.9.2): level 4 passes at 35/50
+[0.562, 0.809], level 5 fails at 27/50 [0.404, 0.670], levels 6 and 7 are won 6/50 and 5/50. Level
+4 is map-dependent (AcropolisLE 23/25, Simple64 12/25).
+
+## Why it loses: what the replays show
+
+From the replay viewer ([scripts/replay_view/](../../scripts/replay_view/)) on the practice games of
+2026-12-03 (Hard win, Harder loss, VeryHard loss) and the ten A1 audit wins. These are a handful of
+games read by eye and from the extracted numbers, not a measured rate.
+
+1. **Economy stops early.** Workers reach 24 by about 2:30 and stay there in every game looked at.
+   The bot never takes a second base: it has no code that builds a Nexus, and its worker target
+   is 22 per base (`WORKERS_PER_BASE` in `bots/helpers.py`; it overshoots to 24). `MAX_GATEWAYS = 3`
+   caps production. Supply used peaks at about 60 to 80.
+2. **Attacks are thrown away.** A wave leaves when 30 army supply waits at the rally point
+   (`ATTACK_SUPPLY = 30`). In the Harder loss the army climbs to about 40 supply and drops to about
+   12 four times: each wave dies and the next is rebuilt from scratch. There is no retreat and no
+   defence rule for the units at home.
+3. **The army is thin.** Zealots and Stalkers only, no upgrades, no tech. Gas is banked unused
+   (up to about 1,200 in the Harder loss), so the bot gathers gas it cannot spend.
+4. **No fight control.** Units attack whatever is nearest; no focus fire, no pulling back damaged
+   units.
+
+## Changes, in order of expected effect
+
+Expected effect is a judgement from the replays and general play knowledge, not measured.
+
+| # | Change | Addresses | Rough effort |
+|---|---|---|---|
+| 1 | Expand to the natural at about 3:00; workers to about 44 (two bases); 6 to 8 gateways; warpgate research | Economy (1) | 1 to 2 h |
+| 2 | Attack when the army is clearly ahead or near max supply; retreat when a fight is lost; defend the base when attacked | Attacks (2) | 1 to 2 h |
+| 3 | Forge with +1 weapons and armour; Robotics Facility with Immortals, later Colossi, against Marines and Marauders | Army (3), gas use | 1 to 2 h |
+| 4 | Focus fire; pull back damaged Stalkers | Fights (4) | later |
+
+The A2 candidate (sweep the attack threshold at level 5) tunes only the trigger in change 2 and
+would be measured on a bot whose economy is the bigger limit. Proposal: fold A2 into this plan and
+revisit a threshold sweep only after changes 1 to 3.
+
+## How to measure without fooling ourselves
+
+- **During development:** after each change, practice games on development seeds (0 to 999,
+  excluding 1 and 999 already used) against Hard, Harder and VeryHard, about 10 per level (about 5
+  minutes of CPU). Recorded in the next registration's amendments as exploratory games, counted as
+  tries, never banked. The frameless-window guard allows these ([OPERATIONS.md](../../OPERATIONS.md)).
+- **When version 5 looks better:** a new pre-registered experiment, candidate id A3: version 5
+  against version 4 on fresh evaluation seeds at levels 5, 6 and 7 on both A1 maps, games paired by
+  seed, map and level. Primary: the paired difference in win rate per level with an interval, and
+  the new L*. This meets gate 8 (beat the previous best, not only a built-in level). It can reuse
+  the A1 harness; about 2 hours of CPU for a batch the size of A1's top three levels times two bots.
+- **Overfitting check:** development games and the evaluation use disjoint seeds; any map-specific
+  rule is reported, and the A1 map split (Simple64 weaker) is watched.
+
+## Options for Owen
+
+- **A. Version 5 with changes 1 to 3** (recommended), then A3.
+- **B. A2 threshold sweep first**, as registered, bot otherwise unchanged.
+- **C. Start from an existing open-source framework** (for example ares-sc2). Needs the licence
+  decision in TODO first: ares-sc2 is MIT but requires GPL-3.0 cython-extensions-sc2.
+- **D. Change 1 only** (economy), measure, then decide.

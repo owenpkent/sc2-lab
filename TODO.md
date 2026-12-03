@@ -106,6 +106,10 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
   Stalkers, and it attacked one unit at a time): assimilators and wave attacks added, recorded in
   the registration under "Bots under test". The revision has had no adversary pass; it has played
   one smoke game (a win, see Setup above).
+- [ ] **Bot version 5 toward level 7 (proposal, 2026-12-03):**
+  [plan](notes/plans/bot_v5_toward_level7_2026-12-03.md). Economy, attack logic and army changes
+  on development seeds, then a candidate A3: version 5 against version 4, paired, levels 5 to 7.
+  Proposes folding A2 into it. Owen to choose among its options A to D.
 - [ ] **A2: attack-threshold sweep.** On development seeds only, at the lowest level A1 fails:
   which fixed army-supply threshold wins most? A fixed grid of thresholds named in advance,
   multiple-comparison correction across them. Output: one tuned threshold, frozen. Exit: no
