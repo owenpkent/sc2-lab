@@ -46,8 +46,9 @@
 - Signal a GPU job only by its PID, recorded at launch (`echo $! > pidfile`). Never signal by
   pattern (`pkill -f`): a pattern can match its own shell, and a short one such as the script name
   also matches other runs of the same harness (a CPU smoke run, a hook validation). If the PID
-  file is lost, list candidates with `pgrep -af`, read each full command line, and signal the one
-  PID.
+  file is lost, list candidates with `pgrep -af b0_smax_ippo_vs_mappo.py` (pgrep needs a
+  pattern; listing by one is safe, signalling by one is not), read each full command line, and
+  signal the one PID.
 - Do not pause to give the GPU back. `kill -STOP <pid>` stops the Python process, but GPU work it
   has already queued keeps running, and its GPU memory stays allocated. To free the GPU for
   another workload, kill the process.
