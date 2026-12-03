@@ -318,7 +318,8 @@ Done (2026-12-01): trainers vendored and harness written; pre-run adversary pass
 fixes applied in this revision and the harness.
 
 To do, in this order:
-1. A short adversary re-check of the fixes.
+1. [x] A short adversary re-check of the fixes (done 2026-12-01,
+   [report](_b0_smax_ippo_vs_mappo_preRun_recheck_adversary.md)).
 2. At the final code and commit, in the WSL venv on CPU (`JAX_PLATFORMS=cpu`): run
    `--hook-validate`, `--cpu-smoke` and `--quick`; commit their output under `_evidence/` (each
    names its commit on its first line).
@@ -332,3 +333,9 @@ To do, in this order:
    which refuses if the registered text (from the first section heading down to "Post-freeze
    record") no longer matches that hash. Tick these steps off here; this checklist is outside the
    hash.
+
+### Pilot attempts
+
+- 2026-12-02, attempt 1, aborted. The GPU was shared with another project's Unreal renders. Killed after about
+  4 minutes at Owen's request. It wrote no evidence and produced no numbers. Write-up:
+  [notes/incidents/gpu_contention_2026-12-02.md](../../notes/incidents/gpu_contention_2026-12-02.md).
