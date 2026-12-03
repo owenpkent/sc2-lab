@@ -5,7 +5,8 @@ Frozen on: YYYY-MM-DD   Commit at freeze: <hash>   (edit only before the first e
 Registration sha256: <64 hex>
 
 Freeze sequence: fill the frozen values, run the harness `--registration-hash` flag, paste the printed
-hash on the line above, commit. The hash covers everything from the first `## ` heading down to
+hash on the line above, set the FROZEN title, and commit, all in one commit. A pre-freeze adversary
+pass is needed only when the evaluation is expected to take more than about 8 hours of compute. The hash covers everything from the first `## ` heading down to
 `## Post-freeze record`; the harness `--full` refuses if that text changes afterwards.
 
 ## Question

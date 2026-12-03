@@ -169,7 +169,8 @@ marked "design call" are choices made in the main loop, for Owen to overrule.
   pilot evidence lost on a missing dependency). All five are fixed; each regression test was
   run against the old code and failed there.
 - [ ] Non-blocking items from both reports (A1 5 to 10, B0 R9 to R12) are open; see the reports.
-- [ ] A short adversary pass on these fixes before either freeze.
+- [ ] A short adversary pass on the B0 fixes before the B0 freeze (its batch is over 8 hours).
+  Waived for A1 by Owen on 2026-12-03 under the new freeze rule in [CLAUDE.md](CLAUDE.md).
 
 ## Open: harness review (2026-12-01)
 
@@ -189,10 +190,12 @@ registrations are drafts, so none of this needed an amendment.
 - [x] **H8:** surveyor agent has no Bash, so it cannot run the research pipeline.
 - [x] **H9:** no mechanical check for gate 11 (LEARNINGS needs an adversary PASS) or for
   hand-edited rendered pages.
-- [ ] **H10 (Owen):** the frameless-window guard in [OPERATIONS.md](OPERATIONS.md) allows only
+- [x] **H10 (Owen):** the frameless-window guard in [OPERATIONS.md](OPERATIONS.md) allows only
   standing lanes while no frame is registered, yet four literature questions and two harnesses
   were built in that window. Decide which setup work is allowed before an experiment is
-  registered: register a setup frame, or reword the guard to allow sweeps and drafting.
+  registered: register a setup frame, or reword the guard to allow sweeps and drafting. Decided
+  2026-12-03: the guard is reworded in [OPERATIONS.md](OPERATIONS.md) to allow setup work and
+  development-seed runs; evaluation games and banking still need a frozen registration.
 - [x] **H11 to H14:** A1 restart path (`--full --restart`), B0 environment hash recomputed at
   `--full`, B0 `restarts` and `head_commit` columns, B0 C3 comparison must have run.
 - [x] B0 `--quick` re-run in the WSL venv (CPU only) after the H13 and H14 edits, 2026-12-01: all
