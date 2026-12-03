@@ -101,8 +101,11 @@ least about 70 per cent at level 4; a true rate between 0.5 and 0.65 will usuall
   one smoke game (development seed 1, VeryEasy Terran, AcropolisLE): a win, about 9 seconds of
   wall-clock from game start to result
   ([_evidence/smoke_linux_4.9.2_acropolis_2026-12-03.txt](_evidence/smoke_linux_4.9.2_acropolis_2026-12-03.txt)).
-  No change to the bot after it. Configurations run against an opponent before this experiment:
-  2 (version 2 and version 3, one smoke game each, development seed 1, no tuning from either).
+  No change to the bot after it. Smoke games so far: 3, all on development seed 1 against
+  VeryEasy Terran, all wins. Version 2 played twice on Simple64 on 2026-12-01 (once through
+  `scripts/run_local.py`, once with the logging subclass); version 3 played once on AcropolisLE.
+  Configurations run against an opponent before this experiment: 2 (version 2 and version 3), no
+  tuning from either.
 - Baseline: none (this experiment establishes it). Control bots: see Controls.
 
 ## Opponent pool
@@ -291,8 +294,11 @@ Done:
 - Pre-run adversary pass: 2026-12-01, PASS_WITH_FIXES; fixes applied in this revision and the harness.
 
 To do, in this order:
-1. Install StarCraft II and the two map packs ([SETUP.md](../../SETUP.md)).
-2. A short adversary re-check of the fixes.
+1. [x] Install StarCraft II and the two map packs ([SETUP.md](../../SETUP.md)). Done 2026-12-03:
+   the Linux build 4.9.2 in WSL (`Versions/Base74741`), Simple64 from the Melee pack and AcropolisLE
+   from the Ladder 2019 Season 2 pack; a smoke game passed on each map.
+2. [x] A short adversary re-check of the fixes (done 2026-12-01,
+   [report](_a1_macro_vs_builtin_preRun_recheck_adversary.md)).
 3. Fill "Frozen values": "Commit at freeze" is HEAD at this point (bots and harness final), plus the
    game version (`Base<digits>`, the installed base build folder name), map packs and hashes. Run
    `uv run python experiments/a/a1_macro_vs_builtin.py --registration-hash`, paste the printed hash
