@@ -102,7 +102,7 @@ def build_data(meta, sampled, stats, matchup, graphs, has_opp, caption, theirs=N
 
 def write_page(out: Path, meta: dict, frames: list[dict], stats: dict, matchup: str, graph_data_fn,
                opp_frames: list[dict] | None, caption: str, opp_units: bool = False, align_fn=None,
-               legend=(), not_extracted: str = "their units not extracted") -> Path:
+               legend=(), not_extracted: str = "their units not extracted", unit_orders=None) -> Path:
     """Write the page and return its path. graph_data_fn is render.graph_data, align_fn is
     render.align_opponent (used when the opponent export carries units)."""
     sampled = sample_frames(frames)
@@ -110,6 +110,7 @@ def write_page(out: Path, meta: dict, frames: list[dict], stats: dict, matchup: 
     theirs = align_fn(sampled, opp_frames) if opp_units else None
     data = build_data(meta, sampled, stats, matchup, graphs, opp_frames is not None, caption, theirs,
                       legend, not_extracted)
+    data["order_own"], data["order_their"] = unit_orders or ([], [])
     blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
     html = (TEMPLATE.replace("/*TOKENS*/", tokens_css()).replace("/*DATA*/", blob)
             .replace("/*TITLE*/", _esc(f"{data['title']} {matchup}")))
@@ -379,33 +380,31 @@ function drawGraph(o) {
 // ---- unit table ----
 const ut = document.getElementById("ut");
 let lastTableIdx = -1;
-function drawTable() {
-  if (lastTableIdx === idx) return;
+function drawTable(force) {
+  if (!force && lastTableIdx === idx) return;
   lastTableIdx = idx;
   const ours = {}, en = {};
   function count(run, into) { for (let k = 0; k < run.length; k += 3) { const n = D.types[run[k]][0]; into[n] = (into[n] || 0) + 1; } }
   count(D.own[idx], ours); count(D.enemy[idx], en);
   const th = {};
   if (D.has_their_units) count(D.their[idx], th);
-  const tn = Object.keys(th).sort(function (a, b) { return (th[b] - th[a]) || (a < b ? -1 : 1); });
-  const tt = document.getElementById("tt");
-  tt.textContent = "";
-  for (const n of tn) {
-    const tr = document.createElement("tr");
-    const c0 = document.createElement("td"); c0.textContent = n;
-    const c1 = document.createElement("td"); c1.className = "num"; c1.textContent = th[n];
-    tr.append(c0, c1); tt.append(tr);
+  // fixed order (army, workers, structures; first appearance): rows never re-sort, zero counts are hidden
+  function ordered(order, a, b) {
+    const seen = new Set(order), names = order.slice();
+    for (const n of Object.keys(a).concat(Object.keys(b || {}))) if (!seen.has(n)) { seen.add(n); names.push(n); }
+    return names.filter(function (n) { return a[n] || (b && b[n]); });
   }
-  const names = Array.from(new Set(Object.keys(ours).concat(Object.keys(en))));
-  names.sort(function (a, b) { return ((ours[b] || 0) - (ours[a] || 0)) || ((en[b] || 0) - (en[a] || 0)) || (a < b ? -1 : 1); });
-  ut.textContent = "";
-  for (const n of names) {
-    const tr = document.createElement("tr");
-    const c0 = document.createElement("td"); c0.textContent = n;
-    const c1 = document.createElement("td"); c1.className = "num"; c1.textContent = ours[n] || "";
-    const c2 = document.createElement("td"); c2.className = "num"; c2.textContent = en[n] || "";
-    tr.append(c0, c1, c2); ut.append(tr);
+  function fill(tbody, names, cols) {
+    tbody.textContent = "";
+    for (const n of names) {
+      const tr = document.createElement("tr");
+      const c0 = document.createElement("td"); c0.textContent = n; tr.append(c0);
+      for (const col of cols) { const c = document.createElement("td"); c.className = "num"; c.textContent = col[n] || ""; tr.append(c); }
+      tbody.append(tr);
+    }
   }
+  fill(ut, ordered(D.order_own, ours, en), [ours, en]);
+  fill(document.getElementById("tt"), ordered(D.order_their, th, null), [th]);
 }
 
 // ---- controls ----
@@ -413,18 +412,23 @@ const slider = document.getElementById("slider");
 slider.max = N - 1;
 const clock = document.getElementById("clock");
 const playBtn = document.getElementById("play");
-function drawAll() {
+let lastTableWall = 0;
+const TABLE_MIN_MS = 500;  // while playing, the unit panels refresh at most twice per second
+function drawAll(immediate) {
   idx = indexAt(time);
   drawMap();
   for (const o of G) drawGraph(o);
-  drawTable();
+  const now = performance.now();
+  if (immediate || !playing) { drawTable(!!immediate); lastTableWall = now; }
+  else if (now - lastTableWall >= TABLE_MIN_MS) { drawTable(true); lastTableWall = now; }
   slider.value = idx;
   clock.textContent = fmt(time) + " / " + fmt(T_END);
 }
-function seek(t) { time = Math.min(T_END, Math.max(0, t)); drawAll(); }
+function seek(t) { time = Math.min(T_END, Math.max(0, t)); drawAll(true); }
 function setPlaying(p) {
   playing = p; last = null;
   playBtn.textContent = p ? "Pause" : "Play";
+  if (!p) drawAll(true);
   if (p) requestAnimationFrame(tick);
 }
 function tick(ts) {

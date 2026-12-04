@@ -116,6 +116,7 @@ THEIR_NOT_EXTRACTED = "their units not extracted"
 LEGEND_SEEN = "solid: enemy the bot saw at that moment"
 LEGEND_FADED = "faded: enemy units the bot could not see (replay data)"
 LIST_CAP = 12
+UNIT_TEXT_HOLD_S = 1.0  # video seconds between refreshes of the unit lists
 FADE = 0.55  # alpha of opponent marks the bot could not see
 
 
@@ -132,9 +133,41 @@ def their_rows(fr: dict) -> list:
     return [u for u in fr["units"] if u[0] == SELF and u[1] not in ALWAYS_SKIP]
 
 
-def list_lines(title: str, counts: Counter, cap: int = LIST_CAP, width: int = 15) -> list[str]:
-    """A unit list capped at `cap` rows, with a "+N more" line when cut."""
-    items = counts.most_common()
+def unit_order(rows_per_frame) -> list[str]:
+    """Stable row order for a unit list, computed once per game from all frames: army units first
+    (non-worker, non-structure), then workers, then structures; inside a category by first appearance.
+    A type never moves relative to the others."""
+    first: dict[str, tuple[int, int]] = {}
+    for rows in rows_per_frame:
+        for u in rows:
+            if u[1] not in first:
+                first[u[1]] = (2 if u[5] else 1 if u[1] in WORKERS else 0, len(first))
+    return sorted(first, key=first.__getitem__)
+
+
+def our_rows(fr: dict) -> list:
+    return [u for u in fr["units"] if u[0] == SELF and u[1] not in ALWAYS_SKIP]
+
+
+def text_refresh_flags(n: int, fps: float, hold: float) -> list[bool]:
+    """Per video frame: refresh the unit text? Frame 0, then once the video time since the last refresh
+    reaches `hold` seconds, and always the last frame."""
+    flags, last = [], None
+    for k in range(n):
+        if k == n - 1 or last is None or (k - last) / fps >= hold - 1e-9:
+            flags.append(True)
+            last = k
+        else:
+            flags.append(False)
+    return flags
+
+
+def list_lines(title: str, counts: Counter, cap: int = LIST_CAP, width: int = 15,
+               order: list[str] | None = None) -> list[str]:
+    """A unit list capped at `cap` rows, with a "+N more" line when cut. With `order` the rows keep that
+    fixed order and types whose count is zero are hidden; without it they sort by count."""
+    items = ([(n, counts[n]) for n in order if counts.get(n)] if order is not None
+             else counts.most_common())
     lines = [title] + [f"{n[:width]:<{width}}{c:>3}" for n, c in items[:cap]]
     if len(items) > cap:
         lines.append(f"+{len(items) - cap} more")
@@ -402,7 +435,7 @@ def draw_stats_chart(meta: dict, frames: list[dict], stats: dict, out: Path,
 
 def render_video(meta: dict, frames: list[dict], out: Path, seconds_per_frame: float, fps: int,
                  result: str | None = None, opp_frames: list[dict] | None = None,
-                 opp_units: bool = False) -> int:
+                 opp_units: bool = False, unit_text_hold: float = UNIT_TEXT_HOLD_S) -> int:
     """Draw frames and pipe raw RGB to ffmpeg. Returns the number of video frames written."""
     import matplotlib
 
@@ -493,8 +526,12 @@ def render_video(meta: dict, frames: list[dict], out: Path, seconds_per_frame: f
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     result = result or "not available"
     header = f"{meta.get('map_name', '')}  {matchup_text(meta)}"
+    own_order = unit_order(our_rows(f) for f in frames)
+    their_order = unit_order(their_rows(o) for o in opp_al) if opp_al else []
+    refresh = text_refresh_flags(len(picked), fps, unit_text_hold)
+    lines: list[str] = []
     try:
-        for fr in picked:
+        for k, fr in enumerate(picked):
             groups = {"n": [], "g": [], "es": [], "ss": [], "eu": [], "su": []}
             counts = Counter()
             for u in fr["units"]:
@@ -527,16 +564,18 @@ def render_video(meta: dict, frames: list[dict], out: Path, seconds_per_frame: f
             head.set_text(f"{fmt_time(fr['t'])}  {header}")
             sub.set_text(f"supply {st['food_used']}/{st['food_cap']}   workers {st['food_workers']}   "
                          f"army {st['food_army']}   minerals {st['minerals']}   gas {st['vespene']}")
-            lines = list_lines("OUR UNITS", counts)
-            ne = len(groups["eu"]) + len(groups["es"])
-            if opp_units:
-                lines += [""] + list_lines("THEIR UNITS", Counter(u[1] for u in theirs))
-            else:
-                lines += ["", "THEIR UNITS", THEIR_NOT_EXTRACTED]
-            lines += ["", f"enemy visible  {ne:>3}"]
-            if fr is picked[-1]:
-                lines.append(f"result: {result}")
-            side.set_text("\n".join(lines))
+            if refresh[k]:
+                lines = list_lines("OUR UNITS", counts, order=own_order)
+                ne = len(groups["eu"]) + len(groups["es"])
+                if opp_units:
+                    lines += [""] + list_lines("THEIR UNITS", Counter(u[1] for u in theirs),
+                                               order=their_order)
+                else:
+                    lines += ["", "THEIR UNITS", THEIR_NOT_EXTRACTED]
+                lines += ["", f"enemy visible  {ne:>3}"]
+                if fr is picked[-1]:
+                    lines.append(f"result: {result}")
+                side.set_text("\n".join(lines))
             fig.canvas.draw()
             proc.stdin.write(np.asarray(fig.canvas.buffer_rgba())[:, :, :3].tobytes())
     finally:
@@ -550,7 +589,7 @@ def render_video(meta: dict, frames: list[dict], out: Path, seconds_per_frame: f
 
 def render_all(jsonl: Path, out_dir: Path | None = None, seconds_per_frame: float = 1.0,
                fps: int = 10, video: bool = True, opponent: Path | None = None,
-               page: bool = True) -> dict:
+               page: bool = True, unit_text_hold: float = UNIT_TEXT_HOLD_S) -> dict:
     jsonl = Path(jsonl)
     out_dir = Path(out_dir) if out_dir else jsonl.parent
     meta, frames, end = load_jsonl(jsonl)
@@ -569,8 +608,7 @@ def render_all(jsonl: Path, out_dir: Path | None = None, seconds_per_frame: floa
     draw_stats_chart(meta, frames, stats, out_dir / f"{stem}_stats.png", opp_frames)
     stats["video_frames"] = render_video(meta, frames, out_dir / f"{stem}.mp4", seconds_per_frame,
                                          fps, stats["result"] or "not available", opp_frames,
-                                         opp_units
-                                         ) if video else 0
+                                         opp_units, unit_text_hold) if video else 0
     if page:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import page as page_mod  # noqa: PLC0415 (kept lazy: page.py needs nothing from this module)
@@ -579,7 +617,10 @@ def render_all(jsonl: Path, out_dir: Path | None = None, seconds_per_frame: floa
                                             matchup_text(meta), graph_data, opp_frames,
                                             OPP_CAPTION if opp_frames else NO_OPP_CAPTION,
                                             opp_units, align_opponent, legend_lines(opp_units),
-                                            THEIR_NOT_EXTRACTED)
+                                            THEIR_NOT_EXTRACTED,
+                                            (unit_order(our_rows(f) for f in frames),
+                                             unit_order(their_rows(o) for o in opp_frames)
+                                             if opp_units else []))
     return stats
 
 
@@ -591,11 +632,13 @@ def main() -> int:
     ap.add_argument("--fps", type=int, default=10)
     ap.add_argument("--no-video", action="store_true")
     ap.add_argument("--no-page", action="store_true", help="skip the interactive <stem>.html page")
+    ap.add_argument("--unit-text-hold", type=float, default=UNIT_TEXT_HOLD_S, metavar="SECONDS",
+                    help="video seconds between refreshes of the unit lists (default 1.0)")
     ap.add_argument("--opponent", type=Path, help="opponent stats JSONL (default: <stem>.opp.jsonl)")
     a = ap.parse_args()
     try:
         stats = render_all(a.jsonl, a.out_dir, a.seconds_per_frame, a.fps, not a.no_video,
-                           a.opponent, not a.no_page)
+                           a.opponent, not a.no_page, a.unit_text_hold)
     except (OSError, ReplayFormatError) as e:
         print(f"abstain: {e}", file=sys.stderr)
         return 2

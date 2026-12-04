@@ -232,3 +232,53 @@ def test_video_with_opponent_units(tmp_path):
     _opp_with_units(tmp_path / "g.opp.jsonl", n=4, step=22)
     st = rr.render_all(main, tmp_path / "o", seconds_per_frame=1.0, fps=5, page=False)
     assert st["video_frames"] >= 2 and (tmp_path / "o" / "g.mp4").stat().st_size > 0
+
+
+def _row(name, struct=False):
+    return [1, name, 1.0, 1.0, 0.5, struct, 1.0]
+
+
+def test_unit_order_is_category_then_first_appearance():
+    frames = [[_row("PROBE"), _row("NEXUS", True)], [_row("ZEALOT"), _row("PYLON", True)],
+              [_row("STALKER"), _row("GATEWAY", True)]]
+    assert rr.unit_order(frames) == ["ZEALOT", "STALKER", "PROBE", "NEXUS", "PYLON", "GATEWAY"]
+
+
+def test_rows_stay_put_when_counts_cross_and_zero_hides():
+    from collections import Counter
+
+    order = ["ZEALOT", "STALKER", "PROBE"]
+    a = rr.list_lines("X", Counter({"ZEALOT": 5, "STALKER": 2, "PROBE": 9}), order=order)
+    b = rr.list_lines("X", Counter({"ZEALOT": 1, "STALKER": 8, "PROBE": 9}), order=order)  # cross
+    assert [x.split()[0] for x in a[1:]] == [x.split()[0] for x in b[1:]] == order
+    gone = rr.list_lines("X", Counter({"ZEALOT": 1, "STALKER": 0, "PROBE": 3}), order=order)
+    assert [x.split()[0] for x in gone[1:]] == ["ZEALOT", "PROBE"]
+    back = rr.list_lines("X", Counter({"ZEALOT": 1, "STALKER": 4, "PROBE": 3}), order=order)
+    assert [x.split()[0] for x in back[1:]] == order  # same slot on return
+
+
+def test_cap_cuts_structures_before_army():
+    from collections import Counter
+
+    army = [f"ARMY{i:02d}" for i in range(8)]
+    structs = [f"BUILD{i:02d}" for i in range(8)]
+    order = rr.unit_order([[_row(n) for n in army] + [_row(n, True) for n in structs]])
+    lines = rr.list_lines("OUR UNITS", Counter({n: 1 for n in order}), order=order)
+    shown = [x.split()[0] for x in lines[1:-1]]
+    assert shown == army + structs[:4] and lines[-1] == "+4 more"
+
+
+def test_unit_text_hold_flags():
+    flags = rr.text_refresh_flags(25, 10, 1.0)
+    assert [k for k, f in enumerate(flags) if f] == [0, 10, 20, 24]  # every 10th, plus last
+    assert all(rr.text_refresh_flags(5, 10, 0.0))  # hold 0: every frame
+    assert rr.text_refresh_flags(1, 10, 1.0) == [True]
+
+
+def test_page_carries_unit_order(tmp_path):
+    main = tmp_path / "g.jsonl"
+    _write(main)
+    _opp_with_units(tmp_path / "g.opp.jsonl")
+    rr.render_all(main, tmp_path / "o", video=False)
+    data = _page_data((tmp_path / "o" / "g.html").read_text(encoding="utf-8"))
+    assert data["order_own"] == ["PROBE", "NEXUS"] and data["order_their"] == ["MARINE", "BARRACKS"]
