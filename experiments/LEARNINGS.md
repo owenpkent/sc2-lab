@@ -25,15 +25,17 @@ Result: 350 evaluation games (25 per level per map, levels 1 to 7, Simple64 and 
 Linux build 4.9.2, Base74741, burnysc2 7.3.0, bot commit 083ff1a, seeds 1000 to 1349) plus
 controls. Pooled wins with 95 per cent Wilson intervals: level 1, 50/50 [0.929, 1.000]; level 2,
 47/50 [0.838, 0.979]; level 3, 44/50 [0.762, 0.944]; level 4, 35/50 [0.562, 0.809]; level 5, 27/50
-[0.404, 0.670]; level 6, 6/50 [0.056, 0.238]; level 7, 5/50 [0.043, 0.214]. Crashes 0, undecided 0,
-ties 2 (seed 1142, level 3, AcropolisLE, 1201.4 s; seed 1240, level 5, AcropolisLE, 1195.4 s); both
+[0.404, 0.670]; level 6, 6/50 [0.056, 0.238]; level 7, 5/50 [0.043, 0.214]. Outright defeats at
+levels 1 through 7 were 0, 3, 5, 15, 22, 44 and 45, respectively. Crashes 0, undecided 0, ties 2
+(seed 1142, level 3, AcropolisLE, 1201.4 s; seed 1240, level 5, AcropolisLE, 1195.4 s); both
 ended below the registered 30-minute limit, so what ended them is not established. Wins within
 15 minutes at level 4: 30/50 [0.462, 0.724], below the bar, so the level 4 pass depends on games
 longer than 15 minutes. Level 4 is three wins above the bar: 31/50 would fail it.
 Pre-registration outcome: H1 (L* >= 4) holds, by a narrow margin and on a map-dependent level.
-K1 clear (0 crashes), K2 clear (C1 5/5 Defeat, C1b 3/3 wins), K3 clear as far as the C3 audit
-shows: 10 random wins, all ended with the enemy structures destroyed by a 20 to 33 unit army, none
-resting on one exploit; only one audited win is at level 4, so K3 is weakest exactly where L*
-rests. No restarts. D0 reproducible. Gate 8 does not apply (this is the first baseline).
-Adversary verdict: PASS_WITH_FIXES (blocking fixes applied: this wording, the ties, the
-registration record). Grade: UNMOVED (all 60 independent recomputations matched).
+K1 clear (0 crashes), K2 clear (C1 5/5 Defeat, C1b 3/3 wins). K3 did not trigger. The Terran-view
+follow-up on the ten C3 wins found zero wins attributed to a single exploit and one unresolved
+late rebuilding case (seed 1179, the only audited level 4 win). Even counting that case yields
+1/10, below the registered majority threshold. No restarts. D0 reproducible. Gate 8 does not
+apply (this is the first baseline).
+Adversary verdict: PASS_WITH_FIXES. The result, defeat and tie counts, and post-freeze record
+include the required corrections. Grade: UNMOVED (all 60 independent recomputations matched).

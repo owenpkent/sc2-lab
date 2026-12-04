@@ -334,8 +334,14 @@ The batch ran in the WSL clone at `083ff1a` (bots and harness equal to the freez
 `383bc76`) from about 13:18 to 15:46 MST: 350 evaluation games and 8 control games, no restarts
 (the clone's `_evidence/` holds no restart log). L* = 4, level 4 flagged map-dependent. Pooled and
 per-map wins with Wilson intervals are in [_evidence/a1_full_summary.txt](_evidence/a1_full_summary.txt).
+Outright defeats at levels 1 through 7 were 0, 3, 5, 15, 22, 44, and 45, respectively.
 Crashes 0, undecided 0, ties 2 (seeds 1142 and 1240, both AcropolisLE, at 1201.4 and 1195.4 game
-seconds, below the 30-minute limit; cause not established). K1, K2 and K3 clear; C3 audit in
-[_evidence/a1_c3_audit.md](_evidence/a1_c3_audit.md). Post-run adversary pass:
+seconds, below the 30-minute limit; cause not established). K1 and K2 clear. The Terran-view
+[C3 follow-up](_evidence/a1_c3_audit.md#follow-up-on-the-registered-exploit-rubric-2026-12-03)
+found zero wins attributed to a single exploit and one unresolved rebuilding case. K3 did not
+trigger even if that case is counted. Post-run adversary pass:
 [PASS_WITH_FIXES](_a1_macro_vs_builtin_postRun_adversary.md), grade UNMOVED; its blocking fixes are
 applied. Banked as LEARNINGS #1.
+
+The canonical [results CSV](a1_macro_vs_builtin_results.csv) is the 56,467-byte LF-normalized Git
+blob at `27a08c1`, with SHA-256 `a681721d6854fd34599118ef4eff816b3d9af4e8f6178810a37b6eb34923be6a`.

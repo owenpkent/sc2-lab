@@ -20,10 +20,11 @@ no GPU; CPU only.
   lines 713-752, end-of-batch print lines 1516-1530.
 - `bots/helpers.py` lines 36-46 (`wilson_interval`, z = 1.96), read only to confirm the formula
   I did not reuse.
-- [a1_macro_vs_builtin_results.csv](a1_macro_vs_builtin_results.csv): 358 data rows, 56826 bytes,
-  ends with a line terminator, sha256
-  `bff94606ec58f6130a5dfb8a0838465dbb0dbfb7f416c71c136a8aabc08faa78`; byte-identical to the blob in
-  27a08c1 (clean tree, single commit touching the file).
+- [a1_macro_vs_builtin_results.csv](a1_macro_vs_builtin_results.csv) contains 358 data rows and
+  ends with a line terminator. The WSL output used CRLF (56,826 bytes, SHA-256
+  `bff94606ec58f6130a5dfb8a0838465dbb0dbfb7f416c71c136a8aabc08faa78`). Git normalized the line
+  endings to LF. The canonical blob at `27a08c1` is 56,467 bytes with SHA-256
+  `a681721d6854fd34599118ef4eff816b3d9af4e8f6178810a37b6eb34923be6a`.
 - [_evidence/a1_full_summary.txt](_evidence/a1_full_summary.txt),
   [_evidence/a1_determinism.txt](_evidence/a1_determinism.txt),
   [_evidence/a1_c3_audit.md](_evidence/a1_c3_audit.md).
@@ -122,7 +123,7 @@ No number in the summary is wrong. The fixes are about what is reported (ties), 
   - The sample is the registered one: `random.Random(4242).sample(sorted(wins), 10)` over the 214
     evaluation wins gives [1109, 1033, 1007, 1179, 1102, 1100, 1084, 1070, 1047, 1135], the summary
     order. The audit rows' level, map and length agree with the CSV (lengths rounded).
-  - K3 as registered (more than half of audited wins resting on one exploit) is clear: 0 of 10.
+  - The initial screen recorded 0 of 10 for K3. The Terran-view follow-up below revisits these labels.
   - Method versus rubric (registration lines 250-252): the rubric names three malfunctions (enemy
     units stuck or idle while being killed, pathing failure, opponent not rebuilding an affordable
     early loss). The audit says itself (lines 15-18) that stuck or idle units were not looked for
@@ -144,8 +145,8 @@ No number in the summary is wrong. The fixes are about what is reported (ties), 
     map split (AcropolisLE 23/25 vs Simple64 12/25, Fisher exact two-sided p = 0.0015, post hoc
     and descriptive only) is the signature a map-specific AI weakness would leave, which the
     rubric lists as an exploit. The audit cannot judge that for level 4. It says so itself
-    (last sentence). K3 is formally clear for the batch; it is not evidence that the level 4 wins
-    are strength rather than a map-specific AI behaviour.
+    (last sentence). The sample covers one of the level 4 wins and leaves other map-specific
+    AI behaviour beyond its scope.
   - Gate 8 does not apply (this is the first baseline, registration line 42). The strongest
     registered opponent, level 7, beats the bot 45 of 50 times.
 - A7 Multiple testing: matched. One primary quantity; L* is an intersection-union chain (every level
@@ -244,3 +245,13 @@ strength."
 UNMOVED. Every number and the L* = 4 verdict stand as the dossier gives them. This report adds
 required reporting (ties), record-keeping fixes and banking wording; it changes no number and no
 verdict.
+
+## PR review follow-up (2026-12-03)
+
+The [C3 follow-up](_evidence/a1_c3_audit.md#follow-up-on-the-registered-exploit-rubric-2026-12-03)
+replayed the same seeded sample from the Terran perspective and inspected movement, firing,
+orders and production after losses. Zero of the ten wins were attributed to a single exploit.
+One case, seed 1179, remains unresolved for rebuilding after a late Starport loss under attack.
+Counting that case would yield 1/10, below K3's registered majority threshold. It is the only
+level 4 win in the audit. LEARNINGS and the post-freeze record now list the outright defeats by
+level, and the results record identifies the canonical LF Git checksum.

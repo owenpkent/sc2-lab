@@ -12,7 +12,8 @@ From A1 (350 evaluation games, Terran built-in AI, Linux build 4.9.2): level 4 p
 
 ## Why it loses: what the replays show
 
-From the replay viewer ([scripts/replay_view/](../../scripts/replay_view/)) on the practice games of
+From the [replay viewer at `0afc3fa`](https://github.com/owenpkent/sc2-lab/tree/0afc3fa60000f39d5304760da8070b76f250c856/scripts/replay_view)
+on the practice games of
 2026-12-03 (Hard win, Harder loss, VeryHard loss) and the ten A1 audit wins. These are a handful of
 games read by eye and from the extracted numbers, not a measured rate.
 
@@ -52,9 +53,11 @@ revisit a threshold sweep only after changes 1 to 3.
   tries, never banked. The frameless-window guard allows these ([OPERATIONS.md](../../OPERATIONS.md)).
 - **When version 5 looks better:** a new pre-registered experiment, candidate id A3: version 5
   against version 4 on fresh evaluation seeds at levels 5, 6 and 7 on both A1 maps, games paired by
-  seed, map and level. Primary: the paired difference in win rate per level with an interval, and
-  the new L*. This meets gate 8 (beat the previous best, not only a built-in level). It can reuse
-  the A1 harness; about 2 hours of CPU for a batch the size of A1's top three levels times two bots.
+  seed, map and level. The primary result is the paired difference in win rate per level with an
+  interval. Comparing against the previous best tests gate 8. The trial can reuse the A1 harness.
+  Allow about 2 hours of CPU for a batch the size of A1's top three levels times two bots. Defer a
+  new L* to a ladder evaluation that includes levels 1 to 4 for the same frozen version 5 bot and
+  measures consecutive passes from level 1.
 - **Overfitting check:** development games and the evaluation use disjoint seeds; any map-specific
   rule is reported, and the A1 map split (Simple64 weaker) is watched.
 
