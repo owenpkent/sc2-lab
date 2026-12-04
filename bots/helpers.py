@@ -44,3 +44,32 @@ def wilson_interval(wins: int, games: int, z: float = 1.96) -> tuple[float, floa
     centre = (p + z * z / (2 * games)) / denom
     half = z * math.sqrt(p * (1 - p) / games + z * z / (4 * games * games)) / denom
     return max(0.0, centre - half), min(1.0, centre + half)
+
+
+# Bot version 5 (change 1, economy) decision helpers.
+V5_MAX_BASES = 2
+V5_WORKER_CAP = 44
+V5_EXPAND_SECONDS = 180
+V5_EXPAND_MINERALS = 400
+
+
+def worker_target(townhalls: int, cap: int = V5_WORKER_CAP) -> int:
+    """Probes to hold: 22 per townhall (ready plus pending), capped at 44."""
+    return max(0, min(WORKERS_PER_BASE * townhalls, cap))
+
+
+def gateway_cap(townhalls: int) -> int:
+    """Gateway limit: 3 on one base, 8 once a second townhall exists."""
+    return 8 if townhalls >= 2 else 3
+
+
+def should_expand(game_seconds: float, minerals: int, townhalls: int, pending: int = 0) -> bool:
+    """Take the natural at about 3:00 or with 400 minerals banked, never beyond two bases."""
+    if townhalls + pending >= V5_MAX_BASES:
+        return False
+    return game_seconds >= V5_EXPAND_SECONDS or minerals >= V5_EXPAND_MINERALS
+
+
+def gas_target(townhalls: int, per_base: int = 2) -> int:
+    """Assimilators to hold: two per base."""
+    return max(0, per_base * townhalls)
