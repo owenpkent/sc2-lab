@@ -44,6 +44,21 @@ def parse_learnings(text: str) -> tuple[dict[int, tuple[int, int, float, float]]
     return out, int(bar.group(1)) if bar else 32
 
 
+def parse_map_split(text: str) -> dict[int, list[tuple[str, int, int, float, float]]]:
+    """Finding 1 per-map splits: {level: [(map, wins, games, lo, hi), ...]}, as stated in the text."""
+    start = text.index("### 1.")
+    m = re.search(r"\n### \d+\.", text[start + 5:])
+    body = text[start: start + 5 + m.start()] if m else text[start:]
+    body = re.sub(r"\s+", " ", body)
+    item = r"\w+ \d+/\d+ \[[\d.]+, [\d.]+\]"
+    out: dict[int, list[tuple[str, int, int, float, float]]] = {}
+    for lv, grp in re.findall(rf"level (\d)\b[^()]*?\(({item}(?:, {item})+)\)", body):
+        out.setdefault(int(lv), [
+            (name, int(w), int(n), float(lo), float(hi))
+            for name, w, n, lo, hi in re.findall(r"(\w+) (\d+)/(\d+) \[([\d.]+), ([\d.]+)\]", grp)])
+    return out
+
+
 def mmss_to_s(t: str) -> float | None:
     m = re.fullmatch(r"(\d+):(\d{2})", t.strip())
     return int(m.group(1)) * 60 + int(m.group(2)) if m else None
@@ -91,24 +106,44 @@ def flag_label(flags: list[str]) -> str:
 
 
 # --- human benchmark, same rules as summarize_pvt_batch.py ---
+NAN = float("nan")
+BENCH_KEYS = ["natural_start_t", "natural_complete_t", "workers_3min", "workers_5min", "workers_8min"]
+BENCH_COLUMNS = ["stratum", "status", "observed_race", *BENCH_KEYS]
+
+
 def quartiles(vals: list[float]) -> tuple[float, float, float]:
+    """Inclusive quartiles; an empty group is (nan, nan, nan), drawn as absent with n=0."""
+    if not vals:
+        return NAN, NAN, NAN
     q = statistics.quantiles(vals, n=4, method="inclusive") if len(vals) > 1 else [vals[0]] * 3
     return q[0], statistics.median(vals), q[2]
 
 
 def human_stats(csv_path: Path) -> dict[str, dict[str, tuple[float, float, float, int]]]:
+    """Benchmark quartiles per stratum and metric. Raises ValueError if not the timings format."""
     with csv_path.open(newline="", encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
-    keys = ["natural_start_t", "natural_complete_t", "workers_3min", "workers_5min", "workers_8min"]
+        reader = csv.DictReader(f)
+        missing = [c for c in BENCH_COLUMNS if c not in (reader.fieldnames or [])]
+        if missing:
+            raise ValueError(f"{csv_path.name} is not the PvT timings format, missing columns: {', '.join(missing)}")
+        rows = list(reader)
     out: dict[str, dict] = {}
     for s in ("A", "B"):
         ok = [r for r in rows if r["stratum"] == s and r["status"] == "ok"
               and r.get("observed_race") == "Protoss"]
         out[s] = {}
-        for k in keys:
-            v = [float(r[k]) for r in ok if r[k] != ""]
+        for k in BENCH_KEYS:
+            try:
+                v = [float(r[k]) for r in ok if (r.get(k) or "").strip() != ""]
+            except ValueError as e:
+                raise ValueError(f"{csv_path.name} column {k} has a non-numeric value: {e}") from e
             out[s][k] = (*quartiles(v), len(v))
     return out
+
+
+def csv_row_count(csv_path: Path) -> int:
+    with csv_path.open(newline="", encoding="utf-8") as f:
+        return sum(1 for _ in csv.DictReader(f))
 
 
 def v5_stats(games: dict[int, dict], natural: bool) -> dict[str, tuple[float, float, float, int]]:
@@ -131,7 +166,8 @@ def wilson_center(w: int, n: int) -> float:
     return w / n
 
 
-def draw(learn, bar, games, human, v5off, v5on, out: Path) -> None:
+def draw(learn, bar, games, human, v5off, v5on, out: Path, split=None, bench_label="benchmark CSV") -> None:
+    split = split or {}
     import random
 
     import matplotlib
@@ -170,15 +206,32 @@ def draw(learn, bar, games, human, v5off, v5on, out: Path) -> None:
         col = ACCENT if w >= bar else LOSS
         ax.vlines(i, lo, hi, color=col, lw=5, zorder=3)
         ax.plot([i], [w / n], "o", ms=14, color=col, mec=BG, mew=2, zorder=4)
-        ax.text(i + 0.13, w / n, f"{w}/{n}", color=INK, fontsize=15, fontweight="bold", va="center")
+        if i in split:
+            # pooled label above the interval, per-map markers offset left and right
+            ax.text(i, hi + 0.025, f"{w}/{n}", color=INK, fontsize=15, fontweight="bold",
+                    ha="center", va="bottom")
+            k = len(split[i])
+            for si, (mname, mw, mn, mlo, mhi) in enumerate(split[i]):
+                x = i + (-0.32 if si == 0 else 0.32) if k == 2 else i + (si - (k - 1) / 2) * 0.3
+                mcol = ACCENT if mw / mn >= bar / n else LOSS
+                ax.vlines(x, mlo, mhi, color=mcol, lw=3, alpha=0.8, zorder=3)
+                ax.plot([x], [mw / mn], "D", ms=8, color=mcol, mec=BG, mew=1.5, zorder=4)
+                left = si == 0
+                # Acropolis label above its interval, Simple64 below: clear of neighbours
+                ax.text(x, mhi + 0.015 if left else mlo - 0.015,
+                        f"{mname.replace('LE', '')}\n{mw}/{mn}", color=MUTED, fontsize=12,
+                        ha="center", va="bottom" if left else "top")
+        else:
+            ax.text(i + 0.13, w / n, f"{w}/{n}", color=INK, fontsize=15, fontweight="bold", va="center")
     ax.axhline(bar / games_per, color=WARN, ls="--", lw=2.5, zorder=2)
     ax.text(7.55, bar / games_per + 0.025, f"bar {bar}/{games_per}", color=WARN, fontsize=14,
             ha="right", va="bottom")
     ax.set_xticks(lv, [f"{i}\n{LEVELS[i]}" for i in lv])
     ax.set_xlim(0.5, 7.6)
-    ax.set_ylim(0, 1.08)
+    ax.set_ylim(0, 1.16 if split else 1.08)
     ax.set_ylabel("win rate", fontsize=14)
-    title(gs[0, 0], "Banked: v4 vs built-in Terran (A1)", f"{games_per} games per level, 95% Wilson")
+    note = "".join(f"; map-dependent at level {i}" for i in sorted(split))
+    title(gs[0, 0], "Banked: v4 vs built-in Terran (A1)", f"{games_per} games per level, 95% Wilson{note}")
 
     # ---- panel 2 (top right): grid
     ax = fig.add_subplot(gs[0, 1])
@@ -253,10 +306,12 @@ def draw(learn, bar, games, human, v5off, v5on, out: Path) -> None:
         sc = 1 / 60 if is_t else 1
         for yi, (lab, d, col) in enumerate(series):
             q1, med, q3, n = d[key]
+            if n == 0:
+                continue  # absent group: no mark, n=0 label below
             a.hlines(yi, q1 * sc, q3 * sc, color=col, lw=7, zorder=3)
             a.plot([med * sc], [yi], "o", ms=13, color=col, mec=BG, mew=2, zorder=4)
-        vals = [v * sc for _, d, _ in series for v in d[key][:3]]
-        lo, hi = min(vals), max(vals)
+        vals = [v * sc for _, d, _ in series if d[key][3] > 0 for v in d[key][:3]]
+        lo, hi = (min(vals), max(vals)) if vals else (0.0, 1.0)
         pad = (hi - lo) * 0.1 or 1
         a.set_xlim(lo - pad, hi + pad * 4.5)
         for yi, (lab, d, col) in enumerate(series):
@@ -304,7 +359,7 @@ def draw(learn, bar, games, human, v5off, v5on, out: Path) -> None:
               labelcolor=INK)
     title(gs[1, 1], f"Game length, games {min(games)} to {max(games)}", "One mark per game")
 
-    fig.text(0.05, 0.012, "Sources: LEARNINGS.md finding 1, bot_v5_devgames.md, pvt_timings_2026-12-04.csv. "
+    fig.text(0.05, 0.012, f"Sources: LEARNINGS.md finding 1, bot_v5_devgames.md, {bench_label}. "
              "Generated by scripts/report/results_board.py.", fontsize=13, color=MUTED, va="bottom")
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=100, facecolor=BG)
@@ -326,8 +381,15 @@ def main() -> int:
     if sorted(games) != list(range(37, 74)):
         print("abstain: expected games 37 to 73 in the development log", file=sys.stderr)
         return 2
-    draw(learn, bar, games, human_stats(a.benchmark_csv), v5_stats(games, False),
-         v5_stats(games, True), a.out)
+    try:
+        human = human_stats(a.benchmark_csv)
+        rows = csv_row_count(a.benchmark_csv)
+    except (ValueError, UnicodeDecodeError, csv.Error) as e:
+        print(f"abstain: {e}", file=sys.stderr)
+        return 2
+    draw(learn, bar, games, human, v5_stats(games, False), v5_stats(games, True), a.out,
+         split=parse_map_split(LEARNINGS.read_text(encoding="utf-8")),
+         bench_label=f"{a.benchmark_csv.name} ({rows} rows)")
     print(f"wrote {a.out}")
     return 0
 
