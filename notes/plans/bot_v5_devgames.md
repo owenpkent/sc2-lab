@@ -322,3 +322,112 @@ while Simple64 643 was unchanged by waves alone. Gas plus waves on Simple64 643 
 single 20 supply wave at 8:24 and a 70 supply wave at 11:18. Bot-visible Terran units across the games were Marines, Marauders, Banshees, Medivacs,
 Siege Tanks, Widow Mines, Ravens, Vikings, Liberators, Cyclones and Ghosts. The bot launched a wave
 in every game, and no game crashed.
+
+
+## Economy switches (2026-12-04)
+
+Thirteen CPU-only WSL games tested two new switchable economy changes on branch
+`bot-v5-expand-timing` at commit `a53aff7462ba93a5389db060a9edfd7e4e6327cb` (worktree clean before the
+first game; the bot code was not changed during the batch). Every game was VeryHard Terran with AI
+build RandomBuild, one at a time. The runner seeded the engine, Python and NumPy with the named seed:
+
+```
+python scripts/run_local.py --bot v5 --race terran --difficulty veryhard --build randombuild --map <map> --seed <seed> --v5-flags <flags>
+```
+
+The changes, both off by default: `natural` (class attribute `EARLY_NATURAL`) holds minerals for the
+natural Nexus once the first Gateway is placed, keeping only Probes and Pylons going, until the Nexus
+is placed, a major threat (8 supply) is at home, or 3:00; the Cybernetics Core then comes before more
+Gateways. `third` (`THIRD_BASE`) starts a third Nexus once the natural is ready with 38 Probes and no
+major threat at home, and raises the Probe cap from 44 to 60 while a third Nexus exists. The games ran
+with three known defects of the combat switches that were found in a later review and are not yet
+fixed: home air defense can reset the wave's recorded peak (a wave can stay out past its 25% retreat
+threshold), one harasser at the main can block a recall while a major attack hits the natural, and
+fog-of-war snapshots refresh the enemy-army sighting timer (the wave gate stays high too long). I
+did not check for these in the replays: the replay holds no orders, so a missing retreat cannot be
+told apart from a deliberate stay.
+
+Game 61 is the control: the three combat flags on and both new switches off, Simple64 seed 643. It
+reproduces game 60 in every column below (length 10:50, natural and main fell 10:23 and 10:39, ready
+supply 30/26 and 30/36, pinned 195 (99) seconds, banks, waves, army value lost 8300/475, Zealots +
+Stalkers 31+13), so the new code did not change behaviour with both switches off. Games 62 to 73 are
+the four flag sets on the same three maps and seeds as games 37 to 60, numbered continuing from them.
+
+These are exploratory single games on development seeds, each one a counted try (13 tries here, 73 in
+the log), and they bank nothing. Result: 1 Victory, 12 Defeats, 0 crashes (no game aborted and every
+game has a replay and an extract). The human benchmark (the 200-replay Protoss vs Terran timing
+benchmark, summary of 2026-12-04) has natural Nexus starts at medians of 1:28 to 1:36, Probes at 5:00
+at 40 and at 8:00 at 55 to 56; the Probe counts here are from the replay's worker supply.
+
+The columns of the first table are those of games 37 to 60 (games 61 to 73 use the same definitions).
+The second table adds:
+
+- Natural start / complete: the first time the second Nexus appears (under construction) and the
+  first time its health fraction reaches 0.99, from `compute_timings` helpers in
+  `scripts/replay_view/timings.py` on branch `replay-view-two-player`.
+- Third start: the first time a third Nexus appears at a new position, or "none".
+- Probes at 3:00, 5:00, 8:00 / peak: worker supply of the sample nearest that time, and the maximum;
+  "n/a" where the game ended first.
+- Core / first army unit: first Cybernetics Core, and first Zealot or Stalker, seen in our side.
+- First enemy at a Nexus: the first time a bot-visible Terran army unit (armed or not, excluding
+  Medivacs, Ravens and workers) was within 18 units of one of our Nexuses.
+
+| # | Flags | Map, seed | Result / length | Natural / main fell | Ready supply 6:00, 8:00 (ours / theirs) | Pinned s (air-only) | Gas / minerals banked 6:00, 8:00, 10:00 | Assim. 8:00 | First wave / waves | Army value lost (ours / theirs) | Zealots + Stalkers by 8:00 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 61 | defense + gas + waves | Simple64 643 | Defeat / 10:50 | 10:23 / 10:39 | 30/26, 30/36 | 195 (99) | 648/70, 776/205, 1132/0 | 2 | 5:13@30 / 3 | 8300/475 | 31+13 |
+| 62 | defense + gas + waves + natural | Acropolis 321 | Defeat / 13:32 | 12:20 / 13:26 | 54/20, 70/45 | 96 (0) | 166/90, 314/100, 800/20 | 2 | 5:09@30 / 2 | 14550/3400 | 40+24 |
+| 63 | defense + gas + waves + natural | Simple64 642 | Defeat / 7:32 | 4:19 / 6:47 | 0/24, 0/34 | 191 (0) | 538/55, 666/80, 666/80 | 0 | none / 0 | 2850/750 | 25+2 |
+| 64 | defense + gas + waves + natural | Simple64 643 | Victory / 10:20 | - / - | 42/22, 64/15 | 44 (44) | 652/50, 1042/65, 1544/205 | 2 | 5:13@30 / 2 | 4650/4075 | 48+12 |
+| 65 | defense + gas + waves + third | Acropolis 321 | Defeat / 17:26 | 15:32 / 16:50 | 40/33, 56/56 | 110 (2) | 608/15, 812/50, 76/455 | 2 | 5:02@30 / 5 | 23400/7650 | 34+11 |
+| 66 | defense + gas + waves + third | Simple64 642 | Defeat / 11:24 | 10:17 / 10:53 | 30/30, 44/30 | 104 (0) | 352/275, 34/40, 162/100 | 2 | 5:03@30 / 3 | 10575/3100 | 22+27 |
+| 67 | defense + gas + waves + third | Simple64 643 | Defeat / 11:19 | 10:49 / 11:06 | 30/26, 30/34 | 148 (78) | 648/70, 872/405, 658/35 | 2 | 5:13@30 / 4 | 9100/525 | 29+11 |
+| 68 | defense + gas + waves + natural + third | Acropolis 321 | Defeat / 18:31 | 16:38 / 18:25 | 44/23, 80/54 | 122 (0) | 550/80, 56/1030, 136/755 | 4 | 5:14@30 / 1 | 25075/14075 | 27+25 |
+| 69 | defense + gas + waves + natural + third | Simple64 642 | Defeat / 7:32 | 4:19 / 6:47 | 0/24, 0/34 | 191 (0) | 538/55, 666/80, 666/80 | 0 | none / 0 | 2850/750 | 25+2 |
+| 70 | defense + gas + waves + natural + third | Simple64 643 | Defeat / 11:10 | 6:40 / 10:58 | 10/19, 32/51 | 241 (107) | 682/20, 914/130, 838/230 | 2 | 8:17@32 / 1 | 10600/650 | 40+14 |
+| 71 | natural + third | Acropolis 321 | Defeat / 20:43 | 19:41 / 20:37 | 38/23, 60/54 | 58 (0) | 908/80, 1300/240, 1556/70 | 6 | 5:20@30 / 1 | 25925/6675 | 26+21 |
+| 72 | natural + third | Simple64 642 | Defeat / 7:24 | 4:18 / 5:58 | 0/26, 0/37 | 135 (0) | 542/45, 542/45, 542/45 | 0 | none / 0 | 2600/350 | 19+4 |
+| 73 | natural + third | Simple64 643 | Defeat / 10:01 | 5:25 / 9:26 | 30/27, 6/51 | 254 (211) | 1098/50, 1854/40, 2312/35 | 4 | none / 0 | 3525/0 | 26+2 |
+
+| # | Natural start / complete | Third start | Probes 3:00, 5:00, 8:00 / peak | Core / first army unit | First enemy at a Nexus |
+|---|---|---|---|---|---|
+| 61 | 3:21 / 4:31 | none | 22, 30, 44 / 44 | 1:36 / 1:54 | 4:53 |
+| 62 | 1:30 / 2:40 | none | 27, 44, 44 / 44 | 1:51 / 2:03 | 11:39 |
+| 63 | 1:31 / 2:41 | none | 27, 21, n/a / 39 | 1:51 / 2:04 | 3:33 |
+| 64 | 1:32 / 2:42 | none | 27, 44, 44 / 44 | 1:53 / 2:05 | 4:51 |
+| 65 | 3:17 / 4:27 | 5:50 | 22, 32, 60 / 60 | 1:30 / 1:58 | 9:44 |
+| 66 | 3:23 / 4:33 | none | 22, 32, 44 / 44 | 1:30 / 2:00 | 3:46 |
+| 67 | 3:21 / 4:31 | none | 22, 30, 40 / 44 | 1:36 / 1:54 | 4:53 |
+| 68 | 1:30 / 2:40 | 4:26 | 27, 44, 60 / 60 | 1:51 / 2:03 | 15:47 |
+| 69 | 1:31 / 2:41 | none | 27, 21, n/a / 39 | 1:51 / 2:04 | 3:33 |
+| 70 | 1:32 / 2:42 | 4:41 | 27, 43, 44 / 55 | 1:53 / 2:05 | 4:55 |
+| 71 | 1:30 / 2:40 | 4:26 | 27, 44, 60 / 60 | 1:51 / 2:03 | 19:17 |
+| 72 | 1:31 / 2:41 | none | 27, 20, n/a / 37 | 1:51 / 2:04 | 3:33 |
+| 73 | 1:32 / 2:42 | 4:46 | 27, 41, 23 / 42 | 1:53 / 2:05 | 4:54 |
+
+What each switch did. `natural` started the natural at 1:30 to 1:32 in all nine games that used it
+(2:00 target met, 9 of 9) and completed it at 2:40 to 2:42, against 3:17 to 3:23 and 4:27 to 4:33
+without it. Probes at 3:00 were 27 against 22, and at 5:00 were 44 in games 62, 64, 68 and 71. The
+Core came at 1:51 to 1:53 (1:30 to 1:36 without) and the first Zealot or Stalker at 2:03 to 2:05
+(1:54 to 2:00 without). On Simple64 seed 642 the early natural was lost at 4:19, 4:19 and 4:18 (games
+63, 69, 72), main at 6:47, 6:47 and 5:58, and the games ended at 7:32, 7:32 and 7:24: the first enemy
+army unit reached a Nexus at 3:33, and these were the three shortest games of the batch. Games 63 and
+69 are identical in every column because the third Nexus never triggered in game 69 (Probes 21 at
+5:00, below 38). `third` placed a third Nexus in 5 of the 9 games that used it (games 65, 68, 70, 71
+and 73), at 5:50 without `natural` and at 4:26 to 4:46 with it. Four of them completed it (5:36 to
+7:00), and Probes passed 44 in games 65, 68, 70 and 71 (peaks 60, 60, 55 and 60). In game 73 the
+third was started at 4:46 and never completed, and Probes peaked at 42. In games 66 and 67 Probes
+reached 38 at 5:36 and 6:05 and no third Nexus was placed; I did not determine why. Games 69 and 72
+never reached 38 Probes. On Acropolis seed 321 the games lasted 13:32, 17:26, 18:31 and 20:43 against
+11:55 in game 58, and all were Defeats.
+
+The one Victory is game 64 (`natural`, Simple64 seed 643, the map and seed of the control that lost
+in 10:50). It ended at 10:20 when our army, 90 supply at 10:00 and 98 at the end, destroyed the last
+of the Terran structures: the opponent's second Command Center fell at 9:43, its structure count went
+from 20 at 9:00 to 1 at 10:00 and to 0 at 10:20, and its army was 22 supply at 6:00, 15 at 8:00 and
+2 at 10:00. Both our Nexuses survived. Army value lost was 4650 ours and 4075 theirs; 2 waves left
+home. The opponent's army at 6:00 was 22 against 26 in the control, which is one game and is not
+evidence that `natural` made the difference.
+
+Not measured: why games 66 and 67 placed no third Nexus, whether the three known defects occurred in
+any game, and whether the Nexus-first order caused the early losses on Simple64 seed 642 (the replays
+show the timing, not the cause).
