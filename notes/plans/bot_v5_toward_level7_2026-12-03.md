@@ -1,8 +1,8 @@
 # Plan: bot version 5, toward level 7 (2026-12-03)
 
-Status: proposal, not registered. Written after [LEARNINGS #1](../../experiments/LEARNINGS.md)
-(A1 banked: L* = 4). Target: staircase step 2 in [TODO.md](../../TODO.md), winning at level 7
-(VeryHard) on both A1 maps. Owen has not yet chosen among the options at the end.
+V5 development is active. The proposed A3 evaluation is pending registration. The goal is
+staircase step 2 in [TODO.md](../../TODO.md), winning at level 7 (VeryHard) on both A1 maps.
+The benchmark is A1 at L* = 4 from [LEARNINGS #1](../../experiments/LEARNINGS.md).
 
 ## Where the bot stands
 
@@ -10,7 +10,12 @@ From A1 (350 evaluation games, Terran built-in AI, Linux build 4.9.2): level 4 p
 [0.562, 0.809], level 5 fails at 27/50 [0.404, 0.670], levels 6 and 7 are won 6/50 and 5/50. Level
 4 is map-dependent (AcropolisLE 23/25, Simple64 12/25).
 
-## Why it loses: what the replays show
+The economy changes are merged. The development follow-up adds base defense, recalls deployed waves
+after losing at least 25% of their peak unit count, and opens with one Assimilator until the natural
+is ready. The 44-supply launch threshold and Forge +1 trials are recorded in the
+[development log](bot_v5_devgames.md). The current launch threshold is 30 completed supply.
+
+## Why v4 loses: what the replays show
 
 From the [replay viewer at `0afc3fa`](https://github.com/owenpkent/sc2-lab/tree/0afc3fa60000f39d5304760da8070b76f250c856/scripts/replay_view)
 on the practice games of
@@ -62,7 +67,7 @@ revisit a threshold sweep only after changes 1 to 3.
 - **Overfitting check:** development games and the evaluation use disjoint seeds; any map-specific
   rule is reported, and the A1 map split (Simple64 weaker) is watched.
 
-## Options for Owen
+## Options considered at the start of v5
 
 - **A. Version 5 with changes 1 to 3** (recommended), then A3.
 - **B. A2 threshold sweep first**, as registered, bot otherwise unchanged.

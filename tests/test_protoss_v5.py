@@ -1,4 +1,4 @@
-"""Bot version 5 (change 1) decision helpers and import checks: no StarCraft II needed."""
+"""Offline decision tests for bot version 5."""
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -76,6 +76,7 @@ def v5_bot():
     bot.race = Race.Protoss
     bot.game_data = SimpleNamespace(units={})
     bot._distances_override_functions(0)
+    bot.enemy_units = Units([], bot)
     return bot
 
 
@@ -190,6 +191,34 @@ def test_replaces_assimilator_when_all_gateways_have_morphed(v5_bot):
     probe.stop.assert_called_once_with(queue=True)
 
 
+def test_second_assimilator_waits_for_a_ready_natural(v5_bot):
+    bot = v5_bot
+    main = _unit(bot, UnitTypeId.NEXUS, 1)
+    natural = _unit(bot, UnitTypeId.NEXUS, 2, progress=0.5)
+    natural._proto.pos.x = 25
+    gateway = _unit(bot, UnitTypeId.GATEWAY, 3)
+    assimilator = _unit(bot, UnitTypeId.ASSIMILATOR, 4)
+    free_geyser = _unit(bot, UnitTypeId.VESPENEGEYSER, 5)
+    free_geyser._proto.pos.x = 5
+    probe = SimpleNamespace(build_gas=Mock(), stop=Mock())
+    bot.townhalls = Units([main, natural], bot)
+    bot.structures = Units([main, natural, gateway, assimilator], bot)
+    bot.gas_buildings = Units([assimilator], bot)
+    bot.vespene_geyser = Units([free_geyser], bot)
+    bot.already_pending = Mock(return_value=0)
+    bot.can_afford = Mock(return_value=True)
+    bot._pick_builder = Mock(return_value=probe)
+
+    asyncio.run(bot.build_gas())
+
+    bot._pick_builder.assert_not_called()
+    natural._proto.build_progress = 1
+
+    asyncio.run(bot.build_gas())
+
+    probe.build_gas.assert_called_once_with(free_geyser)
+
+
 @pytest.mark.parametrize("pending", [0, 1])
 def test_rebuilds_cybernetics_core_at_warpgate_cap(v5_bot, pending):
     bot = v5_bot
@@ -269,3 +298,175 @@ def test_unfinished_warp_in_does_not_release_a_wave(v5_bot):
     assert bot._wave_tags == bot.units.tags
     for unit in bot.units:
         unit.attack.assert_called_once_with(target)
+
+
+def test_ready_units_defend_natural_while_nexus_is_under_construction(v5_bot):
+    bot = v5_bot
+    bot.game_info = SimpleNamespace(
+        player_start_location=Point2((0, 0)),
+        map_center=Point2((50, 0)),
+        start_locations=[Point2((100, 0))],
+    )
+    main = _unit(bot, UnitTypeId.NEXUS, 1)
+    natural = _unit(bot, UnitTypeId.NEXUS, 2, progress=0.5)
+    natural._proto.pos.x = 25
+    bot.townhalls = Units([main, natural], bot)
+    marine = _unit(bot, UnitTypeId.MARINE, 3)
+    marine._proto.pos.x = 35
+    marine.can_attack_ground = True
+    scv = _unit(bot, UnitTypeId.SCV, 4)
+    scv._proto.pos.x = 5
+    scv.can_attack_ground = True
+    bot.enemy_units = Units([marine, scv], bot)
+
+    ready = _unit(bot, UnitTypeId.ZEALOT, 5)
+    warping = _unit(bot, UnitTypeId.STALKER, 6, progress=0.5)
+    bot.units = Units([ready, warping], bot)
+    for unit in bot.units:
+        unit.attack = Mock()
+    bot._wave_tags = {ready.tag}
+    bot.expand = AsyncMock(return_value=True)
+    for action in (
+        "train_workers", "build_pylons", "build_gas", "build_infrastructure",
+        "research_warpgate", "train_army",
+    ):
+        setattr(bot, action, AsyncMock())
+
+    asyncio.run(bot.on_step(1))
+
+    assert bot._defense_base is natural
+    bot.expand.assert_not_awaited()
+    bot.train_army.assert_awaited_once()
+    ready.attack.assert_called_once_with(Point2((19, 0)))
+    warping.attack.assert_not_called()
+    assert not bot._wave_tags
+
+
+@pytest.mark.parametrize("losses,retreat", [(3, False), (4, True)])
+def test_attack_wave_retreats_after_losing_quarter_of_deployed_units(v5_bot, losses, retreat):
+    bot = v5_bot
+    rally = Point2((0, 0))
+    target = Point2((100, 100))
+    wave = [_unit(bot, UnitTypeId.ZEALOT, tag) for tag in range(1, 17)]
+    bot.units = Units(wave, bot)
+    bot.rally_point = lambda: rally
+    bot.attack_target = Mock(return_value=target)
+    for unit in wave:
+        unit.attack = Mock()
+        unit.move = Mock()
+
+    asyncio.run(bot.attack())
+
+    assert bot._wave_tags == bot.units.tags
+    assert bot._wave_peak == 16
+    for unit in wave:
+        unit.attack.assert_called_once_with(target)
+        unit.attack.reset_mock()
+
+    survivors = wave[losses:]
+    bot.units = Units(survivors, bot)
+    asyncio.run(bot.attack())
+
+    if retreat:
+        assert not bot._wave_tags
+        assert bot._wave_peak == 0
+        for unit in survivors:
+            unit.move.assert_called_once_with(rally)
+            unit.attack.assert_not_called()
+    else:
+        assert bot._wave_tags == bot.units.tags
+        assert bot._wave_peak == 16
+        for unit in survivors:
+            unit.move.assert_not_called()
+            unit.attack.assert_called_once_with(target)
+
+
+def _retreated_survivors(bot, rally, target, count=15):
+    """A 20-Zealot wave loses five units and retreats; return the survivors, all near the rally."""
+    wave = [_unit(bot, UnitTypeId.ZEALOT, tag) for tag in range(1, 21)]
+    for unit in wave:
+        unit.attack = Mock()
+        unit.move = Mock()
+    bot.units = Units(wave, bot)
+    bot.rally_point = lambda: rally
+    bot.attack_target = Mock(return_value=target)
+    asyncio.run(bot.attack())
+    assert bot._wave_peak == 20
+    survivors = wave[20 - count:]
+    for unit in survivors:
+        unit.attack.reset_mock()
+        unit.move.reset_mock()
+        unit._proto.pos.x = 8  # within HOME_RADIUS (20) but beyond RALLY_SLACK (5)
+        unit._proto.orders.add(ability_id=AbilityId.MOVE_MOVE.value)  # still moving: not idle
+    bot.units = Units(survivors, bot)
+    asyncio.run(bot.attack())
+    assert not bot._wave_tags
+    assert bot._retreat_tags == {unit.tag for unit in survivors}
+    for unit in survivors:
+        unit.move.assert_called_once_with(rally)
+        unit.attack.reset_mock()
+        unit.move.reset_mock()
+    return survivors
+
+
+def test_retreating_units_do_not_relaunch_until_regrouped(v5_bot):
+    bot = v5_bot
+    rally = Point2((0, 0))
+    target = Point2((100, 100))
+    survivors = _retreated_survivors(bot, rally, target)  # 30 supply, inside HOME_RADIUS
+
+    asyncio.run(bot.attack())  # still moving, 8 from the rally
+    assert not bot._wave_tags
+    for unit in survivors:
+        unit.attack.assert_not_called()
+
+    for unit in survivors:
+        unit._proto.pos.x = 3  # within RALLY_SLACK
+    asyncio.run(bot.attack())
+    assert not bot._retreat_tags
+    assert bot._wave_tags == {unit.tag for unit in survivors}
+    for unit in survivors:
+        unit.attack.assert_called_once_with(target)
+
+
+def test_idle_retreating_units_within_home_radius_count_again(v5_bot):
+    bot = v5_bot
+    rally = Point2((0, 0))
+    target = Point2((100, 100))
+    survivors = _retreated_survivors(bot, rally, target)
+
+    for unit in survivors:
+        del unit._proto.orders[:]  # idle at 8, e.g. blocked from a crowded rally point
+    asyncio.run(bot.attack())
+
+    assert not bot._retreat_tags
+    for unit in survivors:
+        unit.attack.assert_called_once_with(target)
+
+
+def test_idle_retreating_units_beyond_home_radius_are_sent_back(v5_bot):
+    bot = v5_bot
+    rally = Point2((0, 0))
+    survivors = _retreated_survivors(bot, rally, Point2((100, 100)))
+
+    for unit in survivors:
+        unit._proto.pos.x = 30
+        del unit._proto.orders[:]
+    asyncio.run(bot.attack())
+
+    assert bot._retreat_tags == {unit.tag for unit in survivors}
+    for unit in survivors:
+        unit.move.assert_called_once_with(rally)
+        unit.attack.assert_not_called()
+
+
+def test_defense_clears_the_retreat_set(v5_bot):
+    bot = v5_bot
+    survivors = _retreated_survivors(bot, Point2((0, 0)), Point2((100, 100)))
+    bot._defense_base = object()
+
+    asyncio.run(bot.attack())
+
+    assert not bot._retreat_tags
+    for unit in survivors:
+        unit.attack.assert_called_once_with(Point2((0, 0)))

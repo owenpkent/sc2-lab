@@ -1,5 +1,15 @@
 # PHASE_STATE archive
 
+## Rotated 2026-12-03 (v5 combat development, at a7e9696)
+
+**V5 economy in development (2026-12-03).** Nine seeded CPU-only WSL games across Hard, Harder
+and VeryHard on both maps produced seven wins. With the worker-cap fix, three follow-ups stayed
+on one base and peaked at 22 Probes. Three expanded and peaked at 44. Both caps held with queued
+Probes included, and both VeryHard follow-ups won.
+Replay playback confirmed Gateway morphs and warp-ins. Next is the attack and defense change
+under the [v5 plan](notes/plans/bot_v5_toward_level7_2026-12-03.md). See the
+[development log](notes/plans/bot_v5_devgames.md) for the exploratory results.
+
 ## Rotated 2026-12-03 (A1 banked and v5 economy in development, at 4b52bad)
 
 Two frames are drafted, harnessed and through a pre-run adversary pass (both PASS_WITH_FIXES, fixes
