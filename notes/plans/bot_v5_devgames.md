@@ -56,3 +56,11 @@ column uses SC2's worker-supply statistic. Every replay showed both morphs and c
 For example, game 6 showed its first morph at 4:06 and the first Zealot finishing its warp-in at
 4:19. In game 10, the first morph was at 4:09 and a Stalker finished warping in at 4:12. Games 2
 to 4 were the seeded baseline. Game 1 had no explicit seed.
+
+## Economy review follow-up
+
+PR 13's review fixes came after the games above. V5 now reserves minerals for a due Nexus and
+briefly resumes normal spending if it cannot place the expansion. It can replace gas and rebuild
+a Cybernetics Core with Warpgates as its production structures. Warp orders share one ability
+query per step, and only completed units count toward an attack wave. These paths were checked
+offline.

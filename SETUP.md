@@ -48,13 +48,14 @@ On this PC the game is installed only inside WSL, so run games there (section 6)
 PowerShell, where python-sc2 stops with "SC2 installation not found". From Windows, one line:
 
 ```
-wsl -- bash -lc 'cd ~/src/sc2-lab && SC2PATH=$HOME/StarCraftII SC2_WSL_DETECT=0 .venv/bin/python scripts/run_local.py --bot v5 --race terran --difficulty hard --map AcropolisLE'
+wsl --exec bash -lc 'cd ~/src/sc2-lab && SC2PATH=$HOME/StarCraftII SC2_WSL_DETECT=0 .venv/bin/python scripts/run_local.py --bot v5 --race terran --difficulty hard --map AcropolisLE --seed 102'
 ```
 
 `--bot` picks `v4` (default, the frozen A1 bot) or `v5` (development).
 
-Replays are saved to `replays/` (gitignored). Run one game at a time. Only play games when the
-pre-registration for the batch is committed.
+Replays are saved to `replays/` (gitignored). Run one game at a time. For v5 development use
+an explicit seed from 0 to 999, excluding 1 and 999. Before playing an evaluation batch, commit
+its pre-registration.
 
 ## 5. AI Arena
 
