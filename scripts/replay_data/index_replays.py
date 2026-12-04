@@ -24,6 +24,9 @@ from collections import Counter, defaultdict
 from multiprocessing import Pool
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pathguard import refuse_alias  # noqa: E402
+
 HEADER = ["replay", "pack", "unplugged_split", "version", "map", "duration",
           "race1", "mmr1", "apm1", "result1", "race2", "mmr2", "apm2", "result2"]
 
@@ -116,6 +119,7 @@ def write_index(out, rows):
 def main():
     root, lists, version, out = (Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3],
                                  Path(sys.argv[4]))
+    refuse_alias(out, lists, what="split lists")
     t0 = time.time()
     pack_of = load_pack_of(root)
     split = load_split(lists, version)

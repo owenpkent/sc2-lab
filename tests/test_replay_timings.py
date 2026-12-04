@@ -195,3 +195,89 @@ def test_cli_abstains_on_legacy(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr("sys.argv", ["timings.py", str(p)])
     assert tm.main() == 2
     assert "abstain" in capsys.readouterr().err
+
+
+def _jsonl(path, meta, frames, end):
+    path.write_text("\n".join(json.dumps(r) for r in [meta, *frames, end]) + "\n", encoding="utf-8")
+
+
+def _stats_only_export(tmp_path):
+    meta, frames, end = _game()
+    meta["stats_only"] = True
+    for fr in frames:
+        fr["units"] = []
+    p = tmp_path / "s.jsonl"
+    _jsonl(p, meta, frames, end)
+    return p
+
+
+def test_column_order_is_fixed_for_both_append_orders(tmp_path, monkeypatch):
+    full = tmp_path / "f.jsonl"
+    _jsonl(full, *_game())
+    stats_only = _stats_only_export(tmp_path)
+    for name, order in (("a.csv", (stats_only, full)), ("b.csv", (full, stats_only))):
+        out = tmp_path / name
+        for p in order:
+            monkeypatch.setattr("sys.argv", ["timings.py", str(p), "--csv", str(out)])
+            assert tm.main() == 0
+        rows = list(csv.DictReader(out.open(encoding="utf-8")))
+        assert list(rows[0]) == tm.CSV_HEAD
+        by = {("stats" if "unit rows" in r["missing"] else "full"): r for r in rows}
+        assert by["full"]["contact_army_t"] == "220" and by["full"]["army_at_contact_any"] == "10"
+        assert by["full"]["contact_army_type"] == "MARINE"
+        assert by["stats"]["contact_army_t"] == "" and by["stats"]["contact_army_type"] == ""
+    for p in (full, stats_only):
+        meta, frames, end = render.load_jsonl(p)
+        assert list(tm.compute_timings(meta, frames, end)) == tm.METRICS
+
+
+def test_misaligned_existing_header_is_refused(tmp_path, monkeypatch, capsys):
+    full = tmp_path / "f.jsonl"
+    _jsonl(full, *_game())
+    out = tmp_path / "o.csv"
+    out.write_text("replay,map\nx,y\n", encoding="utf-8")
+    monkeypatch.setattr("sys.argv", ["timings.py", str(full), "--csv", str(out)])
+    assert tm.main() == 2 and "header differs" in capsys.readouterr().err
+    assert out.read_text(encoding="utf-8") == "replay,map\nx,y\n"
+
+
+def _row_of(meta, frames, end):
+    head, row = tm.csv_row(meta, end, tm.compute_timings(meta, frames, end))
+    return dict(zip(head, row))
+
+
+def test_result_column_is_validated():
+    meta, frames, end = _game()
+    meta["result"] = "Victory"
+    r = _row_of(meta, frames, end)
+    assert r["result"] == "Victory" and r["result_reason"] == ""
+    assert r["observed_result"] == "Victory"
+    meta["result"] = "Defeat"  # header disagrees with the terminal observation
+    r = _row_of(meta, frames, end)
+    assert r["result"] == "" and "conflict" in r["result_reason"]
+    assert r["observed_result"] == "Victory"
+    meta, frames, end = _game()
+    meta["result"] = "Victory"
+    end["truncated"] = True  # a truncated end record carrying a result
+    r = _row_of(meta, frames, end)
+    assert r["result"] == "" and r["result_reason"] == "truncated end record"
+    assert r["observed_result"] == "Victory"
+    meta, frames, end = _game()
+    meta["result"] = "Victory"
+    meta["game_duration_loops"] = end["loop"] + 30  # observation ends a little before the header
+    r = _row_of(meta, frames, end)
+    assert r["result"] == "Victory" and r["end_shortfall_loops"] == 30
+    meta["game_duration_loops"] = end["loop"] + 7000  # no loop rule: the shortfall is audit only
+    r = _row_of(meta, frames, end)
+    assert r["result"] == "Victory" and r["end_shortfall_loops"] == 7000
+    meta, frames, end = _game()
+    meta["result"] = "Victory"
+    assert _row_of(meta, frames, end)["result"] == "Victory"
+    meta.pop("result")
+    r = _row_of(meta, frames, end)
+    assert r["result"] == "" and r["result_reason"] == "no header result"
+    meta, frames, end = _game()
+    meta["result"] = "Victory"
+    end.pop("observed_result")
+    r = _row_of(meta, frames, end)
+    assert r["result"] == "" and r["result_reason"] == "no observation result"

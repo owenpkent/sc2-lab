@@ -32,15 +32,15 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "replay_view"))
+sys.path.insert(0, str(HERE))
 import render  # noqa: E402
 import timings  # noqa: E402
+from pathguard import refuse_alias  # noqa: E402
 
-TIMING_COLS = ["workers_3min", "workers_5min", "workers_8min", "peak_workers", "army_4min",
-               "army_5min", "army_6min", "natural_start_t", "natural_complete_t", "second_gas_t",
-               "contact_any_t", "army_at_contact_any", "contact_army_t", "army_at_contact_army",
-               "contact_army_type"]
+TIMING_COLS = list(timings.METRICS)
 COLUMNS = (["stratum", "replay", "map", "protoss_result", "protoss_mmr", "terran_mmr",
-            "game_length_s", "status", "error", "extract_s", "jsonl_bytes", "observed_race"]
+            "game_length_s", "status", "error", "extract_s", "jsonl_bytes", "observed_race",
+            "result", "result_reason", "observed_result", "end_shortfall_loops"]
            + TIMING_COLS + ["missing"])
 SAMPLE_COLUMNS = ["stratum", "replay", "map", "protoss_mmr", "terran_mmr", "protoss_player_id",
                   "protoss_result", "duration"]
@@ -113,6 +113,10 @@ def fill_from_export(row: dict, jsonl: Path) -> None:
     meta, frames, end = render.load_jsonl(jsonl)
     tim = timings.compute_timings(meta, frames, end)
     row["observed_race"] = timings._race(meta) or ""
+    result, note = timings.benchmark_result(meta, end)
+    row["end_shortfall_loops"] = timings._fmt(timings.end_shortfall(meta, end))
+    row["result"], row["result_reason"] = result or "", note or ""
+    row["observed_result"] = (end or {}).get("observed_result") or ""
     row["game_length_s"] = (end or {}).get("t", frames[-1]["t"])
     row["jsonl_bytes"] = jsonl.stat().st_size
     for k in TIMING_COLS:
@@ -232,6 +236,7 @@ def main() -> int:
     if not os.environ.get("SC2PATH"):
         print("abstain: SC2PATH is not set", file=sys.stderr)
         return 2
+    refuse_alias(a.timings_csv, a.sample, what="sample")
     sample = load_sample(a.sample)[:a.limit]
     a.out_dir.mkdir(parents=True, exist_ok=True)
     lock = a.out_dir / ".batch.lock"

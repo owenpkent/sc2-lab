@@ -46,6 +46,12 @@ GAS = {
 WORKER_MINUTES = (3, 5, 8)
 ARMY_MINUTES = (4, 5, 6)
 SELF = render.SELF
+# One ordered metric list: every header, row and dict of compute_timings follows it.
+METRICS = ["workers_3min", "workers_5min", "workers_8min", "peak_workers", "army_4min", "army_5min",
+           "army_6min", "natural_start_t", "natural_complete_t", "second_gas_t", "contact_any_t",
+           "army_at_contact_any", "contact_army_t", "army_at_contact_army", "contact_army_type"]
+CSV_HEAD = (["replay", "map", "player_id", "race", "result", "result_reason", "observed_result",
+             "end_shortfall_loops"] + METRICS + ["missing"])
 
 
 def _fmt(v):
@@ -89,7 +95,13 @@ def _nth_by_start(seen, n):
 
 
 def compute_timings(meta: dict, frames: list[dict], end: dict | None) -> dict:
-    """{name: {"value": v, "reason": None}} or {"value": None, "reason": text} for every metric."""
+    """{name: {"value": v, "reason": None}} or {"value": None, "reason": text} for every metric, always
+    in METRICS order whatever the export carries."""
+    raw = _compute(meta, frames, end)
+    return {n: raw[n] for n in METRICS}
+
+
+def _compute(meta: dict, frames: list[dict], end: dict | None) -> dict:
     out: dict = {}
 
     def put(name, value, reason=None):
@@ -181,16 +193,53 @@ def table(meta: dict, tim: dict) -> str:
     return "\n".join(f"{k:<{w}}  {v}" for k, v in rows)
 
 
+def benchmark_result(meta: dict, end: dict | None) -> tuple[str | None, str | None]:
+    """(result, reason) for the benchmark CSV. Two-source agreement, no loop tolerance: valid only
+    when the end record exists and is not flagged truncated, the terminal observation carries a
+    result, the header carries one, and the two are equal. Otherwise None with the reason. Human
+    replays often end their observation a few dozen loops before the header duration, so
+    render.is_complete (the viewer's conservative check) is not used here; the shortfall is
+    reported in the end_shortfall_loops column instead."""
+    if not end:
+        return None, "no end record"
+    if end.get("truncated", False):
+        return None, "truncated end record"
+    observed, declared = end.get("observed_result"), meta.get("result")
+    if not observed:
+        return None, "no observation result"
+    if not declared:
+        return None, "no header result"
+    if observed != declared:
+        return None, f"conflict: observation {observed}, header {declared}"
+    return observed, None
+
+
+def end_shortfall(meta: dict, end: dict | None):
+    """Header duration minus the end record's loop (audit value), or None when either is missing."""
+    dur, loop = meta.get("game_duration_loops"), (end or {}).get("loop")
+    return dur - loop if dur is not None and loop is not None else None
+
+
 def csv_row(meta: dict, end: dict | None, tim: dict) -> tuple[list[str], list]:
-    head = ["replay", "map", "player_id", "race", "observed_result"] + list(tim) + ["missing"]
-    missing = "; ".join(f"{k}: {d['reason']}" for k, d in tim.items() if d["value"] is None)
+    """(header, row). `result` is the validated result (benchmark_result), empty with the reason in
+    `result_reason` when the end record is truncated or a source is missing or they conflict;
+    `observed_result` is the raw terminal observation, kept as audit evidence only."""
+    result, note = benchmark_result(meta, end)
+    missing = "; ".join(f"{k}: {tim[k]['reason']}" for k in METRICS if tim[k]["value"] is None)
     row = [meta.get("replay", ""), meta.get("map_name", ""), meta.get("player_id"), _race(meta) or "",
-           (end or {}).get("observed_result") or ""] + [_fmt(d["value"]) for d in tim.values()] + [missing]
-    return head, row
+           result or "", note or "", (end or {}).get("observed_result") or "",
+           _fmt(end_shortfall(meta, end))] + [_fmt(tim[k]["value"]) for k in METRICS] + [missing]
+    return list(CSV_HEAD), row
 
 
 def write_csv(path: Path, head: list[str], row: list) -> None:
     new = not path.is_file() or path.stat().st_size == 0
+    if not new:
+        with path.open(newline="", encoding="utf-8") as f:
+            old = next(csv.reader(f), [])
+        if old != head:
+            raise ValueError(f"{path.name}: header differs from the current column order; "
+                             "refusing to append misaligned values")
     with path.open("a", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         if new:
@@ -211,7 +260,11 @@ def main() -> int:
     tim = compute_timings(meta, frames, end)
     print(table(meta, tim))
     if a.csv:
-        write_csv(a.csv, *csv_row(meta, end, tim))
+        try:
+            write_csv(a.csv, *csv_row(meta, end, tim))
+        except ValueError as e:
+            print(f"abstain: {e}", file=sys.stderr)
+            return 2
     return 0
 
 

@@ -37,12 +37,12 @@ def sample_frames(frames: list[dict], every_s: float = SAMPLE_S) -> list[dict]:
     return out
 
 
-def encode_units(sampled: list[dict], theirs: list[dict] | None = None) -> dict:
+def encode_units(sampled: list[dict], theirs: list[dict] | None = None, unseen_fn=None) -> dict:
     """Type table, neutral units once (with first and last sample index seen) and per-sample runs."""
     types: dict[str, int] = {}
     table: list[list] = []
     neutral: dict[tuple, list] = {}
-    own, enemy, their = [], [], []
+    own, enemy, their, their_hidden = [], [], [], []
 
     def tid(name, radius, structure):
         if name not in types:
@@ -67,18 +67,21 @@ def encode_units(sampled: list[dict], theirs: list[dict] | None = None) -> dict:
             run += [tid(name, r, struct), round(x * 10), round(y * 10)]
         own.append(o)
         enemy.append(e)
-        t = []
+        t, hid = [], []
         if theirs is not None:  # the opponent's own units (alliance 1 in its export); nothing else is used
-            for al, name, x, y, r, struct, _hp in theirs[i]["units"]:
-                if al == 1 and name not in SKIP:
-                    t += [tid(name, r, struct), round(x * 10), round(y * 10)]
+            rows = [u for u in theirs[i]["units"] if u[0] == 1 and u[1] not in SKIP]
+            hidden = unseen_fn(fr, rows) if unseen_fn else rows
+            for run, group in ((t, rows), (hid, hidden)):
+                for _al, name, x, y, r, struct, _hp in group:
+                    run += [tid(name, r, struct), round(x * 10), round(y * 10)]
         their.append(t)
+        their_hidden.append(hid)
     return {"types": table, "neutral": list(neutral.values()), "own": own, "enemy": enemy,
-            "their": their}
+            "their": their, "their_hidden": their_hidden}
 
 
 def build_data(meta, sampled, stats, matchup, graphs, has_opp, caption, theirs=None, legend=(),
-               not_extracted="") -> dict:
+               not_extracted="", unseen_fn=None) -> dict:
     x0, y0, x1, y1 = meta.get("playable_area") or [0, 0, *meta["map_size"]]
     data = {
         "title": meta.get("map_name", ""),
@@ -86,6 +89,7 @@ def build_data(meta, sampled, stats, matchup, graphs, has_opp, caption, theirs=N
         "result": stats["result"] or ("partial capture, no result" if not stats["complete"]
                                       else "result not available"),
         "length": stats["length_s"],
+        "complete": bool(stats["complete"]),
         "replay": meta.get("replay", ""),
         "area": [x0, y0, max(x1 - x0, y1 - y0)],
         "t": [fr["t"] for fr in sampled],
@@ -96,20 +100,25 @@ def build_data(meta, sampled, stats, matchup, graphs, has_opp, caption, theirs=N
         "legend": list(legend),
         "their_note": not_extracted,
     }
-    data.update(encode_units(sampled, theirs))
+    data.update(encode_units(sampled, theirs, unseen_fn))
     return data
 
 
 def write_page(out: Path, meta: dict, frames: list[dict], stats: dict, matchup: str, graph_data_fn,
                opp_frames: list[dict] | None, caption: str, opp_units: bool = False, align_fn=None,
-               legend=(), not_extracted: str = "their units not extracted", unit_orders=None) -> Path:
+               legend=(), not_extracted: str = "their units not extracted", unit_orders=None,
+               unseen_fn=None) -> Path:
     """Write the page and return its path. graph_data_fn is render.graph_data, align_fn is
-    render.align_opponent (used when the opponent export carries units)."""
+    render.exact_opponent (same-loop opponent frames, or None: then no unit overlay), unseen_fn is
+    render.unseen_rows (opponent rows the bot did not see, the only ones drawn on the map)."""
     sampled = sample_frames(frames)
     graphs = graph_data_fn(sampled, opp_frames)
-    theirs = align_fn(sampled, opp_frames) if opp_units else None
+    theirs = align_fn(sampled, opp_frames) if opp_units and align_fn else None
+    if opp_units and theirs is None:
+        not_extracted = ("their units not drawn: the two exports were sampled at different loops, "
+                         "re-extract with the same --every-loops")
     data = build_data(meta, sampled, stats, matchup, graphs, opp_frames is not None, caption, theirs,
-                      legend, not_extracted)
+                      legend, not_extracted, unseen_fn)
     data["order_own"], data["order_their"] = unit_orders or ([], [])
     blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
     html = (TEMPLATE.replace("/*TOKENS*/", tokens_css()).replace("/*DATA*/", blob)
@@ -224,7 +233,7 @@ function fmtNum(v) { return v === null || v === undefined ? "n/a" : (Math.abs(v)
 
 document.getElementById("h-title").textContent = D.title;
 const meta = document.getElementById("h-meta");
-[["Matchup", D.matchup], ["Result (our bot)", D.result], ["Game length", fmt(D.length)], ["Replay", D.replay]].forEach(function (kv) {
+[["Matchup", D.matchup], ["Result (our bot)", D.result], [D.complete ? "Game length" : "Captured up to", fmt(D.length)], ["Replay", D.replay]].forEach(function (kv) {
   const s = document.createElement("span");
   s.append(kv[0] + ": ");
   const b = document.createElement("b");
@@ -283,7 +292,7 @@ function drawMap() {
   }
   if (D.has_their_units) {
     mctx.globalAlpha = 0.55;
-    drawRun(D.their[idx], C.enemy, "#ff9f43");
+    drawRun(D.their_hidden[idx], C.enemy, "#ff9f43");
     mctx.globalAlpha = 1;
   }
   drawRun(D.enemy[idx], C.enemy, "#ff9f43");

@@ -20,7 +20,7 @@ def _sample(n):
 
 def _write_export(path, race="Protoss"):
     meta = {"type": "meta", "replay": "r", "map_name": "M", "schema": 2, "player_id": 1,
-            "players": [{"id": 1, "race": race}], "every_loops": 11}
+            "players": [{"id": 1, "race": race}], "every_loops": 11, "result": "Victory"}
     frames = [{"type": "frame", "loop": int(t * 22.4), "t": float(t),
                "units": [[1, "NEXUS", 25.0, 25.0, 2.7, True, 1.0]],
                "stats": {"food_workers": 12 + t // 10, "food_army": 0, "food_used": 12}}
@@ -142,3 +142,26 @@ def test_stop_on_low_disk(tmp_path):
         rb.run_batch(_sample(2), tmp_path / "rep", tmp_path / "out", tmp_path / "t.csv", fake,
                      log=lambda m: None, free_fn=lambda: 5.0)
     assert fake.calls == []
+
+
+def test_validated_result_columns_and_fixed_metric_order(tmp_path):
+    _run(tmp_path, _sample(1), Fake())
+    r = _rows(tmp_path)[0]
+    assert r["result"] == "Victory" and r["result_reason"] == ""
+    assert r["observed_result"] == "Victory"
+    assert rb.TIMING_COLS == rb.timings.METRICS
+
+
+def test_timings_csv_aliasing_the_sample_is_refused(tmp_path, monkeypatch):
+    sample = tmp_path / "s.csv"
+    with sample.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=rb.SAMPLE_COLUMNS)
+        w.writeheader()
+        w.writerows(_sample(2))
+    before = sample.read_bytes()
+    monkeypatch.setenv("SC2PATH", str(tmp_path))
+    monkeypatch.setattr("sys.argv", ["r", str(sample), str(tmp_path / "rep"), str(tmp_path / "out"),
+                                     str(sample)])
+    with pytest.raises(SystemExit, match="same file"):
+        rb.main()
+    assert sample.read_bytes() == before

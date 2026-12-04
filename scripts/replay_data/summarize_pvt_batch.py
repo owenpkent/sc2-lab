@@ -2,7 +2,8 @@
 
 Usage: python3 scripts/replay_data/summarize_pvt_batch.py <pvt_timings.csv> <out.md> [--veryhard-timings FILE]
 
-Per stratum (never pooled), and for Protoss wins and losses separately: games, the median and
+Per stratum (never pooled), and for Protoss wins and losses (validated result, rows without one in
+their own column) separately: games, the median and
 interquartile range (inclusive quartiles) of every metric, and how many games each statistic rests
 on. A game that failed to play, that ended before a milestone or that never expanded is counted
 (the n of n_total in each cell), never dropped silently. v5 values are copied from the development
@@ -18,6 +19,9 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pathguard import refuse_alias  # noqa: E402
+
 METRICS = [
     ("workers_3min", "Workers at 3:00", "n"), ("workers_5min", "Workers at 5:00", "n"),
     ("workers_8min", "Workers at 8:00", "n"), ("peak_workers", "Peak workers", "n"),
@@ -29,7 +33,16 @@ METRICS = [
     ("contact_army_t", "First enemy army unit seen", "t"),
     ("army_at_contact_army", "Own army supply then", "n"),
 ]
-GROUPS = [("All results", None), ("Protoss wins", "Win"), ("Protoss losses", "Loss")]
+GROUPS = [("All results", None), ("Protoss wins", "Win"), ("Protoss losses", "Loss"),
+          ("No valid result", "none")]
+# The wins and losses split uses the validated `result` column of the timings CSV (terminal
+# observation, complete capture, no conflict with the header), never the raw or indexed result.
+VALID = {"Victory": "Win", "Defeat": "Loss"}
+
+
+def valid_result(r: dict) -> str:
+    """Win, Loss or none (no validated result for this row, including failed games)."""
+    return VALID.get(r.get("result") or "", "none")
 
 # v5 development games 11 to 16 (log on branch bot-v5-validation): Nexus start and ready, Probes.
 V5_GAMES = [
@@ -67,7 +80,7 @@ def stat(values: list[float], total: int, kind: str) -> str:
 def table(rows: list[dict]) -> list[str]:
     cols = []
     for _, res in GROUPS:
-        g = [r for r in rows if res is None or r["protoss_result"] == res]
+        g = [r for r in rows if res is None or valid_result(r) == res]
         cols.append([r for r in g if r["status"] == "ok"])
     head = "| Metric | " + " | ".join(f"{n} (n={len(c)})" for (n, _), c in zip(GROUPS, cols)) + " |"
     out = [head, "|---|" + "---|" * len(GROUPS)]
@@ -124,11 +137,19 @@ def summary(rows: list[dict], veryhard_path: Path | None = None) -> str:
         rs = [r for r in rows if r["stratum"] == s]
         res = Counter(r["protoss_result"] for r in rs)
         failed = [r for r in rs if r["status"] != "ok"]
+        nores = [r for r in rs if r["status"] == "ok" and valid_result(r) == "none"]
         notp = [r for r in rs if r["status"] == "ok" and r["observed_race"] != "Protoss"]
         out += [f"## Stratum {s}", "",
                 f"{len(rs)} sampled, {len(rs) - len(failed)} played, {len(failed)} failed. Protoss "
                 f"results in the sample: {res['Win']} wins, {res['Loss']} losses, "
                 f"{len(rs) - res['Win'] - res['Loss']} other. Observed player not Protoss: {len(notp)}.",
+                "", f"Validated results among the {len(rs) - len(failed)} played: "
+                f"{sum(valid_result(r) == 'Win' for r in rs if r['status'] == 'ok')} wins, "
+                f"{sum(valid_result(r) == 'Loss' for r in rs if r['status'] == 'ok')} losses, "
+                f"{len(nores)} without a valid result"
+                + (" (" + "; ".join(f"{n} {k}" for k, n in Counter(
+                    r.get("result_reason") or "not recorded" for r in nores).most_common()) + ")"
+                   if nores else "") + ". The wins and losses columns use only the validated result.",
                 ""]
         out += table(rs) + [""]
     out += v5_section(veryhard_path)
@@ -142,10 +163,15 @@ def main() -> int:
     ap.add_argument("out", type=Path)
     ap.add_argument("--veryhard-timings", type=Path, help="one-row timings.py CSV of the VeryHard win")
     a = ap.parse_args()
+    refuse_alias(a.out, a.timings_csv, *([a.veryhard_timings] if a.veryhard_timings else []),
+                 what="input")
     with a.timings_csv.open(newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     if not rows:
         print("abstain: no rows", file=sys.stderr)
+        return 2
+    if "result" not in rows[0]:
+        print("abstain: the timings CSV has no validated `result` column, regenerate it", file=sys.stderr)
         return 2
     a.out.write_text(summary(rows, a.veryhard_timings), encoding="utf-8")
     return 0

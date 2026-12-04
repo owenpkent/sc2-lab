@@ -100,3 +100,29 @@ def test_cli_writes_csv_and_abstains_without_output(tmp_path, monkeypatch, capsy
     with pytest.raises(SystemExit):
         dp.main()
     assert not out2.exists()
+
+
+def _index_file(tmp_path):
+    idx = tmp_path / "i.csv"
+    with idx.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=HEADER)
+        w.writeheader()
+        w.writerows(_index())
+    return idx
+
+
+def test_output_aliasing_the_index_is_refused_and_input_kept(tmp_path, monkeypatch):
+    import os
+
+    idx = _index_file(tmp_path)
+    before = idx.read_bytes()
+    link = tmp_path / "hard.csv"
+    try:
+        os.link(idx, link)
+    except OSError:
+        link = None
+    for target in [idx, tmp_path / "." / "i.csv"] + ([link] if link else []):
+        monkeypatch.setattr(sys, "argv", ["d", str(idx), str(target), "--seed", "3", "--size", "5"])
+        with pytest.raises(SystemExit, match="same file"):
+            dp.main()
+        assert idx.read_bytes() == before

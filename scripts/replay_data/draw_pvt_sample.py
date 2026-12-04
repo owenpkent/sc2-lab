@@ -6,7 +6,8 @@ Population is count_pvt.py's (version 4.9.2.74741, one Protoss and one Terran, b
 least 4500, Unplugged split train or none). Two strata, never pooled without weights: A is the
 map name exactly "Acropolis LE", B is every other map name. Each stratum is sorted by replay id
 and sampled without replacement with random.Random(seed). The CSV holds replay ids and numbers
-only. Abstains (non-zero exit, no output file) on a missing file, a missing column, or a stratum
+only. Abstains (non-zero exit, no output file) on an output path that is the index (same file or
+hard link), a missing file, a missing column, or a stratum
 smaller than the sample size.
 """
 
@@ -16,6 +17,9 @@ import importlib.util
 import random
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pathguard import refuse_alias  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location(
     "count_pvt", Path(__file__).resolve().with_name("count_pvt.py"))
@@ -93,6 +97,7 @@ def main():
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--size", type=int, default=SIZE, help="replays per stratum (default 100)")
     a = ap.parse_args()
+    refuse_alias(a.out, a.index, what="index")
     try:
         out = draw(load(a.index), a.seed, a.size)
     except Abstain as e:

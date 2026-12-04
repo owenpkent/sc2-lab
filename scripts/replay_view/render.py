@@ -113,6 +113,9 @@ OPP_CAPTION = "Opponent curves come from replay data the bot could not see durin
 NO_OPP_CAPTION = "opponent stats not extracted"
 NOT_RECORDED = "not recorded, re-extract"
 THEIR_NOT_EXTRACTED = "their units not extracted"
+THEIR_LOOP_MISMATCH = ("their units not drawn: the two exports were sampled at different loops, "
+                       "re-extract with the same --every-loops")
+SEEN_TOL = 0.05  # map units: an opponent row this close to a seen enemy row is the same unit
 LEGEND_SEEN = "solid: enemy the bot saw at that moment"
 LEGEND_FADED = "faded: enemy units the bot could not see (replay data)"
 LIST_CAP = 12
@@ -205,6 +208,29 @@ def align_opponent(frames: list[dict], opp_frames: list[dict]) -> list[dict]:
     return out
 
 
+def exact_opponent(frames: list[dict], opp_frames: list[dict]) -> list[dict] | None:
+    """For each main frame the opponent frame of exactly the same loop, or None when any loop has no
+    match (the two exports were sampled differently). Unit overlays use only this."""
+    by_loop = {f["loop"]: f for f in opp_frames}
+    out = [by_loop.get(fr["loop"]) for fr in frames]
+    return None if any(o is None for o in out) else out
+
+
+def unseen_rows(main_fr: dict, theirs: list) -> list:
+    """The opponent rows the bot did not see: those without a matching enemy row (same type, same
+    position) in the main frame at the same loop, so a seen unit is never drawn twice."""
+    seen = [u for u in main_fr["units"] if u[0] == ENEMY_A]
+    out = []
+    for u in theirs:
+        hit = next((s for s in seen if s[1] == u[1] and abs(s[2] - u[2]) <= SEEN_TOL
+                    and abs(s[3] - u[3]) <= SEEN_TOL), None)
+        if hit is None:
+            out.append(u)
+        else:
+            seen.remove(hit)
+    return out
+
+
 def graph_data(frames: list[dict], opp_frames: list[dict] | None) -> list[dict]:
     """The four two-player graphs. ours/opp is a list per frame, or None when not recorded."""
     opp = align_opponent(frames, opp_frames) if opp_frames else None
@@ -218,7 +244,7 @@ def load_opponent(path: Path, meta: dict) -> tuple[dict, list[dict]]:
     path = Path(path)
     if not path.is_file():
         raise ReplayFormatError(f"opponent file not found: {path}")
-    ometa, oframes, _ = load_jsonl(path)
+    ometa, oframes, oend = load_jsonl(path)
     if ometa.get("replay") != meta.get("replay"):
         raise ReplayFormatError(f"opponent file {path.name} is from replay {ometa.get('replay')!r}, "
                                 f"not {meta.get('replay')!r}: opponent stats not drawn")
@@ -229,6 +255,9 @@ def load_opponent(path: Path, meta: dict) -> tuple[dict, list[dict]]:
         raise ReplayFormatError(f"opponent file {path.name} has game_duration_loops "
                                 f"{ometa.get('game_duration_loops')}, the main file has "
                                 f"{meta.get('game_duration_loops')}: opponent stats not drawn")
+    if not is_complete(oend, ometa):
+        raise ReplayFormatError(f"opponent file {path.name} is a partial capture (no valid terminal "
+                                "record or it ends before the game does): opponent stats not drawn")
     return ometa, oframes
 
 
@@ -336,6 +365,8 @@ def stats_markdown(meta: dict, stats: dict, opp_extracted: bool = False) -> str:
             "not applicable (human or bot player)" if opp.get("type") == "Participant"
             else "not recorded")),
         ("Opponent AI build", opp.get("ai_build") or "not recorded"),
+        ("Their units", "drawn (same loop as ours)" if stats.get("opponent_units")
+         else stats.get("their_note", THEIR_NOT_EXTRACTED)),
         ("Opponent stats", "extracted (replay data, not seen by the bot)" if opp_extracted
          else NO_OPP_CAPTION),
         ("Result (our bot)", stats["result"] or f"not available ({stats['result_note']})"),
@@ -435,7 +466,8 @@ def draw_stats_chart(meta: dict, frames: list[dict], stats: dict, out: Path,
 
 def render_video(meta: dict, frames: list[dict], out: Path, seconds_per_frame: float, fps: int,
                  result: str | None = None, opp_frames: list[dict] | None = None,
-                 opp_units: bool = False, unit_text_hold: float = UNIT_TEXT_HOLD_S) -> int:
+                 opp_units: bool = False, unit_text_hold: float = UNIT_TEXT_HOLD_S,
+                 their_note: str = THEIR_NOT_EXTRACTED) -> int:
     """Draw frames and pipe raw RGB to ffmpeg. Returns the number of video frames written."""
     import matplotlib
 
@@ -443,6 +475,9 @@ def render_video(meta: dict, frames: list[dict], out: Path, seconds_per_frame: f
     import matplotlib.pyplot as plt
     import numpy as np
 
+    opp_al = exact_opponent(frames, opp_frames) if opp_units else None
+    if opp_units and opp_al is None:  # fail closed: no same-loop frames, so no unit overlay
+        opp_units, their_note = False, THEIR_LOOP_MISMATCH
     W, H, DPI = 1280, 720, 100
     x0, y0, x1, y1 = meta.get("playable_area") or [0, 0, *meta["map_size"]]
     span = max(x1 - x0, y1 - y0)
@@ -480,7 +515,6 @@ def render_video(meta: dict, frames: list[dict], out: Path, seconds_per_frame: f
     fig.text(0.50, 0.02, "\n".join(textwrap.fill(x, 38, subsequent_indent="  ")
                                    for x in legend_lines(opp_units)),
              color=MUTED, fontsize=7, family="monospace", va="bottom", linespacing=1.3)
-    opp_al = align_opponent(frames, opp_frames) if opp_units else None
     opp_by_loop = {fr["loop"]: o for fr, o in zip(frames, opp_al)} if opp_al else {}
 
     # four stacked two-player graphs on the right, sharing the time axis, each with a moving cursor
@@ -552,8 +586,9 @@ def render_video(meta: dict, frames: list[dict], out: Path, seconds_per_frame: f
             update(neutral, groups["n"])
             update(geysers, groups["g"])
             theirs = their_rows(opp_by_loop[fr["loop"]]) if opp_units else []
-            update(f_struct, [u for u in theirs if u[5]])
-            update(f_unit, [u for u in theirs if not u[5]])
+            hidden = unseen_rows(fr, theirs)
+            update(f_struct, [u for u in hidden if u[5]])
+            update(f_unit, [u for u in hidden if not u[5]])
             update(e_struct, groups["es"])
             update(s_struct, groups["ss"])
             update(e_unit, groups["eu"])
@@ -571,7 +606,7 @@ def render_video(meta: dict, frames: list[dict], out: Path, seconds_per_frame: f
                     lines += [""] + list_lines("THEIR UNITS", Counter(u[1] for u in theirs),
                                                order=their_order)
                 else:
-                    lines += ["", "THEIR UNITS", THEIR_NOT_EXTRACTED]
+                    lines += ["", "THEIR UNITS", their_note]
                 lines += ["", f"enemy visible  {ne:>3}"]
                 if fr is picked[-1]:
                     lines.append(f"result: {result}")
@@ -595,20 +630,23 @@ def render_all(jsonl: Path, out_dir: Path | None = None, seconds_per_frame: floa
     meta, frames, end = load_jsonl(jsonl)
     stem = jsonl.stem
     opp_path = Path(opponent) if opponent else jsonl.with_name(f"{stem}.opp.jsonl")
-    opp_frames, opp_units = None, False
+    opp_frames, opp_units, their_note = None, False, THEIR_NOT_EXTRACTED
     if opponent or opp_path.is_file():
         ometa, opp_frames = load_opponent(opp_path, meta)  # abstains before anything is written
         opp_units = has_units(opp_frames, ometa)
+        if opp_units and exact_opponent(frames, opp_frames) is None:
+            opp_units, their_note = False, THEIR_LOOP_MISMATCH
     out_dir.mkdir(parents=True, exist_ok=True)
     stats = compute_stats(meta, frames, end)
     stats["opponent_stats"] = opp_frames is not None
     stats["opponent_units"] = opp_units
+    stats["their_note"] = their_note
     (out_dir / f"{stem}_stats.md").write_text(stats_markdown(meta, stats, opp_frames is not None),
                                               encoding="utf-8")
     draw_stats_chart(meta, frames, stats, out_dir / f"{stem}_stats.png", opp_frames)
     stats["video_frames"] = render_video(meta, frames, out_dir / f"{stem}.mp4", seconds_per_frame,
                                          fps, stats["result"] or "not available", opp_frames,
-                                         opp_units, unit_text_hold) if video else 0
+                                         opp_units, unit_text_hold, their_note) if video else 0
     if page:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import page as page_mod  # noqa: PLC0415 (kept lazy: page.py needs nothing from this module)
@@ -616,11 +654,11 @@ def render_all(jsonl: Path, out_dir: Path | None = None, seconds_per_frame: floa
         stats["page"] = page_mod.write_page(out_dir / f"{stem}.html", meta, frames, stats,
                                             matchup_text(meta), graph_data, opp_frames,
                                             OPP_CAPTION if opp_frames else NO_OPP_CAPTION,
-                                            opp_units, align_opponent, legend_lines(opp_units),
-                                            THEIR_NOT_EXTRACTED,
+                                            opp_units, exact_opponent, legend_lines(opp_units),
+                                            their_note,
                                             (unit_order(our_rows(f) for f in frames),
                                              unit_order(their_rows(o) for o in opp_frames)
-                                             if opp_units else []))
+                                             if opp_units else []), unseen_rows)
     return stats
 
 

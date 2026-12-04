@@ -157,11 +157,11 @@ def test_sample_frames_about_one_per_second():
     assert 0.9 <= s[1]["t"] - s[0]["t"] <= 1.1 and s[-1] is frames[-1]
 
 
-def _opp_with_units(path, n=6, step=224):
+def _opp_with_units(path, n=6, step=224, dur=None):
     """Opponent export without --stats-only: its own units are alliance 1, ours alliance 4."""
     meta = {"type": "meta", "replay": "x.SC2Replay", "map_name": "Acropolis LE",
             "map_size": [64, 64], "playable_area": [8, 8, 56, 56], "schema": 2, "player_id": 2,
-            "game_duration_loops": (n - 1) * step, "every_loops": 11,
+            "game_duration_loops": dur or (n - 1) * step, "every_loops": 11,
             "result": "Defeat", "stats_only": False, "players": PLAYERS}
     recs = [meta]
     for i in range(n):
@@ -282,3 +282,82 @@ def test_page_carries_unit_order(tmp_path):
     rr.render_all(main, tmp_path / "o", video=False)
     data = _page_data((tmp_path / "o" / "g.html").read_text(encoding="utf-8"))
     assert data["order_own"] == ["PROBE", "NEXUS"] and data["order_their"] == ["MARINE", "BARRACKS"]
+
+
+def test_partial_opponent_capture_abstains(tmp_path):
+    """Main frames to loop 1120, opponent frames only to 224 with the same header duration."""
+    main = tmp_path / "g.jsonl"
+    _write(main)
+    _write(tmp_path / "g.opp.jsonl", player_id=2, n=2, dur=1120, units=False, stats_only=True)
+    out = tmp_path / "o"
+    try:
+        rr.render_all(main, out, video=False)
+    except rr.ReplayFormatError as e:
+        assert "partial capture" in str(e) and "not drawn" in str(e)
+    else:
+        raise AssertionError("a partial opponent export was accepted")
+    assert not out.exists() or not any(out.iterdir())
+
+
+def test_exact_opponent_needs_every_loop():
+    main = [{"loop": 0}, {"loop": 22}, {"loop": 44}]
+    assert rr.exact_opponent(main, [{"loop": 0}, {"loop": 22}, {"loop": 44}]) is not None
+    assert rr.exact_opponent(main, [{"loop": 0}, {"loop": 66}]) is None
+
+
+def test_unit_overlay_not_drawn_when_loops_differ(tmp_path):
+    main = tmp_path / "g.jsonl"
+    _write(main)  # loops 0, 224, ... 1120
+    _opp_with_units(tmp_path / "g.opp.jsonl", n=8, step=160, dur=1120)  # loops 0, 160, ... 1120
+    st = rr.render_all(main, tmp_path / "o", video=False)
+    assert st["opponent_stats"] is True and st["opponent_units"] is False
+    assert st["their_note"] == rr.THEIR_LOOP_MISMATCH
+    data = _page_data((tmp_path / "o" / "g.html").read_text(encoding="utf-8"))
+    assert data["has_their_units"] is False and data["their_note"] == rr.THEIR_LOOP_MISMATCH
+    assert not any(data["their"]) and not any(data["their_hidden"])
+    assert rr.LEGEND_FADED not in data["legend"]
+    assert data["graphs"][0]["opp"] is not None  # stat curves still use the nearest sample
+    assert rr.THEIR_LOOP_MISMATCH in (tmp_path / "o" / "g_stats.md").read_text(encoding="utf-8")
+
+
+def test_unit_overlay_drawn_when_loops_match(tmp_path):
+    main = tmp_path / "g.jsonl"
+    _write(main)
+    _opp_with_units(tmp_path / "g.opp.jsonl")
+    st = rr.render_all(main, tmp_path / "o", video=False)
+    assert st["opponent_units"] is True
+
+
+def test_seen_unit_is_not_drawn_again_as_faded():
+    main_fr = {"units": [[4, "MARINE", 41.0, 41.0, 0.4, False, 1.0]]}
+    theirs = [[1, "MARINE", 41.0, 41.0, 0.4, False, 1.0],
+              [1, "MARINE", 42.0, 41.0, 0.4, False, 1.0]]
+    assert rr.unseen_rows(main_fr, theirs) == [theirs[1]]
+    assert rr.unseen_rows({"units": []}, theirs) == theirs
+
+
+def test_page_map_marks_skip_seen_units_but_list_keeps_them(tmp_path):
+    main = tmp_path / "g.jsonl"
+    _write(main)
+    _opp_with_units(tmp_path / "g.opp.jsonl")
+    rr.render_all(main, tmp_path / "o", video=False)
+    data = _page_data((tmp_path / "o" / "g.html").read_text(encoding="utf-8"))
+    assert len(data["their"][0]) == 9  # two marines and a barracks, all counted in the list
+    marks = [(data["types"][k][0], x, y) for run in [data["their_hidden"][0]]
+             for k, x, y in zip(run[::3], run[1::3], run[2::3])]
+    assert ("MARINE", 410, 410) not in marks and ("MARINE", 420, 410) in marks
+
+
+def test_partial_capture_page_says_captured_up_to(tmp_path):
+    main = tmp_path / "g.jsonl"
+    _write(main, n=3, dur=1120)  # capture stops at loop 448 of a 1120 loop game
+    st = rr.render_all(main, tmp_path / "o", video=False)
+    assert st["complete"] is False
+    html = (tmp_path / "o" / "g.html").read_text(encoding="utf-8")
+    assert _page_data(html)["complete"] is False
+    assert "Captured up to" in html and '"Game length"' in html
+    assert 'D.complete ? "Game length" : "Captured up to"' in html
+    main2 = tmp_path / "h.jsonl"
+    _write(main2)
+    rr.render_all(main2, tmp_path / "o2", video=False)
+    assert _page_data((tmp_path / "o2" / "h.html").read_text(encoding="utf-8"))["complete"] is True

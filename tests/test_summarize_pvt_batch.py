@@ -9,9 +9,11 @@ sb = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(sb)
 
 
-def _row(stratum, res, w3, nat="", status="ok"):
+def _row(stratum, res, w3, nat="", status="ok", valid=None, reason=""):
     r = {k: "" for k, _, _ in sb.METRICS}
     r.update({"stratum": stratum, "protoss_result": res, "status": status, "observed_race": "Protoss",
+              "result": {"Win": "Victory", "Loss": "Defeat"}.get(res if valid is None else valid, ""),
+              "result_reason": reason,
               "workers_3min": w3, "natural_start_t": nat})
     return r
 
@@ -32,3 +34,12 @@ def test_summary_keeps_strata_apart_and_counts_missing():
     assert "| Natural townhall start | 1:40 (1:40 to 1:40) 1 of 2 |" in a
     assert "50 (50 to 50) 1 of 1" in b.split("## v5")[0]
     assert "not a bot evaluation" in text and "banks nothing" in text
+
+
+def test_wins_losses_use_validated_result_and_count_the_rest():
+    rows = [_row("A", "Win", "20"), _row("A", "Loss", "30"),
+            _row("A", "Win", "40", valid="", reason="partial capture"),  # index says Win, no valid result
+            _row("A", "Loss", "50", valid="Win")]  # index says Loss, observation says Victory
+    a = sb.summary(rows).split("## Stratum A")[1].split("## v5")[0]
+    assert "2 wins, 1 losses, 1 without a valid result (1 partial capture)" in a
+    assert "| Workers at 3:00 | 35 (27.5 to 42.5) 4 of 4 | 35 (27.5 to 42.5) 2 of 2 | 30 (30 to 30) 1 of 1 | 40 (40 to 40) 1 of 1 |" in a
