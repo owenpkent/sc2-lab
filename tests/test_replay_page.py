@@ -383,9 +383,29 @@ def test_opponent_curve_has_a_gap_past_its_last_sample(tmp_path):
     assert st["opponent_stats"] is True
     data = _page_data((tmp_path / "o" / "g.html").read_text(encoding="utf-8"))
     for g in data["graphs"]:
-        # samples at 0, 224 and one step of tolerance (448); nothing carried to 672, 896, 1120
-        assert g["opp"][3:] == [None, None, None] and None not in g["opp"][:3]
+        # samples at 0 and 224 only; a gap from the first main loop after 224 (448 onward)
+        assert g["opp"][2:] == [None] * 4 and None not in g["opp"][:2]
     meta, frames, _ = rr.load_jsonl(main)
     al = rr.align_opponent(frames, rr.load_jsonl(tmp_path / "g.opp.jsonl")[1])
-    assert [a is None for a in al] == [False, False, False, True, True, True]
+    assert [a is None for a in al] == [False, False, True, True, True, True]
     assert (tmp_path / "o" / "g_stats.png").stat().st_size > 0
+
+
+def _fr(loop):
+    return {"loop": loop, "t": loop / 22.4, "stats": {}}
+
+
+def test_align_opponent_gap_outside_the_observed_endpoints():
+    main = [_fr(int(t * 22.4)) for t in range(0, 101, 10)]  # every 10 s to 1:40
+    opp = [_fr(0), _fr(int(60 * 22.4))]  # samples at 0:00 and 1:00 only
+    al = rr.align_opponent(main, opp)
+    assert [a is None for a in al] == [False] * 7 + [True] * 4  # 1:10, 1:20, 1:30, 1:40
+    assert al[6] is opp[1]  # 1:00 is the real last sample
+    assert rr.align_opponent([_fr(50)], [_fr(100), _fr(200)]) == [None]  # before the first sample
+
+
+def test_align_opponent_same_sampling_has_no_gap_at_the_final_frame():
+    loops = list(range(0, 1121, 224))
+    main = [_fr(n) for n in loops]
+    al = rr.align_opponent(main, [_fr(n) for n in loops])
+    assert None not in al and al[-1]["loop"] == 1120

@@ -198,15 +198,14 @@ def series_values(frames: list[dict] | None, fn) -> list | None:
 
 def align_opponent(frames: list[dict], opp_frames: list[dict]) -> list[dict | None]:
     """For each main frame the opponent frame of the same loop, else the nearest loop. None where the
-    main loop is outside the opponent's sampled range (first to last sample, plus one sampling step
-    of tolerance): an opponent value is never carried past its last sample."""
+    main loop is strictly before the opponent's first sample or strictly after its last one (no
+    tolerance): an opponent value is never shown outside the times it was observed."""
     import bisect
 
     loops = [f["loop"] for f in opp_frames]
-    step = loops[-1] - loops[-2] if len(loops) > 1 else 11
     out = []
     for fr in frames:
-        if not loops or fr["loop"] < loops[0] - step or fr["loop"] > loops[-1] + step:
+        if not loops or fr["loop"] < loops[0] or fr["loop"] > loops[-1]:
             out.append(None)
             continue
         i = bisect.bisect_left(loops, fr["loop"])

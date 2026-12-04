@@ -220,3 +220,90 @@ def test_observed_non_protoss_is_never_ok(tmp_path):
     _run(tmp_path, _sample(1), terran)
     r = _rows(tmp_path)[0]
     assert r["status"] == "failed" and "not Protoss" in r["error"] and r["result"] == ""
+
+
+def _seed_checkpoint(tmp_path, statuses):
+    """Run three replays, then rewrite the checkpoint with the given statuses (a failure row has no
+    result columns), as the previous run would have left it."""
+    _run(tmp_path, _sample(3), Fake())
+    rows = _rows(tmp_path)
+    for r, st in zip(rows, statuses):
+        r["status"] = st
+        if st == "failed":
+            r["error"] = "boom"
+    rb.save(tmp_path / "t.csv", rows)
+    return rows
+
+
+def test_limit_retry_keeps_the_other_checkpoint_rows(tmp_path):
+    _seed_checkpoint(tmp_path, ["failed", "ok", "ok"])
+    before = _rows(tmp_path)
+    fake = Fake()
+    _run(tmp_path, _sample(3), fake, limit=1, retry_failed=True)
+    after = _rows(tmp_path)
+    assert fake.calls == []  # the complete export is cached
+    assert [r["replay"] for r in after] == ["id00", "id01", "id02"]
+    assert after[0]["status"] == "ok"
+    assert after[1:] == before[1:]
+
+
+def test_checkpoint_rows_outside_the_sample_are_kept_with_a_warning(tmp_path):
+    _run(tmp_path, _sample(3), Fake())
+    logs = []
+    rb.run_batch(_sample(2), tmp_path / "rep", tmp_path / "out", tmp_path / "t.csv", Fake(),
+                 log=logs.append, free_fn=lambda: 500.0)
+    assert [r["replay"] for r in _rows(tmp_path)] == ["id00", "id01", "id02"]
+    assert any("1 checkpoint row" in m for m in logs)
+
+
+def test_legacy_ok_row_of_the_wrong_race_is_reprocessed(tmp_path):
+    (tmp_path / "out").mkdir()
+    _export_for_player(tmp_path / "out" / "id00.jsonl", 2, "Defeat", race="Terran")
+    row = rb.base_row(_sample(1)[0])
+    row.update({"status": "ok", "observed_race": "Terran"})  # same header, previous revision
+    rb.save(tmp_path / "t.csv", [row])
+    fake = Fake()
+    _run(tmp_path, _sample(1), fake)  # no --retry-failed: an ok row still gets rechecked
+    r = _rows(tmp_path)[0]
+    assert fake.calls == ["id00.SC2Replay"]
+    assert r["status"] == "ok" and r["observed_race"] == "Protoss"
+
+
+def _stats_only_export(path):
+    _write_export(path)
+    recs = [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines()]
+    recs[0]["stats_only"] = True
+    for r in recs[1:-1]:
+        r["units"] = []
+    path.write_text("\n".join(json.dumps(r) for r in recs) + "\n", encoding="utf-8")
+
+
+def test_cached_stats_only_export_is_re_extracted(tmp_path):
+    (tmp_path / "out").mkdir()
+    _stats_only_export(tmp_path / "out" / "id00.jsonl")
+    fake = Fake()
+    s = _run(tmp_path, _sample(1), fake)
+    assert fake.calls == ["id00.SC2Replay"] and s["reused"] == 0
+    assert _rows(tmp_path)[0]["status"] == "ok"
+
+
+def test_stats_only_after_extraction_is_never_ok(tmp_path):
+    _run(tmp_path, _sample(1), lambda replay, out, pid: _stats_only_export(out))
+    r = _rows(tmp_path)[0]
+    assert r["status"] == "failed" and "stats-only" in r["error"] and r["result"] == ""
+
+
+def test_sample_at_a_derived_export_path_is_refused_untouched(tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    sample = out / "id00.jsonl"
+    with sample.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=rb.SAMPLE_COLUMNS)
+        w.writeheader()
+        w.writerows(_sample(2))
+    before = sample.read_bytes()
+    fake = Fake()
+    with pytest.raises(SystemExit, match="same file"):
+        rb.run_batch(rb.load_sample(sample), tmp_path / "rep", out, tmp_path / "t.csv", fake,
+                     log=lambda m: None, free_fn=lambda: 500.0, sample_path=sample)
+    assert fake.calls == [] and sample.read_bytes() == before and not (tmp_path / "t.csv").exists()
