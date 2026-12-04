@@ -417,7 +417,7 @@ inconsistent hook count, a NaN evaluation win rate); a planned run that has abor
 separate starts blocks further starts until a dated amendment. This changed code under
 experiments/b, so the earlier hook-validation and pilot evidence is void (hook validation, CPU
 smoke and quick output at commit `bbba934`; pilot attempt 2 at commit `c96c182`): the harness
-refuses `--pilot` and `--full` on it. Steps 2 and 3 below are to be done again at the new code.
+refuses `--pilot` and `--full` on it. Step 2 was redone at `3d56770` (see below); step 3 is still to be done.
 A review of the pull request (2026-12-04) then changed three things before any evidence was
 regenerated: the three-abort count is per freeze (each `ABORT` line records its freeze commit),
 the amendment requirement is stated for the three-abort case only, and the crash definition
@@ -426,10 +426,11 @@ names non-finite parameters (NaN or infinity), which is what the code always che
 To do, in this order:
 1. [x] A short adversary re-check of the fixes (done 2026-12-01,
    [report](_b0_smax_ippo_vs_mappo_preRun_recheck_adversary.md)).
-2. At the final code and commit, in the WSL venv on CPU (`JAX_PLATFORMS=cpu`): run
+2. [x] At the final code and commit, in the WSL venv on CPU (`JAX_PLATFORMS=cpu`): run
    `--hook-validate`, `--cpu-smoke` and `--quick`; commit their output under `_evidence/` (each
-   names its commit on its first line).
-3. When Owen says the GPU is free: `--pilot` (refuses without the passing hook-validation file;
+   names its commit on its first line). Done at `3d56770` (2026-12-04); repeat only if code under
+   `experiments/b` changes before the freeze.
+3. Next step. When Owen says the GPU is free: `--pilot` (refuses without the passing hook-validation file;
    P0, C3, M0); commit the evidence. (Done once on 2026-12-03, attempt 2; void since the code
    change of 2026-12-04, to be repeated.)
 4. Fill "Frozen values" ("Commit at freeze" is HEAD at that point). In the WSL venv run
