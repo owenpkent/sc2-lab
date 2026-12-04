@@ -56,6 +56,7 @@ class ProtossV5(BotAI):
     _retreat_tags: set[int] = frozenset()  # type: ignore[assignment]
     _next_expansion_attempt = 0.0
     _defense_base = None
+    _major_threat_any = False
     _defense_threats: tuple = ()  # hittable threats near the defense base this step
     _enemy_sightings: list = []  # (game seconds, enemy army supply) for the wave gate
     DEFENSE_FILTER = True
@@ -105,6 +106,7 @@ class ProtossV5(BotAI):
 
     def _find_defense_base(self):
         self._defense_threats = ()
+        self._major_threat_any = False
         if not self.townhalls or not self.enemy_units:
             return None
         can_hit_air = None
@@ -124,6 +126,12 @@ class ProtossV5(BotAI):
         threatened = self.townhalls.filter(lambda nexus: threats.closer_than(DEFENSE_RADIUS, nexus))
         if not threatened:
             return None
+        self._major_threat_any = any(
+            helpers.is_major_threat(
+                self._unit_supply(unit) for unit in threats.closer_than(DEFENSE_RADIUS, nexus)
+            )
+            for nexus in threatened
+        )
         if self.DEFENSE_FILTER:
             # A base facing a major threat comes first; the distance to the start breaks ties.
             major = threatened.filter(
@@ -174,7 +182,11 @@ class ProtossV5(BotAI):
             else:
                 # The Nexus was just ordered: spend normally, once, in the same step.
                 await self._spend()
-        elif self._defense_base is not None or not await self.expand():
+        elif (
+            self._defense_base is not None and not self._third_base_due()
+        ) or not await self.expand():
+            # A defense base skips expansion (the legacy rule), except for a due third base,
+            # which only a major threat at any threatened base holds back.
             await self._spend()
         await self.attack()
 
@@ -207,7 +219,7 @@ class ProtossV5(BotAI):
             self.townhalls.ready.amount,
             self.base_count(),
             self.supply_workers,
-            self._major_threat_home(),
+            self._major_threat_any or self._major_threat_home(),
         )
 
     async def expand(self) -> bool:
@@ -243,7 +255,9 @@ class ProtossV5(BotAI):
 
     async def train_workers(self) -> None:
         base_count = self.base_count()
-        want = helpers.worker_target(base_count, helpers.worker_cap(base_count, self.THIRD_BASE))
+        # The cap counts townhalls that exist, not a Probe still travelling to build one.
+        cap = helpers.worker_cap(self.townhalls.amount, self.THIRD_BASE)
+        want = helpers.worker_target(base_count, cap)
         # Probes inside Assimilators can be absent from the raw unit list.
         remaining = want - self.supply_workers - self.already_pending(UnitTypeId.PROBE)
         for nexus in self.townhalls.ready.idle:
@@ -309,10 +323,14 @@ class ProtossV5(BotAI):
         if self.EARLY_NATURAL and (
             not self.structures(UnitTypeId.CYBERNETICSCORE)
             and not self.already_pending(UnitTypeId.CYBERNETICSCORE)
-            and self.tech_requirement_progress(UnitTypeId.CYBERNETICSCORE) == 1
+            and self._gateway_total() >= 1
         ):
-            # The Core comes before more Gateways, which the Nexus would otherwise unlock (cap 8).
-            if self.can_afford(UnitTypeId.CYBERNETICSCORE):
+            # The Core comes before more Gateways, which the Nexus would otherwise unlock (cap 8),
+            # also while the first Gateway is still finishing and the Core is not yet available.
+            if (
+                self.tech_requirement_progress(UnitTypeId.CYBERNETICSCORE) == 1
+                and self.can_afford(UnitTypeId.CYBERNETICSCORE)
+            ):
                 await self._build_with_free_worker(UnitTypeId.CYBERNETICSCORE, pylon)
             return
         cap = helpers.gateway_cap(self.townhalls.amount)

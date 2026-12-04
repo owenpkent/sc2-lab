@@ -36,7 +36,7 @@ def test_train_workers_counts_gas_workers_and_new_orders(supply_workers, pending
         supply_workers=supply_workers,
         workers=SimpleNamespace(amount=supply_workers - 2),
         already_pending=Mock(return_value=pending),
-        townhalls=SimpleNamespace(ready=SimpleNamespace(idle=nexuses)),
+        townhalls=SimpleNamespace(amount=2, ready=SimpleNamespace(idle=nexuses)),
         can_afford=lambda _: True,
     )
 
@@ -920,7 +920,24 @@ def test_train_workers_cap_follows_third_base(bases, third, supply, trains):
         THIRD_BASE=third,
         supply_workers=supply,
         already_pending=Mock(return_value=0),
-        townhalls=SimpleNamespace(ready=SimpleNamespace(idle=[nexus])),
+        townhalls=SimpleNamespace(amount=bases, ready=SimpleNamespace(idle=[nexus])),
+        can_afford=lambda _: True,
+    )
+
+    asyncio.run(ProtossV5.train_workers(bot))
+
+    assert nexus.train.called == trains
+
+
+@pytest.mark.parametrize("existing,trains", [(2, False), (3, True)])
+def test_probe_cap_counts_existing_nexuses_not_the_builder_en_route(existing, trains):
+    nexus = SimpleNamespace(train=Mock(return_value=True))
+    bot = SimpleNamespace(
+        base_count=lambda: 3,  # pending-aware: the order counts once placed or en route
+        THIRD_BASE=True,
+        supply_workers=44,
+        already_pending=Mock(return_value=0),
+        townhalls=SimpleNamespace(amount=existing, ready=SimpleNamespace(idle=[nexus])),
         can_afford=lambda _: True,
     )
 
@@ -1077,3 +1094,89 @@ def test_third_nexus_conditions(third_bot, change):
     assert asyncio.run(bot.expand()) is False
     bot.build.assert_not_awaited()
     bot.get_next_expansion.assert_not_awaited()
+
+
+@pytest.mark.parametrize("marines,ordered", [(1, True), (8, False)])
+def test_third_nexus_proceeds_through_minor_harassment_only(third_bot, marines, ordered):
+    bot = third_bot
+    bot.game_info = SimpleNamespace(
+        player_start_location=Point2((0, 0)),
+        map_center=Point2((50, 0)),
+        start_locations=[Point2((100, 0))],
+    )
+    bot.townhalls[1]._proto.pos.x = 25
+    bot._unit_supply = lambda unit: 1
+    bot.enemy_units = Units(
+        [_enemy(bot, UnitTypeId.MARINE, 20 + tag, x=30) for tag in range(marines)], bot
+    )
+    for name in ["train_workers", "build_pylons", "attack", *SPENDING]:
+        setattr(bot, name, AsyncMock())
+
+    asyncio.run(bot.on_step(1))
+
+    assert bot._defense_base is not None
+    assert (bot.build.await_count == 1) == ordered
+    if ordered:
+        assert bot.build.await_args.args[0] == UnitTypeId.NEXUS
+
+
+def test_legacy_natural_still_skips_expansion_under_any_threat(expanding_bot):
+    bot = expanding_bot
+    bot.game_info = SimpleNamespace(
+        player_start_location=Point2((0, 0)),
+        map_center=Point2((50, 0)),
+        start_locations=[Point2((100, 0))],
+    )
+    bot.state.game_loop = int(200 * 22.4)
+    bot.minerals = 400
+    bot._unit_supply = lambda unit: 1
+    bot.enemy_units = Units([_enemy(bot, UnitTypeId.MARINE, 20, x=5)], bot)
+    for name in ["train_workers", "build_pylons", "attack", *SPENDING]:
+        setattr(bot, name, AsyncMock())
+
+    asyncio.run(bot.on_step(1))
+
+    bot.build.assert_not_awaited()
+    bot.train_army.assert_awaited_once()
+
+
+@pytest.fixture
+def gateway_core_bot(v5_bot):
+    bot = v5_bot
+    bot.EARLY_NATURAL = True
+    bot.minerals = 150
+    bot.already_pending = Mock(return_value=0)
+    bot.can_afford = lambda _unit_type: bot.minerals >= 150
+    bot._build_with_free_worker = AsyncMock()
+    return bot
+
+
+def _gateway_state(bot, progress):
+    pylon = _unit(bot, UnitTypeId.PYLON, 1)
+    gateway = _unit(bot, UnitTypeId.GATEWAY, 2, progress=progress)
+    nexuses = [_unit(bot, UnitTypeId.NEXUS, 3), _unit(bot, UnitTypeId.NEXUS, 4, progress=0.1)]
+    bot.townhalls = Units(nexuses, bot)
+    bot.structures = Units([pylon, gateway, *nexuses], bot)
+    bot.tech_requirement_progress = Mock(return_value=1 if progress == 1 else progress)
+
+
+def test_core_minerals_held_while_first_gateway_finishes_then_core_ordered(gateway_core_bot):
+    bot = gateway_core_bot
+    _gateway_state(bot, 0.95)
+    asyncio.run(bot.build_infrastructure())
+    bot._build_with_free_worker.assert_not_awaited()  # no second Gateway, no Core yet
+
+    _gateway_state(bot, 1)
+    asyncio.run(bot.build_infrastructure())
+    bot._build_with_free_worker.assert_awaited_once()
+    assert bot._build_with_free_worker.await_args.args[0] == UnitTypeId.CYBERNETICSCORE
+
+
+def test_initial_gateway_is_still_built_with_early_natural(gateway_core_bot):
+    bot = gateway_core_bot
+    pylon = _unit(bot, UnitTypeId.PYLON, 1)
+    bot.townhalls = Units([_unit(bot, UnitTypeId.NEXUS, 3)], bot)
+    bot.structures = Units([pylon, *bot.townhalls], bot)
+    bot.tech_requirement_progress = Mock(return_value=0)
+    asyncio.run(bot.build_infrastructure())
+    assert bot._build_with_free_worker.await_args.args[0] == UnitTypeId.GATEWAY
