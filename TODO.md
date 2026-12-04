@@ -56,7 +56,8 @@ The long-term target is a bot of Grandmaster strength. The Battle.net ladder is 
 the target is reached through a staircase of proxies we can measure, each step its own
 pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
 
-- [ ] **Step 1: the baseline.** A1 with the revised bot gives L* against built-in levels 1 to 7.
+- [x] **Step 1: the baseline.** A1 with the revised bot gives L* against built-in levels 1 to 7.
+  Done 2026-12-03: L* = 4 (MediumHard), LEARNINGS #1. Levels 6 and 7 won 6/50 and 5/50.
 - [ ] **Step 2: level 7** (VeryHard, the strongest non-cheating built-in AI), on both A1 maps.
 - [ ] **Step 3: level 10** (CheatInsane). Published hybrids (scripted macro, learned decisions)
   have done it ([sc2-full-game-builtin](docs/research/sc2-full-game-builtin.md)).
@@ -73,18 +74,42 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
   request on 2026-12-01); its eight arXiv seeds returned nothing, and the papers cited were already
   in the cache or came through OpenAlex and Semantic Scholar.
 
+## Frame: A1-baseline (registered 2026-12-03, at the A1 freeze)
+
+- Question: how far up the built-in levels (1 to 7) does the scripted macro bot, version 4, win
+  against Terran on Simple64 and AcropolisLE? Primary quantity L*, as defined in
+  [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md).
+- Experiments: A1 only.
+- Exits:
+  - E1. The A1 batch is done and its adversary pass returns PASS or PASS_WITH_FIXES (fixes
+    applied): bank L* (H1 or H0) in LEARNINGS; the frame closes.
+  - E2. A kill criterion of A1 fires (K1 crash rate above 5 per cent, K2 recording controls, K3
+    wins resting on one exploit): bank the kill as the result; the frame closes.
+  - E3. The harness fails beyond its 3 logged restarts: the frame closes unbanked; fix, then
+    register a successor frame for any rerun.
+- Tripwire: three consecutive UNMOVED adversary grades within this frame trigger a frame audit.
+- Expiry: 2026-12-17. With no exit by then the frame closes and Owen decides what follows.
+- [x] D0, then the batch (`--full`), then the adversary pass, then E1, E2 or E3. Closed
+  2026-12-03 by E1: L* = 4, banked as LEARNINGS #1.
+- [ ] Optional, exploratory and post hoc (adversary fix 6): audit level 4 wins on AcropolisLE and
+  level 4 losses on Simple64 frame by frame; only 1 of 35 level 4 wins was audited.
+
 ## Candidate frames (not registered)
 
-- [ ] **A1: macro bot vs built-in difficulties.**
+- [x] **A1: macro bot vs built-in difficulties.** Banked as LEARNINGS #1 (2026-12-03).
   [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md) (Terran levels 1 to 7, Simple64 and
   AcropolisLE, 50 games per level). Done: draft, harness, pre-run adversary pass with fixes,
   re-check (PASS_WITH_FIXES), its four blocking fixes. Runs on the Linux build 4.9.2 (Owen, 2026-12-03),
-  both maps installed. Pre-freeze adversary pass waived (Owen, 2026-12-03). To do: the freeze (one
-  commit, which also registers the A1 frame here), D0, then the batch.
+  both maps installed. Pre-freeze adversary pass waived (Owen, 2026-12-03). FROZEN 2026-12-03;
+  now under the A1-baseline frame above.
   Bot revised 2026-12-01 before any game (the scaffold bot mined no gas, so it could not make
   Stalkers, and it attacked one unit at a time): assimilators and wave attacks added, recorded in
   the registration under "Bots under test". The revision has had no adversary pass; it has played
   one smoke game (a win, see Setup above).
+- [ ] **Bot version 5 toward level 7 (proposal, 2026-12-03):**
+  [plan](notes/plans/bot_v5_toward_level7_2026-12-03.md). Economy, attack logic and army changes
+  on development seeds, then a candidate A3: version 5 against version 4, paired, levels 5 to 7.
+  Proposes folding A2 into it. Owen to choose among its options A to D.
 - [ ] **A2: attack-threshold sweep.** On development seeds only, at the lowest level A1 fails:
   which fixed army-supply threshold wins most? A fixed grid of thresholds named in advance,
   multiple-comparison correction across them. Output: one tuned threshold, frozen. Exit: no

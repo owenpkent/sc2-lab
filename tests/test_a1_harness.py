@@ -117,12 +117,15 @@ def test_dirty_paths_and_determinism_compare():
     assert not crashed["completed"] and not crashed["reproducible"]
 
 
-def test_full_and_determinism_refuse_today(tmp_path, monkeypatch):
+def test_full_and_determinism_refuse_without_the_game(tmp_path, monkeypatch):
+    # No installation at SC2PATH, so nothing can be played wherever the tests run (the
+    # registration is frozen since 2026-12-03, so "not FROZEN" is no longer the refusal).
+    monkeypatch.setenv("SC2PATH", str(tmp_path / "no_game"))
     monkeypatch.setattr(h, "RESULTS_CSV", tmp_path / "r.csv")
     monkeypatch.setattr(h, "EVIDENCE_DIR", tmp_path / "ev")
     monkeypatch.setattr(h, "DETERMINISM_FILE", tmp_path / "ev" / "d.txt")
     msg = h.preflight()
-    assert msg and "FROZEN" in msg
+    assert msg and "not found" in msg
     assert h.full() == 2
     assert h.determinism() == 2
     assert not (tmp_path / "r.csv").exists() and not (tmp_path / "ev").exists()

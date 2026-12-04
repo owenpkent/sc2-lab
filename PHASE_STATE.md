@@ -4,7 +4,12 @@ Navigation only; [experiments/LEARNINGS.md](experiments/LEARNINGS.md) is the can
 KEEP TO ROUGHLY ONE SCREEN. Amend "Current state" in place; rotate superseded paragraphs verbatim to
 `PHASE_STATE_ARCHIVE.md` (create it on first rotation).
 
-## Current state (2026-12-01)
+## Current state (2026-12-03)
+
+**First banked result (2026-12-03): LEARNINGS #1.** A1 is done: the scripted macro bot (version 4)
+reaches L* = 4 (MediumHard) against the Terran built-in AI on the Linux build 4.9.2, 35/50 at level
+4 [0.562, 0.809], three wins above the bar and map-dependent; levels 6 and 7 are won 6/50 and 5/50.
+Frame A1-baseline closed by E1; staircase step 1 done. Next staircase step: level 7 on both maps.
 
 **Scaffold plus literature.** Process skeleton ported from quant-research, a minimal Protoss macro bot
 (`bots/protoss_macro.py`), local runner, AI Arena ladder entry, tests. AlphaStar claims in
@@ -29,7 +34,7 @@ exist (TStarBot-X, SCC, Huang 2023), each with human matches on one race and one
 checkpoints of 39 to 57 training days on a GPU cluster, and none trained on one machine
 ([summary](docs/prior-art.md#grandmaster-target-what-less-compute-has-reached-2026-12-01)).
 
-StarCraft II is not installed on Windows, no evaluation game has been played, LEARNINGS is empty. WSL 2 is installed
+StarCraft II is not installed on Windows; A1's 350 evaluation games ran on the Linux build. WSL 2 is installed
 (Ubuntu 26.04, RTX 5090 visible, capped at 16 threads and 32 GB) with JAX and JaxMARL in
 `~/venvs/marl`; a SMAX smoke test passes on the GPU. The headless Linux game (build 4.9.2) is
 installed there at `~/StarCraftII` and has played three smoke games (the revised bot beat VeryEasy
@@ -60,8 +65,7 @@ applied) and a re-check (both PASS_WITH_FIXES, blocking fixes applied), not yet 
   batch estimate of 23.5 h from those runs only. Next: the short adversary pass on the fixes, then the freeze.
 
 **Frameless-window guard in force** (reworded 2026-12-03: setup and development-seed runs allowed).
-Next: the A1 freeze (one commit, no pre-freeze pass, registering the A1 frame with its exits and
-expiry), D0 and the A1 batch; for B0, the short adversary
+Next: A1 is banked (LEARNINGS #1); for B0, the short adversary
 pass, the freeze, and Owen's go or no-go on the B0 batch (roughly 23.5 h of GPU from 2s3z timings, shared with Unreal renders). The adversary re-check
 ran on 2026-12-01 (CPU only): [A1](experiments/a/_a1_macro_vs_builtin_preRun_recheck_adversary.md) and
 [B0](experiments/b/_b0_smax_ippo_vs_mappo_preRun_recheck_adversary.md) are both PASS_WITH_FIXES,
@@ -85,7 +89,7 @@ no-go on the B0 batch ([TODO.md](TODO.md)).
   and records gates all passing. B0 `--hook-validate`, `--cpu-smoke` and `--quick` (WSL venv, CPU
   only) all pass at commit `bbba934`; their output is in
   [experiments/b/_evidence/](experiments/b/_evidence/b0_quick.txt).
-- Last LEARNINGS: none yet (next is #1).
+- Last LEARNINGS: #1 (A1 baseline, 2026-12-03).
 - Git: `main`, public at github.com/owenpkent/sc2-lab. Changes land through a branch and a pull
   request; GitHub deletes a branch when its pull request merges.
 
