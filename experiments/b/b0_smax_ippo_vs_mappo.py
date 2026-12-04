@@ -9,7 +9,8 @@ Spec: experiments/b/b0_smax_ippo_vs_mappo.md (the pre-registration). Modes:
                _evidence/b0_hook_validation.txt passes at the same code.
   --full       C1 (14 random evaluations) first, then the 280 registered runs. Refuses unless
                frozen, vendored trainers verified, pilot and hook-validation evidence ok, git
-               state clean, the results file valid, no planned run aborted on three starts, and
+               state clean, the results file valid, no planned run aborted on three starts of
+               this freeze, every ABORT line of the restart log readable, and
                the GPU is confirmed free. Prints run index and flag only; at the end writes
                _evidence/b0_summary.json. Any exception a run raises aborts the batch (no row);
                only a failed precondition check (scenario, backend) is not counted as an abort.
@@ -370,7 +371,7 @@ def run_one(method: str, scenario: str, seed: int, eval_key: int, episodes: int,
         params = out["final_params"]
         jax.block_until_ready(params)
         if not all(bool(jnp.all(jnp.isfinite(leaf))) for leaf in jax.tree.leaves(params)):
-            flag = "nan"
+            flag = "nan"  # any non-finite leaf, NaN or infinity
     t_eval = time.time()
     res = {"win_rate": 0.0, "episodes": 0, "wins": 0, "losses": 0, "draws": 0, "timeouts": 0,
            "mean_episode_length": 0.0, "episode_arrays": None}
@@ -427,14 +428,16 @@ def _precondition(kw: dict, attempt: int, exc: EnvironmentAbort) -> None:
 
 
 def _abort(kw: dict, attempt: int, exc: Exception) -> EnvironmentAbort:
-    """Log the exception a run raised as one ABORT line (counted across starts, see
-    L.abort_limit_problems) plus its traceback, and return the EnvironmentAbort that ends the
-    batch. Call it while the exception is being handled."""
+    """Log the exception a run raised as one ABORT line (counted across the starts of its
+    freeze, see L.abort_limit_problems) plus its traceback, and return the EnvironmentAbort that
+    ends the batch. The line records the commit the run was given: the freeze commit in --full,
+    the pilot's commit in --pilot. Without one the line says so and --full refuses on it (fail
+    closed). Call it while the exception is being handled."""
     run = _run_ident(kw)
     kind = L.abort_kind(exc)
     text = f"{type(exc).__name__}: {exc}"[:300]
-    _log_restart(kw, attempt,
-                 f"aborted\n{L.abort_line(*run, kind, text)}\n{traceback.format_exc()}")
+    line = L.abort_line(kw.get("commit"), *run, kind, text)
+    _log_restart(kw, attempt, f"aborted\n{line}\n{traceback.format_exc()}")
     out = EnvironmentAbort(f"run {run[0]} {run[1]} seed {run[2]} (evaluation key {run[3]}) "
                            f"raised {text}")
     out.kind, out.run = kind, run
@@ -447,12 +450,14 @@ def run_with_restarts(**kw) -> dict:
     is resumed. An EnvironmentAbort from run_one's own precondition checks (a missing scenario,
     a backend that is not the GPU) is logged in _evidence/ as a PRECONDITION line and re-raised
     as it is, naming the run; it is not counted. Every other exception is logged as an ABORT
-    line naming the run, counted toward L.ABORT_LIMIT, and re-raised as EnvironmentAbort. The
-    two are told apart by where the exception is raised and its type, never by its text.
-    A crash is a run that returned a row whose flag is not ok (NaN final parameters,
-    an inconsistent hook count, a NaN evaluation win rate): it restarts with the same seed
-    (logged in _evidence/), at most MAX_RESTARTS times, and after the last attempt its last row
-    is kept (flag nan or crash, scored 0, restarts MAX_RESTARTS). No run is dropped."""
+    line naming the run and its freeze commit, counted toward L.ABORT_LIMIT for that freeze,
+    and re-raised as EnvironmentAbort. The two are told apart by where the exception is raised
+    and its type, never by its text.
+    A crash is a run that returned a row whose flag is not ok (non-finite final parameters, NaN
+    or infinity; an inconsistent hook count; a NaN evaluation win rate): it restarts with the
+    same seed (logged in _evidence/), at most MAX_RESTARTS times, and after the last attempt its
+    last row is kept (flag nan or crash, scored 0 automatically, restarts MAX_RESTARTS). No run
+    is dropped."""
     for attempt in range(MAX_RESTARTS + 1):
         try:
             row = {**run_one(**kw), "restarts": attempt}
@@ -708,8 +713,9 @@ def full(args) -> int:
         problems += code_problems(L.pilot_commit(pilot_text), check_dirty=False)
         # The batch may not run at a memory budget the M0 probe never covered.
         problems += L.memory_problems(pilot_text, getattr(args, "mem_fraction", None))
-        # A run that aborted on three starts is never scored or skipped here: refuse to start.
-        problems += L.abort_limit_problems(restart_log_text())
+        # A run that aborted on three starts of this freeze is not scored or skipped by the
+        # harness: refuse to start. Aborts recorded under another freeze are not counted.
+        problems += L.abort_limit_problems(restart_log_text(), frozen)
         # The results file bytes first: a truncated last record must stop the batch before any
         # run is scheduled, on a fresh start and on a resume.
         data = RESULTS_CSV.read_bytes() if RESULTS_CSV.exists() else b""
@@ -740,12 +746,13 @@ def full(args) -> int:
                           "Rows already written are kept and the run is repeated on resume. "
                           "Nothing was trained or evaluated, so this is not counted toward the "
                           f"{L.ABORT_LIMIT} aborts; fix the environment and resume.", 4)
-        n = L.abort_counts(restart_log_text()).get(exc.run, 0)
+        n = L.abort_counts(restart_log_text(), frozen).get(exc.run, 0)
         return refuse(f"the batch aborted, no row was written for the run that failed: {exc}. "
                       "It was not restarted and is not scored; rows already written are kept "
                       "and the run is repeated on resume. This run has now aborted on "
-                      f"{n} of {L.ABORT_LIMIT} starts; at {L.ABORT_LIMIT}, every further start "
-                      "refuses until a dated amendment to the registration settles it.", 4)
+                      f"{n} of {L.ABORT_LIMIT} starts of this freeze; at {L.ABORT_LIMIT}, every "
+                      "further start of this freeze refuses until a dated amendment to the "
+                      "registration settles it.", 4)
 
 
 def full_batch(frozen: str) -> int:

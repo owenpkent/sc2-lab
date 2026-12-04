@@ -84,8 +84,9 @@ RESULT_COLUMNS = (
     "commit", "head_commit",
 )
 MAX_RESTARTS = 2  # registered: a crash restarts that run with the same seed, at most twice
-# Registered: a planned run whose exception aborted the batch on this many separate starts blocks
-# every further start until a dated amendment settles it (never scored, never skipped).
+# Registered: a planned run whose exception aborted the batch on this many separate starts of one
+# freeze blocks every further start of that freeze until a dated amendment settles it (the
+# harness does not score or skip a run at that limit).
 ABORT_LIMIT = 3
 C3_REPEATS_OK = ("exactly", "approximately")  # the C3 comparison must have happened
 COUNT_COLUMNS = ("wins", "losses", "draws", "timeouts")
@@ -768,13 +769,16 @@ def abort_kind(exc: BaseException) -> str:
     return "resource_error" if resource else "abort"
 
 
-_ABORT_RE = re.compile(r"^ABORT method=(\S+) scenario=(\S+) seed=(-?\d+) key=(\d+) ")
+_ABORT_RE = re.compile(r"^ABORT freeze=([0-9a-f]{40}) method=(\S+) scenario=(\S+) "
+                       r"seed=(-?\d+) key=(\d+) kind=\S+ error=")
 
 
-def abort_line(method, scenario, seed, key, kind: str, error) -> str:
-    """The restart-log line for a run that raised (one line; `abort_counts` reads it back)."""
-    return (f"ABORT method={method} scenario={scenario} seed={seed} key={key} kind={kind} "
-            f"error={' '.join(str(error).split())}")
+def abort_line(freeze, method, scenario, seed, key, kind: str, error) -> str:
+    """The restart-log line for a run that raised (one line; `abort_counts` reads it back).
+    `freeze` is the freeze commit the batch ran under (for a pilot, the pilot's commit): the
+    count is scoped to it."""
+    return (f"ABORT freeze={freeze} method={method} scenario={scenario} seed={seed} key={key} "
+            f"kind={kind} error={' '.join(str(error).split())}")
 
 
 def precondition_line(method, scenario, seed, key, error) -> str:
@@ -785,34 +789,51 @@ def precondition_line(method, scenario, seed, key, error) -> str:
             f"error={' '.join(str(error).split())}")
 
 
-def abort_counts(log_text: str) -> dict[tuple, int]:
-    """ABORT lines in the restart log per (method, scenario, seed, key), all as strings. A start
-    ends at its first abort, so the count is the number of starts on which that run aborted.
-    PRECONDITION lines (the run never executed) are not counted."""
+def abort_log_problems(log_text: str) -> list[str]:
+    """ABORT lines in the restart log that cannot be read: no 40-hex freeze commit, or not the
+    format `abort_line` writes. Such a line cannot be given to a freeze, so `--full` refuses
+    (fail closed) and names it."""
+    bad = []
+    for n, line in enumerate(log_text.splitlines(), 1):
+        if line.startswith("ABORT ") and _ABORT_RE.match(line) is None:
+            bad.append(f"restart log line {n} is an ABORT line that cannot be read (no 40-hex "
+                       f"freeze commit, or not the registered format): {line[:160]!r}")
+    return bad
+
+
+def abort_counts(log_text: str, freeze: str) -> dict[tuple, int]:
+    """ABORT lines in the restart log recorded under the freeze commit `freeze`, per (method,
+    scenario, seed, key), all as strings. A start ends at its first abort, so the count is the
+    number of starts of that freeze on which the run aborted. Lines of another freeze are not
+    counted (the plan reuses method, scenario, seed and key across freezes); neither are
+    PRECONDITION lines (the run never executed)."""
     counts: dict[tuple, int] = {}
     for line in log_text.splitlines():
         m = _ABORT_RE.match(line)
-        if m:
-            counts[m.groups()] = counts.get(m.groups(), 0) + 1
+        if m and m.group(1) == freeze:
+            counts[m.groups()[1:]] = counts.get(m.groups()[1:], 0) + 1
     return counts
 
 
-def abort_limit_problems(log_text: str) -> list[str]:
-    """Planned runs (C1 controls and the 280 runs) that have aborted on ABORT_LIMIT or more
-    separate starts: `--full` refuses to start. Nothing is scored 0 or skipped here; the case is
-    settled by a dated amendment to the registration. Pilot and M0 aborts carry other evaluation
-    keys and are never counted; neither is a failed precondition check (a PRECONDITION line)."""
-    counts = abort_counts(log_text)
-    bad = []
+def abort_limit_problems(log_text: str, freeze: str) -> list[str]:
+    """Why `--full` may not start under the freeze commit `freeze`: an ABORT line that cannot be
+    read (`abort_log_problems`), or a planned run (C1 controls and the 280 runs) that has aborted
+    on ABORT_LIMIT or more separate starts of this freeze. A run at that limit is not scored 0
+    or skipped here; it is settled by a dated amendment to the registration. (A run that returns
+    a crash or nan flag on every attempt is a different case: it is scored 0 automatically.)
+    Pilot and M0 aborts carry other evaluation keys and are never counted; neither is a failed
+    precondition check (a PRECONDITION line) or an abort recorded under another freeze."""
+    bad = abort_log_problems(log_text)
+    counts = abort_counts(log_text, freeze)
     for r in c1_plan() + run_plan():
         ident = (r["method"], r["scenario"], str(r["training_seed"]), str(r["evaluation_key"]))
         n = counts.get(ident, 0)
         if n >= ABORT_LIMIT:
             bad.append(
                 f"run {ident[0]} {ident[1]} seed {ident[2]} (evaluation key {ident[3]}) has "
-                f"aborted on {n} separate starts (limit {ABORT_LIMIT}): it is never scored or "
-                "skipped automatically; settle it with a dated amendment to the registration "
-                "before any further run")
+                f"aborted on {n} separate starts of freeze {str(freeze)[:7]} (limit "
+                f"{ABORT_LIMIT}): a run at that limit is not scored or skipped by the harness; "
+                "settle it with a dated amendment to the registration before any further run")
     return bad
 
 

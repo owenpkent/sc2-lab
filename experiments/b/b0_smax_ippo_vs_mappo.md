@@ -158,8 +158,8 @@ If a scenario name is missing from the installed package, the harness abstains (
 ## Primary metric
 
 Per run: final evaluation win rate (higher is better). A run that still crashes after its restarts
-(NaN final parameters, an inconsistent hook count or a NaN evaluation win rate, as defined under
-"Stopping rule") scores 0 and is reported separately. A run that raises an exception is never
+(non-finite final parameters (NaN or infinity), an inconsistent hook count or a NaN evaluation
+win rate, as defined under "Stopping rule") scores 0 and is reported separately. A run that raises an exception is never
 scored: it aborts the batch and is repeated.
 
 Primary: average probability of improvement P(MAPPO > IPPO) over scenarios, 95 per cent stratified
@@ -179,11 +179,12 @@ flag (ok, crash or nan), never a win rate, until the batch ends. Order: P0 and C
 then in `--full`, C1 first, then all IPPO runs, then all MAPPO runs, each scenario in the listed
 order. No run is dropped.
 
-Crashes. A crash is an outcome of a run that completed without raising an exception: NaN final
-parameters (flag nan), or an evaluation whose hook count is inconsistent or whose win rate is NaN
-(flag crash). A crash restarts that run with the same seed, at most twice per start; each failed
+Crashes. A crash is an outcome of a run that completed without raising an exception: non-finite
+final parameters (NaN or infinity in any parameter; flag nan), or an evaluation whose hook count
+is inconsistent or whose win rate is NaN (flag crash). A crash restarts that run with the same seed, at most twice per start; each failed
 attempt is logged in `_evidence/b0_restart_log.txt`. If the last attempt fails as well, the run
-is written as a row with that flag, 2 restarts and a score of 0, and is not repeated. The count
+is written as a row with that flag, 2 restarts and a score of 0, and is not repeated. That
+score of 0 is automatic and needs no amendment. The count
 of attempts is per start: a run that is aborted or stopped after one or two failed attempts has
 no row, begins again at attempt 0 when the batch is resumed, and its row's `restarts` column
 counts the attempts of the start that wrote the row only. The restart log keeps every attempt of
@@ -202,8 +203,9 @@ exception is raised and its type, never by its message text.
   to the restart log (method, scenario, seed, evaluation key, the message). It is not counted.
 - Every other exception a run raises, a GPU resource error (out of memory, device lost,
   `RESOURCE_EXHAUSTED`, CUDA error), a `MemoryError` and a missing dependency included. The
-  harness appends one `ABORT` line to the restart log (method, scenario, seed, evaluation key, a
-  kind label, the exception type and text, followed by the traceback). It is counted, see below.
+  harness appends one `ABORT` line to the restart log (the freeze commit the batch runs under,
+  method, scenario, seed, evaluation key, a kind label, the exception type and text, followed by
+  the traceback). It is counted, see below.
   The harness's list of resource patterns only sets the kind label in the evidence
   (`resource_error`, `missing_dependency` or `abort`); it decides nothing.
 
@@ -223,7 +225,11 @@ exception), so the batch is stopped by signalling its recorded PID.
 
 Three aborts. The harness counts the `ABORT` lines of each planned run (the 14 C1 controls and
 the 280 runs) in the restart log, across starts; a start ends at its first abort, so the count is
-the number of starts on which that run aborted. `PRECONDITION` lines are never counted, however
+the number of starts on which that run aborted. The count is per freeze: only `ABORT` lines that
+record the current freeze commit are counted, so aborts under an earlier freeze never block a
+later one, although the plan reuses method, scenario, seed and evaluation key. An `ABORT` line
+with no 40-hex freeze commit, or that cannot be read, makes `--full` refuse before any run, with
+a message naming the line. `PRECONDITION` lines are never counted, however
 many there are. When the same run has aborted on three separate
 starts, every further `--full` start refuses before any run, with a message naming the run. That
 case is settled by a dated amendment under "Post-freeze record" before any further run. The
@@ -237,18 +243,22 @@ The amendment states the cause and does one of two things, and nothing else.
   `_evidence/b0_restart_log.txt`, and treats a missing file as no aborts. So the restart log is
   archived by renaming it to `_evidence/b0_restart_log_<amendment date>.txt`: a manual step,
   recorded in the amendment with the new file name and committed with it before the next start.
-  The next start then finds no log, counts from zero for every run, and begins a new log with
-  the first event it logs. Files under `_evidence/` are outside the code check, so the rename
+  The next start, under the same freeze, then finds no log, counts from zero for every run, and
+  begins a new log with the first event it logs. Files under `_evidence/` are outside the code check, so the rename
   does not void any evidence. The archived log is kept and tracked; the report cites restart-log
   entries from it as well.
 - (b) It changes the registered treatment of that run. That is a code change under
   experiments/b, so it voids the hook-validation and pilot evidence again and the batch cannot
   continue under this freeze: the harness refuses to resume, and the evidence and the freeze are
-  done again.
+  done again. Under the new freeze the count starts from zero by itself, because the earlier
+  `ABORT` lines record the earlier freeze commit: the restart log is neither renamed nor
+  edited. The harness refuses a results file from the earlier freeze, as described below.
 
 No results row is ever written or changed by hand (the only manual edit of the results file is
-removing an incomplete last record, described below), and no run is scored 0 or skipped without
-such an amendment.
+removing an incomplete last record, described below). A run that has reached the three-abort
+limit is scored 0 or skipped only if such an amendment changes its registered treatment under
+(b). This requirement applies to that case alone: a run that returns a crash or nan flag on all
+three attempts of a start is scored 0 automatically, as registered under "Crashes".
 
 If the GPU is needed back mid-batch, the batch is stopped and later resumed from the runs already
 written; the harness resumes only at the same freeze commit (the `commit` column of the rows),
@@ -330,7 +340,8 @@ significance.
 
 ## Kill criteria (any one ends the experiment)
 
-- K1. More than 5 per cent of runs crash or produce NaN after up to 2 restarts with the same seed:
+- K1. More than 5 per cent of runs crash (non-finite final parameters, NaN or infinity, included)
+  after up to 2 restarts with the same seed:
   result not interpretable. Restarts are logged; only final failures (rows flagged crash or nan)
   count toward K1. An aborted run has no row and is repeated, so it does not count. K1 is
   judged once, after the batch; it is not an early stop.
@@ -401,12 +412,16 @@ crash and abort rule was narrower than the code's: an exception whose text was n
 resource pattern list would have been restarted twice and then scored 0. Owen chose the stricter
 of the two fixes it offered, and the rule was tightened in the code and in "Stopping rule": any
 exception raised by a run aborts the batch (no row, no automatic restart, never scored, repeated
-on resume); a crash is only an outcome of a run that completed (NaN final parameters, an
+on resume); a crash is only an outcome of a run that completed (non-finite final parameters, an
 inconsistent hook count, a NaN evaluation win rate); a planned run that has aborted on three
 separate starts blocks further starts until a dated amendment. This changed code under
 experiments/b, so the earlier hook-validation and pilot evidence is void (hook validation, CPU
 smoke and quick output at commit `bbba934`; pilot attempt 2 at commit `c96c182`): the harness
 refuses `--pilot` and `--full` on it. Steps 2 and 3 below are to be done again at the new code.
+A review of the pull request (2026-12-04) then changed three things before any evidence was
+regenerated: the three-abort count is per freeze (each `ABORT` line records its freeze commit),
+the amendment requirement is stated for the three-abort case only, and the crash definition
+names non-finite parameters (NaN or infinity), which is what the code always checked.
 
 To do, in this order:
 1. [x] A short adversary re-check of the fixes (done 2026-12-01,
