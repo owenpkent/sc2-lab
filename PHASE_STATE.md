@@ -11,13 +11,14 @@ reaches L* = 4 (MediumHard) against the Terran built-in AI on the Linux build 4.
 4 [0.562, 0.809], three wins above the bar and map-dependent; levels 6 and 7 are won 6/50 and 5/50.
 Frame A1-baseline closed by E1; staircase step 1 done. Next staircase step: level 7 on both maps.
 
-**V5 economy in development (2026-12-03).** Nine seeded CPU-only WSL games across Hard, Harder
-and VeryHard on both maps produced seven wins. With the worker-cap fix, three follow-ups stayed
-on one base and peaked at 22 Probes. Three expanded and peaked at 44. Both caps held with queued
-Probes included, and both VeryHard follow-ups won.
-Replay playback confirmed Gateway morphs and warp-ins. Next is the attack and defense change
-under the [v5 plan](notes/plans/bot_v5_toward_level7_2026-12-03.md). See the
-[development log](notes/plans/bot_v5_devgames.md) for the exploratory results.
+**V5 in development (2026-12-03).** The economy changes merged in PR 13. The follow-up adds base
+defense, wave retreat after 25% losses, and one Assimilator until the natural is ready. The
+six-game merged economy check won both Hard and both Harder games and lost both VeryHard games.
+Playback confirmed Gateway morphs, warp-ins, and the 44-Probe cap including queued orders. The
+one-Assimilator opening improved the early hold on Simple64 VeryHard seed 642. Later tests of a
+44-supply attack and Forge +1 also lost, so the follow-up keeps the 30-supply launch threshold.
+See the [development log](notes/plans/bot_v5_devgames.md) and
+[v5 plan](notes/plans/bot_v5_toward_level7_2026-12-03.md). A3 is still a candidate.
 
 **Scaffold plus literature.** Process skeleton ported from quant-research, a minimal Protoss macro bot
 (`bots/protoss_macro.py`), local runner, AI Arena ladder entry, tests. AlphaStar claims in
@@ -86,8 +87,8 @@ no-go on the B0 batch ([TODO.md](TODO.md)).
 
 ## Last verified state
 
-- Tests: `uv run python tools/run_all_checks.py` (2026-12-03) passed Ruff, pytest, style and records
-  on the v5 economy branch after integrating A1. B0 `--hook-validate`, `--cpu-smoke` and `--quick`
+- Tests: `tools/run_all_checks.py` (2026-12-03) passed Ruff, pytest, style and records on
+  `bot-v5-validation`. B0 `--hook-validate`, `--cpu-smoke` and `--quick`
   (WSL venv, CPU only) all pass at commit `bbba934`; their output is in
   [experiments/b/_evidence/](experiments/b/_evidence/b0_quick.txt).
 - Last LEARNINGS: #1 (A1 baseline, 2026-12-03).
