@@ -124,8 +124,15 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
   [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md) (JaxMARL reference IPPO vs MAPPO,
   all 14 SMAX scenarios, 10 seeds). Done: draft, vendored trainers, harness, hook validation, pre-run
   adversary pass with fixes, re-check (PASS_WITH_FIXES), its eight blocking fixes, CPU evidence
-  at `bbba934`, pilot passed 2026-12-03 (attempt 2). To do: the short adversary pass, then the
+  at `bbba934`, pilot passed 2026-12-03 (attempt 2), the short pre-freeze adversary pass
+  ([report](experiments/b/_b0_smax_ippo_vs_mappo_preRun_prefreeze_adversary.md), PASS_WITH_FIXES)
+  and the abort-rule change it led to (2026-12-04). That change touched code under
+  `experiments/b`, so the hook-validation, pilot, CPU-smoke and quick evidence is void and must
+  be regenerated at the new commit. To do: regenerate the evidence (item below), then the
   freeze (one commit, which also registers the B0 frame here).
+  - [ ] Regenerate the B0 evidence at the commit that holds the abort-rule change. First, in
+    the WSL venv on CPU: `--hook-validate`, `--cpu-smoke` and `--quick`, output committed under
+    `_evidence/`. Then the GPU pilot (`--pilot`), which needs Owen's go-ahead on the GPU.
 - [ ] **B1: does learning when to attack beat the best fixed threshold?** Candidate: the macro
   bot with the attack decision learned; everything else (production, unit control) identical to
   the baseline. Baseline: the same bot with the A2 threshold. Both frozen before evaluation.
@@ -171,7 +178,8 @@ marked "design call" are choices made in the main loop, for Owen to overrule.
   table has a tracked home and a one-line rubric.
 - [x] **B0-R1:** `--hook-validate`, `--cpu-smoke` and `--quick` re-run in the WSL venv on CPU at
   commit `bbba934` (after the review fixes below); each evidence file names its commit. Re-run them if code under
-  `experiments/b` changes before the pilot (the gate refuses otherwise).
+  `experiments/b` changes before the pilot (the gate refuses otherwise). Void since the
+  2026-12-04 abort-rule change: to be regenerated at the new commit (see the B0 item above).
 - [x] **B0-R2:** hook validation is a gate: `--pilot` and `--full` refuse without a passing file
   recorded at the same code.
 - [x] **B0-R3:** a run that ends in NaN or with an inconsistent hook count is restarted, up to
@@ -202,8 +210,10 @@ marked "design call" are choices made in the main loop, for Owen to overrule.
   pilot evidence lost on a missing dependency). All five are fixed; each regression test was
   run against the old code and failed there.
 - [ ] Non-blocking items from both reports (A1 5 to 10, B0 R9 to R12) are open; see the reports.
-- [ ] A short adversary pass on the B0 fixes before the B0 freeze (its batch is over 8 hours).
+- [x] A short adversary pass on the B0 fixes before the B0 freeze (its batch is over 8 hours).
   Waived for A1 by Owen on 2026-12-03 under the new freeze rule in [CLAUDE.md](CLAUDE.md).
+  Done for B0 on 2026-12-04, PASS_WITH_FIXES, with an addendum on the stricter abort rule:
+  [report](experiments/b/_b0_smax_ippo_vs_mappo_preRun_prefreeze_adversary.md).
 
 ## Open: harness review (2026-12-01)
 

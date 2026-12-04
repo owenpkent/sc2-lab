@@ -84,6 +84,9 @@ RESULT_COLUMNS = (
     "commit", "head_commit",
 )
 MAX_RESTARTS = 2  # registered: a crash restarts that run with the same seed, at most twice
+# Registered: a planned run whose exception aborted the batch on this many separate starts blocks
+# every further start until a dated amendment settles it (never scored, never skipped).
+ABORT_LIMIT = 3
 C3_REPEATS_OK = ("exactly", "approximately")  # the C3 comparison must have happened
 COUNT_COLUMNS = ("wins", "losses", "draws", "timeouts")
 FLAGS = ("ok", "crash", "nan")
@@ -745,17 +748,72 @@ _RESOURCE_RE = re.compile(
 
 
 def is_resource_error(text) -> bool:
-    """True when an error text names a resource failure (memory, device). Such an error aborts
-    the batch: it is never restarted and never scored as a crashed run."""
+    """True when an error text names a resource failure (memory, device). This only labels an
+    abort in the evidence (`abort_kind`): every exception a run raises aborts the batch, whether
+    or not its text matches."""
     return _RESOURCE_RE.search(str(text)) is not None
 
 
 def abort_kind(exc: BaseException) -> str:
-    """How a pilot abort is labelled in the evidence: `missing_dependency` (an ImportError),
-    `resource_error` (memory or device), otherwise `abort`."""
+    """How an abort is labelled in the evidence: `missing_dependency` (an ImportError),
+    `resource_error` (memory or device), otherwise `abort`. A label only: it never decides
+    whether a run aborts or whether the abort is counted. An exception that already carries a
+    `kind` keeps it (the harness sets `precondition` on a failed precondition check)."""
+    kind = getattr(exc, "kind", None)
+    if kind:
+        return kind
     if isinstance(exc, ImportError):
         return "missing_dependency"
-    return "resource_error" if is_resource_error(exc) else "abort"
+    resource = isinstance(exc, MemoryError) or is_resource_error(exc)
+    return "resource_error" if resource else "abort"
+
+
+_ABORT_RE = re.compile(r"^ABORT method=(\S+) scenario=(\S+) seed=(-?\d+) key=(\d+) ")
+
+
+def abort_line(method, scenario, seed, key, kind: str, error) -> str:
+    """The restart-log line for a run that raised (one line; `abort_counts` reads it back)."""
+    return (f"ABORT method={method} scenario={scenario} seed={seed} key={key} kind={kind} "
+            f"error={' '.join(str(error).split())}")
+
+
+def precondition_line(method, scenario, seed, key, error) -> str:
+    """The restart-log line for a run stopped by one of the harness's own precondition checks (a
+    missing scenario, a backend that is not the GPU) before any training or evaluation. Its
+    prefix is not ABORT, so `abort_counts` never counts it."""
+    return (f"PRECONDITION method={method} scenario={scenario} seed={seed} key={key} "
+            f"error={' '.join(str(error).split())}")
+
+
+def abort_counts(log_text: str) -> dict[tuple, int]:
+    """ABORT lines in the restart log per (method, scenario, seed, key), all as strings. A start
+    ends at its first abort, so the count is the number of starts on which that run aborted.
+    PRECONDITION lines (the run never executed) are not counted."""
+    counts: dict[tuple, int] = {}
+    for line in log_text.splitlines():
+        m = _ABORT_RE.match(line)
+        if m:
+            counts[m.groups()] = counts.get(m.groups(), 0) + 1
+    return counts
+
+
+def abort_limit_problems(log_text: str) -> list[str]:
+    """Planned runs (C1 controls and the 280 runs) that have aborted on ABORT_LIMIT or more
+    separate starts: `--full` refuses to start. Nothing is scored 0 or skipped here; the case is
+    settled by a dated amendment to the registration. Pilot and M0 aborts carry other evaluation
+    keys and are never counted; neither is a failed precondition check (a PRECONDITION line)."""
+    counts = abort_counts(log_text)
+    bad = []
+    for r in c1_plan() + run_plan():
+        ident = (r["method"], r["scenario"], str(r["training_seed"]), str(r["evaluation_key"]))
+        n = counts.get(ident, 0)
+        if n >= ABORT_LIMIT:
+            bad.append(
+                f"run {ident[0]} {ident[1]} seed {ident[2]} (evaluation key {ident[3]}) has "
+                f"aborted on {n} separate starts (limit {ABORT_LIMIT}): it is never scored or "
+                "skipped automatically; settle it with a dated amendment to the registration "
+                "before any further run")
+    return bad
 
 
 def pilot_line(role: str, **kw) -> str:

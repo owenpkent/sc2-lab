@@ -280,3 +280,157 @@ None of R9 to R12 or N1 to N6 should block the freeze.
 
 MOVED. The pass confirms the 16 fixes and the freeze path, and it changes the registered text before
 the freeze: the definition of a crash and of an aborted batch, which decides which runs score 0.
+
+## Addendum 2026-12-04: re-check after the stricter abort rule
+
+Scope: the uncommitted change on branch `b0-prefreeze-adversary` (two `.py` files, the registration
+and the tests) that replaces required fix 1 above with its stricter alternative. Read only: the
+`git diff` of the four files, the changed functions in full, and `rg` over `experiments/b`. Nothing
+was run, no probe script included, so every statement below is from reading. The 16 new or changed
+tests were read by name only. Line numbers are those of the changed files in the worktree.
+
+This addendum supersedes two statements above: "no code change and no evidence re-run" (verdict and
+required fix 1) and open check 4. Both evidence gates are now void, see E below.
+
+### Verdict for the change
+
+PASS_WITH_FIXES. The code does what the rule says, and I found no exception path that can still
+produce a zero row. Four sentences of the registration do not yet state the code's rule; all four are
+text edits in the span that is still open.
+
+### A. Does the code do exactly this
+
+- Any exception a run raises aborts, with no row: `run_with_restarts` (harness 456-467) has two
+  handlers and both raise. `except Exception` (462-463) logs one ABORT line with the traceback
+  (`_abort`, 429-441; `abort_line`, logic 774-777) and raises `EnvironmentAbort`. The old fallback
+  that built a zero row after three exceptions is deleted. `append_row` is reached only when
+  `run_with_restarts` returns (harness 759, 774). CONFIRMED.
+- Precondition: `EnvironmentAbort` is raised in three places only, all before training: harness 350,
+  358 and 227 (`backend_info`, called only at 351). It is logged as one PRECONDITION line
+  (417-426; logic 780-785) and re-raised. `_ABORT_RE` (logic 771) needs the prefix `ABORT `, so the
+  line is never counted. CONFIRMED.
+- A returned row flagged nan or crash still restarts, same seed, at most twice in one start, and the
+  last attempt's row is kept with `restarts` 2 and a score of 0 (harness 464-467; flags set at
+  372-373 and 379-385). CONFIRMED.
+- Three aborts: `abort_limit_problems` (logic 800-816) is called at every `--full` start (harness
+  712) and refuses at a count of 3 or more. CONFIRMED.
+- Nothing else changed in behaviour that I could find: the logic diff is additive apart from
+  docstrings and `abort_kind` (a label), and the pilot now catches the wrapped exception (harness
+  571, 621) where it caught `ImportError` directly. One new side effect: a failed pilot or M0 run
+  now also writes an ABORT line to the restart log, with a pilot key, so it is never counted.
+
+### B. Attempts to break it
+
+| Attack | Result |
+|---|---|
+| An exception that still yields a zero row | Not found. `run_one` has one `try` (354-358) and it raises. Flags come only from numeric checks on a run that returned. |
+| A run silently skipped or dropped | Not found. An abort writes no row, so the run is not in `done` (harness 752) and is repeated. A final nan or crash row is in `done`, as registered. |
+| A partial row or truncated file from an abort | Not from an abort: it is raised before `append_row`. A write error inside `append_row` can still cut a record; the registered byte check handles that (logic `results_file_check`). |
+| Two ABORT lines from one start | Not found. The first exception ends `full_batch`; the M0 loop breaks (harness 628). |
+| A resume that resets the count | Not by the harness: the log is only ever opened for append (harness 402) and read whole at each start (407-408, 712). Deleting or editing the untracked log resets it; that is a process rule, not enforced. |
+| A log line the regex misses | Not found. The ABORT line starts its own line (the timestamped prefix ends in a newline, harness 436-437), the error text is collapsed to one line with `str.split` (logic 776-777), and `seed=(-?\d+)` accepts the control seed -1. |
+| Control versus planned run | Distinct: a control is `random`, seed -1, key 20000 + index (`_run_ident`, harness 411-414); no planned run shares any of the three. Pilot and M0 keys are outside both plans. |
+| Operator stop counted | `KeyboardInterrupt` is not an `Exception`, so neither handler sees it: no line, no count (a test of that name exists, tests 1074-1083). A kill by PID raises nothing. One case is NOT settled by reading, see D. |
+
+Two things the attacks did turn up, both fail closed (no row):
+
+- A count can be missed. If the restart log cannot be written (`_log_restart`, harness 400-404),
+  the write error replaces the abort: traceback, no ABORT line, no count.
+- The check at harness 354-358 turns any exception raised inside it into a precondition, whatever
+  it is. In practice that block is a dictionary lookup after the trainer has already imported
+  jaxmarl (353), so I could not name a real error it would mislabel.
+
+### C. Registration against the new code: mismatches
+
+Agree: "Primary metric" (160-163), "Crashes" apart from M2 (182-187), "Aborts" apart from M3
+(189-204), the count and what is excluded from it (209-213, 215-216), K1 (296-299), the pilot and
+M0 sentences (250-252, 256-259), the `--full` refusal list (341-342), the console flags (177-178).
+
+- M1 (the one that matters). Registration 213-215: the three-abort case "is settled by a dated
+  amendment ... before any further run". The code has no way to be told that it was settled: logic
+  800-816 with harness 712 refuses for as long as the three ABORT lines are in
+  `_evidence/b0_restart_log.txt`. So after the amendment the only ways to start again are to edit
+  or move the log by hand, or to change code, which voids the evidence and needs a new freeze. The
+  text names neither, and it does not say what the amendment may decide. "The harness never scores
+  such a run 0 and never skips it" (214-215) binds the harness only: a hand-written crash row would
+  pass `validate_row` and `summarise`. The discretion the stricter rule removed from the code comes
+  back at the amendment unless the text closes it.
+- M2. Registration 184: "at most twice". The cap is per start: the attempt counter begins at 0 on
+  every start (harness 456). A run with one or two logged failed attempts that is then aborted or
+  stopped gets three fresh attempts on resume, and its row's `restarts` counts the last start only.
+- M3. Registration 189-193 says any exception raised by a run exits "with a message naming the run
+  and the exception" and is logged in one of two ways. An exception raised after the run returned,
+  while its sidecar or row is written (harness 759 and 774 into 470-480 and 483-488, the invalid-row
+  `ValueError` at 488 included), is not caught at 737: the batch ends with a traceback, no ABORT or
+  PRECONDITION line, no count, and the run is repeated on resume without limit. The same holds for
+  `SystemExit`. No row is written, so it fails closed, but the text does not describe it.
+- M4. Registration 249-250, the reason for M0: "a crash that hit one method only would bias D". A
+  memory failure is no longer a crash and is never scored. What it costs now is one of a run's
+  three starts and, at three, a stopped batch.
+
+### D. Does the registered analysis still work
+
+Yes. K1 counts rows whose flag is not ok (logic 496, 545), and such rows now come only from a run
+that returned; nothing in `summarise`, `decide`, `validate_row`, `k2_control_problem` or the C4
+summary reads how a crash arose. The 2s3z control stop (harness 763-767) still applies to a control
+that returns flag crash three times. One improvement falls out: a control that raises is now
+repeated on resume, where before three exceptions wrote a crash row that could not be repeated.
+The zero-row bias shown in section 3.1 above is closed for exceptions. It remains, as registered,
+for a fault that corrupts numbers without raising (NaN parameters after three attempts).
+
+Not settled by reading: Ctrl-C. Both trainers call a Python callback on every update through
+`jax.experimental.io_callback` (ippo 450, mappo 612). If an interrupt lands while that callback
+runs and jax hands it back as a runtime error, harness 462 would count an operator stop as an
+abort, against registration 206-207. I do not know that jax does this. A stop by PID with the
+default terminate signal raises nothing and is safe either way.
+
+### E. Evidence
+
+- Void as gates: `_evidence/b0_hook_validation.txt` (commit `bbba934`) and `_evidence/b0_pilot.txt`
+  (commit `c96c182`). Stale but not gated: `b0_cpu_smoke.txt` and `b0_quick.txt` (both `bbba934`);
+  only freeze step 2 asks for them again.
+- The harness refuses in both states. While the change is uncommitted: `--pilot` at harness 558 and
+  `--hook-validate` at 267 through the dirty-tree check, `--full` at 707. Once committed:
+  `same_code` (525-528) fails for `bbba934` because `.py` files under `experiments/b` differ, so
+  `hook_gate_problems` (531-536) stops `--pilot` and `freeze_problems` (698-699) stops `--full`;
+  and a new hook file alone is not enough for `--full`, which also checks the pilot's commit (708).
+  A new pilot moves the old file to `b0_pilot_prev_1.txt` (539-551).
+- The registration no longer cites the old evidence as current: 361-372 call it void, step 3 is
+  unticked (380-382), and the attempt 2 entry says "void for the freeze" (400-401). Nothing in the
+  hashed span quotes a pilot number.
+- Still citing it as current, outside the registration and unchanged in this worktree: `TODO.md`
+  125-128 and 172-174, `PHASE_STATE.md` 64, 69-70 and 90-91, `experiments/README.md` 23.
+
+### Required fixes (all text, in the open span of the registration)
+
+1. Lines 213-216: say what the amendment may decide and the logged manual step that lets `--full`
+   start again (for example: the cause is fixed outside `experiments/b` code, the restart log is
+   moved to `_evidence/b0_restart_log_prev_<n>.txt` and named in the amendment, the run is repeated
+   with its registered seed); say that a cause needing a code change ends the batch and needs a new
+   freeze; say whether an amendment may ever write a row by hand (the strict reading is no).
+2. Line 184: "at most twice per start", plus one sentence that a run interrupted by an abort or a
+   stop begins again at attempt 0 on resume and that the restart log keeps every attempt.
+3. Lines 189-193: add the third case, an error while a finished run's sidecar or row is written:
+   no complete row, a traceback, no log line, not counted, the run repeated on resume.
+4. Lines 249-250: replace "a crash that hit one method only would bias D" with the present reason
+   (a memory failure aborts the batch and uses one of the run's three starts).
+
+Also, not in the registration: bring `TODO.md`, `PHASE_STATE.md` and `experiments/README.md` (lines
+in E) in line with the void evidence in the same commit.
+
+### Needs a run to settle
+
+- `--hook-validate`, `--cpu-smoke` and `--quick` on CPU in the WSL venv, then the GPU pilot, all at
+  the commit that holds this change.
+- The changed tests: I did not run them.
+- Ctrl-C during training (D): one interrupt during a CPU smoke run would show whether it surfaces
+  as `KeyboardInterrupt`. Until then, stop the batch by PID.
+- N4 above now costs more: an out-of-memory error on the first 27m_vs_30m run would use one of that
+  run's three starts. Worth knowing before the batch, or run `--full` with headroom above the probed
+  fraction.
+
+### Grade for the change
+
+MOVED. The stricter rule is implemented as described and closes the zero-row path this report found;
+the re-check changes the registered text in four places, one of which (the amendment with no exit)
+decides how a blocked batch may continue.

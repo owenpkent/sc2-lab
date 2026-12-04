@@ -63,11 +63,14 @@ The A1 registration and exploratory history are in
   all 14 SMAX scenarios, 10 seeds. Vendored trainers pinned by sha256; the eval hook is validated on
   CPU at commit `bbba934` and that is now a gate. The pilot passed on 2026-12-03 (attempt 2;
   [evidence](experiments/b/_evidence/b0_pilot.txt)): about 5 minutes per run on 2s3z, a rough
-  batch estimate of 23.5 h from those runs only. Next: the short adversary pass on the fixes, then the freeze.
+  batch estimate of 23.5 h from those runs only. The hook-validation, pilot, CPU-smoke and quick
+  evidence is void since the 2026-12-04 abort-rule change (code under `experiments/b` changed after
+  the short pre-freeze adversary pass) and must be regenerated at the new commit. Next: the CPU
+  checks, then the GPU pilot (Owen's go-ahead), then the freeze.
 
 **Frameless-window guard in force** (reworded 2026-12-03: setup and development-seed runs allowed).
-Next: A1 is banked (LEARNINGS #1); for B0, the short adversary
-pass, the freeze, and Owen's go or no-go on the B0 batch (roughly 23.5 h of GPU from 2s3z timings, shared with Unreal renders). The adversary re-check
+Next: A1 is banked (LEARNINGS #1); for B0, regenerating the evidence
+voided by the 2026-12-04 abort-rule change (CPU checks, then the GPU pilot), the freeze, and Owen's go or no-go on the B0 batch (roughly 23.5 h of GPU from 2s3z timings, shared with Unreal renders). The adversary re-check
 ran on 2026-12-01 (CPU only): [A1](experiments/a/_a1_macro_vs_builtin_preRun_recheck_adversary.md) and
 [B0](experiments/b/_b0_smax_ippo_vs_mappo_preRun_recheck_adversary.md) are both PASS_WITH_FIXES,
 grade MOVED. All twelve blocking fixes are applied (four for A1; one blocking the B0 pilot and
@@ -88,8 +91,9 @@ no-go on the B0 batch ([TODO.md](TODO.md)).
 
 - Tests: `uv run python tools/run_all_checks.py` (2026-12-03) passed Ruff, pytest, style and records
   on the v5 economy branch after integrating A1. B0 `--hook-validate`, `--cpu-smoke` and `--quick`
-  (WSL venv, CPU only) all pass at commit `bbba934`; their output is in
-  [experiments/b/_evidence/](experiments/b/_evidence/b0_quick.txt).
+  (WSL venv, CPU only) all passed at commit `bbba934`; their output is in
+  [experiments/b/_evidence/](experiments/b/_evidence/b0_quick.txt). Void since the 2026-12-04
+  abort-rule change, with the pilot evidence: to be regenerated at the new commit.
 - Last LEARNINGS: #1 (A1 baseline, 2026-12-03).
 - Git: `main`, public at github.com/owenpkent/sc2-lab. Changes land through a branch and a pull
   request; GitHub deletes a branch when its pull request merges.
