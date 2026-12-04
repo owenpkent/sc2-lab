@@ -1,0 +1,42 @@
+Human Protoss vs Terran pilot, 2026-12-04. Step 4 of the human PvT plan. Five replays, strictly one at a time,
+CPU only, headless Linux build 4.9.2 in WSL. Rule fixed before any was opened: the first three rows of
+stratum A and the first two rows of stratum B of pvt_sample_2026-12-04.csv, in file order. They stay in the
+sample whatever happened.
+
+Command per replay (run from the repo root in WSL, SC2PATH set to the headless install):
+    python scripts/replay_view/extract.py <replay>.SC2Replay <out>.jsonl --player-id <Protoss id>
+Default sampling (every 11 loops), unit rows included. Output kept in an untracked folder in WSL.
+Then: python3 scripts/replay_view/timings.py <out>.jsonl
+
+Result: 5 of 5 played, no errors. Observed player was Protoss in all five.
+Game length: the sample CSV duration column is game loops / 16 (seconds). Below, length is loops / 22.4
+(Faster game time, the clock the timings use).
+
+stratum | replay id (first 8) | CSV duration | length (loops/22.4) | extract s | jsonl bytes | result
+A | 861e7603 | 1281 | 15:15 (20497 loops) | 24.96 | 21,860,650 | Victory
+A | 01f1e602 | 1343 | 16:00 (21483 loops) | 29.81 | 24,956,739 | Victory
+A | 5f7f294c |  922 | 10:57 (14718 loops) | 18.36 | 14,879,318 | Defeat
+B | 5653bc27 | 2339 | 27:50 (37416 loops) | 55.31 | 45,691,154 | Victory (Protoss is player 2)
+B | 3a6cf39f |  677 |  8:03 (10837 loops) | 12.92 |  9,172,138 | Defeat
+Full replay ids are in the sample CSV, in this order.
+
+Timings (from timings.py; m:ss game time; none were None):
+replay   | w3 | w5 | w8 | peak | army4 | army5 | army6 | nat start | nat done | gas2 | contact any | contact army | army at contact (any/army)
+861e7603 | 23 | 34 | 39 | 67 | 4  | 8  | 16 | 1:48 | 2:58 | 2:19 | 1:07 | 2:24 MARINE | 0 / 4
+01f1e602 | 30 | 44 | 72 | 77 | 14 | 18 | 20 | 1:22 | 2:32 | 1:40 | 1:52 | 1:52 MARINE | 0 / 0
+5f7f294c | 27 | 36 | 37 | 51 | 8  | 10 | 25 | 1:38 | 2:48 | 1:52 | 1:33 | 3:14 REAPER | 0 / 4
+5653bc27 | 25 | 45 | 57 | 68 | 9  | 16 | 20 | 1:32 | 2:43 | 1:38 | 1:51 | 2:40 REAPER | 0 / 4
+3a6cf39f | 25 | 35 | 39 | 42 | 14 | 0  | 8  | 2:32 | 3:42 | 1:11 | 1:03 | 1:46 MARINE | 0 / 2
+
+Sanity checks: workers rise from 3 to 5 minutes in every game; natural complete minus natural start is 70 to 71
+s in all five, matching the Nexus build time of 71 s, so the 0.99 health rule for "complete" works on real data.
+Things to read with care, not errors: peak workers exceeds the 8 minute count in the three games where workers
+were lost later (861e7603 peak 67 vs 39 at 8:00); army at 5:00 is 0 in the Defeat 3a6cf39f after 14 at 4:00
+(army wiped); army_at_contact_any is 0 in all five because the first contact is a scouting unit.
+
+Cost, measured: 141.4 s extraction for 4,685 s of game time (33 times real time, startup included);
+mean 28.3 s and 23.3 MB per replay. These five average 1312 s CSV duration against 899 s for the 200 drawn,
+so they are longer than typical. Scaled by CSV duration over all 200 (0.0215 s and 17.8 KB per CSV second):
+Estimate for all 200, one playback at a time: about 65 minutes and about 3.2 GB of jsonl. Without scaling
+(mean of the five times 200): about 94 minutes and 4.7 GB. Plan on 65 to 95 minutes and 3 to 5 GB in WSL,
+the longest drawn game being 2504 s (about 1.9 times the pilot's longest runtime).

@@ -19,6 +19,15 @@ At the 4500 floor Protoss won 5,248 and lost 4,648. The index stores map names i
 languages and the repo holds no verified mapping, so the Acropolis counts cover the exact
 English name only and undercount the map. A sample of 200 fits at either floor.
 
+## Amendment 2026-12-04: two strata of 100
+
+The Design below drew 200 replays from all maps. That would hold only about 15 Acropolis LE games
+(741 of 9,933 in the population), too few to compare with our AcropolisLE games. The sample is now
+two strata of 100 replays each, never pooled without weights: stratum A is the map name exactly
+"Acropolis LE", stratum B is every other map name (including the unmapped localized names). The
+population filter is unchanged. Seed 20261204. Result: stratum A Protoss 50 wins, 49 losses, 1
+undecided; stratum B 51 wins, 49 losses.
+
 ## Question
 
 How do v5's economy and early-army timings compare with high-MMR human Protoss players in
@@ -50,7 +59,7 @@ the VeryHard losses are a combat problem. If it sits behind, the gap says by how
   held out for a later imitation track (gate 6).
 - **Strata.** Acropolis LE alone, for direct comparison with our AcropolisLE games, and all
   maps together. Simple64 is not in the index. Localized map names need mapping first.
-- **Sample.** 200 replays, drawn once with a recorded seed from the filtered list, before any
+- **Sample.** (Superseded by the amendment above: 2 x 100.) 200 replays, drawn once with a recorded seed from the filtered list, before any
   playback. The replay ids are tracked. No replay is swapped out after playback; a replay that
   fails to play is counted and reported.
 - **Metrics, from the Protoss player's view.**
@@ -65,12 +74,21 @@ the VeryHard losses are a combat problem. If it sits behind, the gap says by how
 ## Steps
 
 1. Count the population from the index, by MMR floor and map. No playback.
-2. Move the Nexus and Assimilator timing code into tracked scripts with tests. The development
-   log's versions of these stats are not clearly in tracked code.
-3. Draw and commit the sample list.
-4. Pilot five replays, one at a time on the CPU, to measure cost and check the player view.
-5. Batch playback, one replay at a time, CPU only, after Owen's go-ahead. A first estimate is
-   under an hour for 200 replays, to be corrected by the pilot.
+2. Done 2026-12-04. Move the Nexus and Assimilator timing code into tracked scripts with tests. The
+   development log's versions of these stats are not clearly in tracked code. See
+   [timings.py](../../scripts/replay_view/timings.py) and
+   [test_replay_timings.py](../../tests/test_replay_timings.py). Natural "complete" is the first sample
+   whose health fraction is at least 0.99, since unit rows carry no build progress; extract.py is unchanged.
+3. Done 2026-12-04. Draw and commit the sample list, seed 20261204, per the amendment above. See
+   [draw_pvt_sample.py](../../scripts/replay_data/draw_pvt_sample.py), the
+   [sample](../sweeps/_evidence/pvt_sample_2026-12-04.csv) and its
+   [command record](../sweeps/_evidence/pvt_sample_2026-12-04.txt). The draw is final.
+4. Done 2026-12-04. Pilot five replays (first three of stratum A, first two of B), one at a time on
+   the CPU, to measure cost and check the player view. 5 of 5 played, about 28 s and 23 MB each. Estimate
+   for all 200: about 65 to 95 minutes and 3 to 5 GB. See the
+   [pilot record](../sweeps/_evidence/pvt_pilot_2026-12-04.txt).
+5. Batch playback, one replay at a time, CPU only. Still waiting for Owen's go-ahead. Pilot
+   estimate: 65 to 95 minutes and 3 to 5 GB for 200 replays (the first estimate said under an hour).
 6. Write the summary table to `notes/sweeps/_evidence/` and link it here.
 
 ## Limits

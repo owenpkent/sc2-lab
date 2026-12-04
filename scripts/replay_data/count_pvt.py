@@ -73,10 +73,16 @@ def mmr_counts(games):
     return res
 
 
+def benchmark_population(games, floor):
+    """The benchmark population among P v T games: both MMR present and at least `floor`, split
+    train or none. Shared with draw_pvt_sample.py so the two cannot drift."""
+    return [g for g in games if g[1] is not None and g[2] is not None
+            and min(g[1], g[2]) >= floor and g[0]["unplugged_split"] in ("train", "none")]
+
+
 def map_table(games, floor):
     """Per raw map: games, Protoss wins, losses, other, for the benchmark population."""
-    pop = [g for g in games if g[1] is not None and g[2] is not None
-           and min(g[1], g[2]) >= floor and g[0]["unplugged_split"] in ("train", "none")]
+    pop = benchmark_population(games, floor)
     tab = {}
     for r, _, _, res in pop:
         c = tab.setdefault(r["map"], Counter())
