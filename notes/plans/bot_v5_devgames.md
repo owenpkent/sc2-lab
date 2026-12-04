@@ -211,3 +211,36 @@ Every trial peaked at 44 Probes including queued orders. The four trials recorde
 7 Warpgate morphs and 55, 44, 65 and 57 completed warp-ins respectively. The development bot
 keeps its prior build. The upgrade had no effect on the first engagements, and neither schedule
 showed a repeatable improvement in later fights.
+
+## Probe scouting (2026-12-03)
+
+Four CPU-only WSL games on Simple64 VeryHard Terran tested a single Probe scout against the
+same-seed controls from games 25 and 26. The scout was reserved from mining and construction
+until it came home or died. Both routes recall on damage or a nearby combat threat. Combat and
+production do not act on scouting sightings in this trial.
+
+- The direct route dispatched at 1:50 toward the Terran main, with a planned stop at the enemy
+  natural and a 3:20 recall deadline. Both scouts turned back before reaching the main.
+- The lookout route dispatched at 2:45 to a point 10 map units from the map center toward our
+  natural. It held there until threatened or the 5:10 recall deadline.
+
+First sighting is the first visible Terran combat unit in the replay, sampled every eight loops.
+Scout events use visible units within the Probe's sight radius and are rounded to the nearest
+second.
+
+| # | Seed | Route | Result / length | First combat sighting | Scout outcome | Natural ready / lost | Ready army supply at 6:00 |
+|---|---:|---|---|---|---|---|---:|
+| 25 (control) | 642 | No scout | Defeat / 11:29 | Marine 3:21.4 | n/a | 4:34 / 10:22 | 28 |
+| 33 | 642 | Direct | Defeat / 11:36 | Marine 2:02.9 | Returned 2:14 | 4:35 / 10:55 | 22 |
+| 35 | 642 | Lookout | Defeat / 11:43 | Marine 3:21.4 | Returned 5:18 | 4:34 / 10:18 | 22 |
+| 26 (control) | 643 | No scout | Defeat / 11:08 | Banshee 4:53.6 | n/a | 4:32 / 9:26 | 32 |
+| 34 | 643 | Direct | Defeat / 10:37 | Banshee 5:00.7 | Returned 2:19 | 4:35 / 9:28 | 30 |
+| 36 | 643 | Lookout | Defeat / 10:36 | Banshee 4:52.5 | Lost 4:56 | 4:33 / 9:38 | 38 |
+
+The direct Probe spotted a single Marine about 79 seconds before the matching control, but the
+two direct scouts each recalled within 17 seconds of leaving. Neither saw Terran production.
+The lookout on seed 642 saw its first Marine at about 4:39, after the first threat near a Nexus.
+On seed 643, the lookout saw the Banshee about one second earlier than the control and died
+about three seconds later. The natural completed within three seconds of its control in all
+four games. All four trials stayed within 44 Probes including queued orders and showed Warpgate
+morphs and completed warp-ins. Both routes remain exploratory after the inconsistent warnings.
