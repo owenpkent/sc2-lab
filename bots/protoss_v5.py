@@ -93,7 +93,8 @@ class ProtossV5(BotAI):
         ):
             return False
         if not self.can_afford(UnitTypeId.NEXUS):
-            return bool(self.townhalls.ready)
+            # A base with no mineral harvesters needs to recover before it can save.
+            return any(nexus.assigned_harvesters > 0 for nexus in self.townhalls.ready)
 
         location = await self.get_next_expansion()
         worker = self._pick_builder(location) if location is not None else None

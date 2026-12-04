@@ -89,7 +89,9 @@ def expanding_bot(v5_bot):
     bot.state.game_loop = 4032  # 3:00
     probe = _unit(bot, UnitTypeId.PROBE, 1)
     bot.workers = Units([probe], bot)
-    bot.townhalls = Units([_unit(bot, UnitTypeId.NEXUS, 2)], bot)
+    nexus = _unit(bot, UnitTypeId.NEXUS, 2)
+    nexus._proto.assigned_harvesters = 16
+    bot.townhalls = Units([nexus], bot)
     bot.already_pending = Mock(return_value=0)
     bot.can_afford = lambda _unit_type: bot.minerals >= 400
     bot.get_next_expansion = AsyncMock(return_value=Point2((12, 12)))
@@ -156,9 +158,13 @@ def test_failed_nexus_attempt_allows_spending_before_retry(expanding_bot, site_a
     bot.get_next_expansion.assert_awaited_once()
 
 
-def test_nexus_reservation_requires_completed_townhall(expanding_bot):
+@pytest.mark.parametrize("has_nexus", [True, False])
+def test_nexus_reservation_requires_mineral_harvesting(expanding_bot, has_nexus):
     bot = expanding_bot
-    bot.townhalls.clear()
+    if has_nexus:
+        bot.townhalls.first._proto.assigned_harvesters = 0
+    else:
+        bot.townhalls.clear()
     bot.minerals = 399
 
     assert not asyncio.run(bot.expand())

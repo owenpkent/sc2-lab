@@ -54,8 +54,9 @@ wsl --exec bash -lc 'cd ~/src/sc2-lab && SC2PATH=$HOME/StarCraftII SC2_WSL_DETEC
 `--bot` picks `v4` (default, the frozen A1 bot) or `v5` (development).
 
 Replays are saved to `replays/` (gitignored). Run one game at a time. For v5 development use
-an explicit seed from 0 to 999, excluding 1 and 999. Before playing an evaluation batch, commit
-its pre-registration.
+an explicit seed from 0 to 999, excluding 1 and 999. The flag seeds the game engine. Bot choices
+that use Python's random generator can vary between launches. Before playing an evaluation batch,
+commit its pre-registration.
 
 ## 5. AI Arena
 
