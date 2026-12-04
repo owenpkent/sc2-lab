@@ -18,9 +18,10 @@ def _sample(n):
              "protoss_result": "Win", "duration": "600"} for i in range(n)]
 
 
-def _write_export(path, race="Protoss"):
-    meta = {"type": "meta", "replay": "r", "map_name": "M", "schema": 2, "player_id": 1,
-            "players": [{"id": 1, "race": race}], "every_loops": 11, "result": "Victory"}
+def _write_export(path, race="Protoss", every=11):
+    meta = {"type": "meta", "replay": f"{path.stem}.SC2Replay", "map_name": "M", "schema": 2,
+            "player_id": 1, "players": [{"id": 1, "race": race}], "every_loops": every,
+            "result": "Victory"}
     frames = [{"type": "frame", "loop": int(t * 22.4), "t": float(t),
                "units": [[1, "NEXUS", 25.0, 25.0, 2.7, True, 1.0]],
                "stats": {"food_workers": 12 + t // 10, "food_army": 0, "food_used": 12}}
@@ -247,13 +248,117 @@ def test_limit_retry_keeps_the_other_checkpoint_rows(tmp_path):
     assert after[1:] == before[1:]
 
 
-def test_checkpoint_rows_outside_the_sample_are_kept_with_a_warning(tmp_path):
+def test_checkpoint_of_a_different_sample_is_refused_and_unchanged(tmp_path):
     _run(tmp_path, _sample(3), Fake())
-    logs = []
-    rb.run_batch(_sample(2), tmp_path / "rep", tmp_path / "out", tmp_path / "t.csv", Fake(),
-                 log=logs.append, free_fn=lambda: 500.0)
-    assert [r["replay"] for r in _rows(tmp_path)] == ["id00", "id01", "id02"]
-    assert any("1 checkpoint row" in m for m in logs)
+    before = (tmp_path / "t.csv").read_bytes()
+    fake = Fake()
+    other = _sample(2)[1:] + [dict(_sample(1)[0], replay="zz99")]  # id01 in common, zz99 new
+    with pytest.raises(SystemExit, match="different sample"):
+        _run(tmp_path, other, fake)
+    assert (tmp_path / "t.csv").read_bytes() == before and fake.calls == []
+
+
+def test_limit_failure_rules_count_only_the_selected_rows(tmp_path):
+    _seed_checkpoint(tmp_path, ["failed", "failed", "failed"])
+    rows = _rows(tmp_path)
+    rows += [dict(rows[0], replay="id03", status="failed", error="boom")]
+    rb.save(tmp_path / "t.csv", rows)
+    for rid in ("id00", "id01"):
+        (tmp_path / "out" / f"{rid}.jsonl").unlink()  # so the retry extracts, and fails again
+    fake = Fake(fail_ids={"id00", "id01"}, error="e")
+    s = _run(tmp_path, _sample(4), fake, limit=2, retry_failed=True, max_failures=2, max_repeat=9)
+    assert fake.calls == ["id00.SC2Replay", "id01.SC2Replay"]  # the second retry still ran
+    assert s["failed_total"] == 2 and s["ok_total"] == 0 and s["total"] == 2
+
+
+def test_limit_summary_counts_use_the_selected_rows(tmp_path):
+    _run(tmp_path, _sample(4), Fake())
+    s = _run(tmp_path, _sample(4), Fake(), limit=1)
+    assert s["ok_total"] == 1 and s["total"] == 1 and s["failed_total"] == 0
+
+
+def test_checkpoint_ok_stats_only_export_is_re_extracted(tmp_path):
+    (tmp_path / "out").mkdir()
+    _stats_only_export(tmp_path / "out" / "id00.jsonl")
+    row = rb.base_row(_sample(1)[0])
+    row.update({"status": "ok", "observed_race": "Protoss"})  # the previous implementation's row
+    rb.save(tmp_path / "t.csv", [row])
+    fake = Fake()
+    _run(tmp_path, _sample(1), fake)
+    r = _rows(tmp_path)[0]
+    assert fake.calls == ["id00.SC2Replay"] and r["status"] == "ok"
+    assert r["workers_3min"] == "30"
+
+
+def test_checkpoint_ok_row_with_a_missing_export_is_reprocessed(tmp_path):
+    _run(tmp_path, _sample(1), Fake())
+    (tmp_path / "out" / "id00.jsonl").unlink()
+    fake = Fake()
+    _run(tmp_path, _sample(1), fake)
+    assert fake.calls == ["id00.SC2Replay"] and _rows(tmp_path)[0]["status"] == "ok"
+
+
+def test_checkpoint_ok_row_with_other_sample_columns_is_reprocessed(tmp_path):
+    _run(tmp_path, _sample(1), Fake())
+    changed = [dict(_sample(1)[0], stratum="Z")]
+    fake = Fake()
+    s = _run(tmp_path, changed, fake)  # rebuilt from the usable cached export
+    assert fake.calls == [] and s["reused"] == 1 and _rows(tmp_path)[0]["stratum"] == "Z"
+
+
+def test_cached_export_at_another_interval_is_re_extracted(tmp_path):
+    (tmp_path / "out").mkdir()
+    _write_export(tmp_path / "out" / "id00.jsonl", every=44)
+    fake = Fake()
+    s = _run(tmp_path, _sample(1), fake)
+    assert fake.calls == ["id00.SC2Replay"] and s["reused"] == 0
+    assert rb.export_interval(tmp_path / "out" / "id00.jsonl") == 11
+
+
+def test_checkpoint_ok_row_with_an_export_at_another_interval_is_re_extracted(tmp_path):
+    _run(tmp_path, _sample(1), Fake())
+    _write_export(tmp_path / "out" / "id00.jsonl", every=44)
+    fake = Fake()
+    _run(tmp_path, _sample(1), fake)
+    assert fake.calls == ["id00.SC2Replay"]
+
+
+def test_extraction_at_another_interval_is_never_ok(tmp_path):
+    _run(tmp_path, _sample(1), lambda replay, out, pid: _write_export(out, every=44))
+    r = _rows(tmp_path)[0]
+    assert r["status"] == "failed" and "every 44 loops" in r["error"] and r["result"] == ""
+
+
+def test_cached_export_without_an_interval_or_of_another_replay_is_not_reused(tmp_path):
+    (tmp_path / "out").mkdir()
+    p = tmp_path / "out" / "id00.jsonl"
+    _write_export(p)
+    recs = [json.loads(ln) for ln in p.read_text(encoding="utf-8").splitlines()]
+    del recs[0]["every_loops"]
+    p.write_text("\n".join(json.dumps(r) for r in recs) + "\n", encoding="utf-8")
+    assert not rb.usable_cache(p, 1, "id00")
+    _write_export(p)
+    assert rb.usable_cache(p, 1, "id00") and not rb.usable_cache(p, 1, "id01")
+
+
+def test_extractor_command_passes_the_interval(tmp_path, monkeypatch):
+    seen = {}
+
+    class P:
+        returncode = 0
+
+        def __init__(self, cmd, **kw):
+            seen["cmd"] = cmd
+
+        def communicate(self, timeout=None):
+            return "", None
+
+        def poll(self):
+            return 0
+    monkeypatch.setattr(rb.subprocess, "Popen", P)
+    (tmp_path / "x.SC2Replay").write_bytes(b"")
+    rb.make_extractor("py", 5)(tmp_path / "x.SC2Replay", tmp_path / "x.jsonl", 1)
+    assert seen["cmd"][-2:] == ["--every-loops", "11"]
 
 
 def test_legacy_ok_row_of_the_wrong_race_is_reprocessed(tmp_path):

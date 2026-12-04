@@ -8,17 +8,19 @@ Run in WSL from the repo root (the 2026-12-04 batch):
 
 For each sample row, in file order: if the export in <out-dir> is already complete (an end
 record), only the timings row is computed; otherwise scripts/replay_view/extract.py plays the
-replay from the Protoss player's side (units, default sampling) and then timings.py's
-compute_timings is applied. One row per replay is kept in the timings CSV (rewritten atomically
-after every replay), so a stopped run resumes where it left off (a checkpoint with a different
-header is refused, unchanged: move it aside to recompute every row from the exports). A cached
-export is reused only if it is complete, its player_id is the sample's Protoss player and it is
-not stats-only (meta stats_only); a row is ok only if that player is observed as Protoss, and a
-checkpoint row is skipped only if it is ok with observed_race Protoss (any other row is
-reprocessed). --limit N processes only the first N sample rows; every other checkpoint row is
-kept, in sample order, and rows whose replay is not in the sample are kept after them with a
-warning. A sample file that is also an export or the lock file is refused before any work. A
-recorded failure is not retried unless
+replay from the Protoss player's side (units, every 11 loops, passed explicitly) and then
+timings.py's compute_timings is applied. One row per replay is kept in the timings CSV (rewritten
+atomically after every replay), so a stopped run resumes where it left off. A checkpoint with a
+different header, or with any replay that is not in the sample, is refused, unchanged: move it
+aside. A cached
+export is reused only if it is complete, made from this replay, its player_id is the sample's
+Protoss player, it is not stats-only and its meta every_loops is 11; a row is ok only if the same
+holds for a fresh export and that player is observed as Protoss. A checkpoint row is skipped only
+if it is ok, observed as Protoss, its sample columns match, and its cached export passes the reuse
+test above (any other row, or a missing export, is reprocessed). --limit N processes only the
+first N sample rows; every other checkpoint row is kept, in sample order, and is not counted in
+the failure rules or the summary totals. A sample file that is also an export or the lock file is
+refused before any work. A recorded failure is not retried unless
 --retry-failed. A failure (missing replay, extraction error, unusable export) is
 recorded with its error text and counted; no replay is ever substituted. Stops with exit 3 when
 more than --max-failures fail, the same error repeats --max-repeat times in a row, or free disk
@@ -70,21 +72,40 @@ def clean(text: str, limit: int = 300) -> str:
     return " ".join(text.split())[:limit]
 
 
-def is_stats_only(path: Path) -> bool:
-    """True when the export's meta record says stats_only (extract.py writes the flag on every
-    export; a missing flag means units were extracted)."""
+EVERY_LOOPS = 11  # the benchmark's sampling interval (0.5 s); passed to extract.py explicitly
+
+
+def export_meta(path: Path) -> dict | None:
+    """The export's first record when it is a meta record, else None (unreadable or other)."""
     try:
         with path.open(encoding="utf-8") as f:
             rec = json.loads(f.readline())
     except (OSError, ValueError):
-        return False
-    return isinstance(rec, dict) and bool(rec.get("stats_only"))
+        return None
+    return rec if isinstance(rec, dict) and rec.get("type") == "meta" else None
 
 
-def usable_cache(path: Path, want: int) -> bool:
-    """A cached export is reused only if complete, from the sample's Protoss player and not
-    stats-only (the benchmark needs the unit rows)."""
-    return is_complete(path) and export_perspective(path) == want and not is_stats_only(path)
+def is_stats_only(path: Path) -> bool:
+    """True when the export's meta record says stats_only (extract.py writes the flag on every
+    export; a missing flag means units were extracted)."""
+    return bool((export_meta(path) or {}).get("stats_only"))
+
+
+def export_interval(path: Path):
+    """The every_loops in the export's meta record (extract.py writes it on every export), or None
+    when it is missing or not an integer."""
+    v = (export_meta(path) or {}).get("every_loops")
+    return v if isinstance(v, int) and not isinstance(v, bool) else None
+
+
+def usable_cache(path: Path, want: int, rid: str | None = None) -> bool:
+    """A cached export is reused only if complete, from the sample's Protoss player, not stats-only
+    (the benchmark needs the unit rows), sampled every EVERY_LOOPS loops and, when rid is given,
+    made from that replay (meta replay name)."""
+    meta = export_meta(path)
+    return (meta is not None and is_complete(path) and export_perspective(path) == want
+            and not is_stats_only(path) and export_interval(path) == EVERY_LOOPS
+            and (rid is None or meta.get("replay") == f"{rid}.SC2Replay"))
 
 
 def guard_outputs(sample_path, sample, out_dir) -> None:
@@ -187,12 +208,7 @@ def fill_from_export(row: dict, jsonl: Path) -> None:
 
 def export_perspective(jsonl: Path):
     """The player_id in the export's meta record, or None when unreadable."""
-    try:
-        with jsonl.open(encoding="utf-8") as f:
-            rec = json.loads(f.readline())
-    except (OSError, ValueError):
-        return None
-    pid = rec.get("player_id") if isinstance(rec, dict) else None
+    pid = (export_meta(jsonl) or {}).get("player_id")
     return pid if isinstance(pid, int) and not isinstance(pid, bool) else None
 
 
@@ -201,10 +217,16 @@ def fail(row: dict, error: str) -> dict:
     return row
 
 
-def is_done(prev: dict) -> bool:
-    """A checkpoint row that needs no work: ok and observed as Protoss (a legacy row written
-    before the race check can be ok for the wrong player). Everything else is reprocessed."""
-    return prev.get("status") == "ok" and prev.get("observed_race") == "Protoss"
+SAMPLE_DERIVED = ["stratum", "map", "protoss_result", "protoss_mmr", "terran_mmr"]
+
+
+def is_done(prev: dict, s: dict, jsonl: Path) -> bool:
+    """A checkpoint row that needs no work: ok, observed as Protoss, its sample-derived columns
+    equal to the sample's, and its cached export present and passing the same reuse test as a fresh
+    run (a legacy or stats-only row, or a missing export, is reprocessed: fail closed)."""
+    return (prev.get("status") == "ok" and prev.get("observed_race") == "Protoss"
+            and all(prev.get(c) == s[c] for c in SAMPLE_DERIVED)
+            and usable_cache(jsonl, int(s["protoss_player_id"]), s["replay"]))
 
 
 def run_batch(sample, replay_dir, out_dir, csv_path, extract_fn, *, max_failures=20, max_repeat=5,
@@ -216,37 +238,40 @@ def run_batch(sample, replay_dir, out_dir, csv_path, extract_fn, *, max_failures
     full = list(sample)
     sample = full[:limit]
     guard_outputs(sample_path, sample, out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    free_fn = free_fn or (lambda: shutil.disk_usage(out_dir).free / 1e9)
     done = load_done(csv_path)
     in_sample = {s["replay"] for s in full}
-    orphans = [r for rid, r in done.items() if rid not in in_sample]
-    if orphans:
-        log(f"WARNING: {len(orphans)} checkpoint row(s) are not in the sample: kept after the "
-            "sample rows")
+    foreign = sorted(rid for rid in done if rid not in in_sample)
+    if foreign:
+        raise SystemExit(
+            f"run_pvt_batch: {csv_path.name} has {len(foreign)} replay(s) that are not in this "
+            "sample (it belongs to a different sample): abstaining, nothing written. Move that "
+            "file aside to start this sample.")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    free_fn = free_fn or (lambda: shutil.disk_usage(out_dir).free / 1e9)
     rows = {s["replay"]: done[s["replay"]] for s in full if s["replay"] in done}
+    selected = {s["replay"] for s in sample}
     played = reused = failed_now = 0
     last_err, repeat = None, 0
 
     def persist():
-        save(csv_path, [rows[s["replay"]] for s in full if s["replay"] in rows] + orphans)
+        save(csv_path, [rows[s["replay"]] for s in full if s["replay"] in rows])
 
-    def n_failed():
-        return sum(1 for r in rows.values() if r["status"] == "failed")
+    def n_failed():  # the selected rows only: the other checkpoint rows are kept, not counted
+        return sum(1 for k, r in rows.items() if k in selected and r["status"] == "failed")
 
     for s in sample:
         rid = s["replay"]
         prev = rows.get(rid)
-        if prev and (is_done(prev) or (prev["status"] == "failed" and not retry_failed)):
+        jsonl = out_dir / f"{rid}.jsonl"
+        if prev and (is_done(prev, s, jsonl) or (prev["status"] == "failed" and not retry_failed)):
             continue
         if free_fn() < min_free_gb:
             persist()
             raise Stop(f"free disk below {min_free_gb} GB")
         rows.pop(rid, None)  # a retried failure starts clean
         row = base_row(s)
-        jsonl = out_dir / f"{rid}.jsonl"
         want = int(s["protoss_player_id"])
-        if usable_cache(jsonl, want):
+        if usable_cache(jsonl, want, rid):
             reused += 1
         else:
             t0 = time.monotonic()
@@ -266,6 +291,13 @@ def run_batch(sample, replay_dir, out_dir, csv_path, extract_fn, *, max_failures
                 elif got != want:
                     row["result"] = row["result_reason"] = ""
                     fail(row, f"export is from player {got}, the sample's Protoss player is {want}")
+                elif export_interval(jsonl) != EVERY_LOOPS:
+                    row["result"] = row["result_reason"] = ""
+                    fail(row, f"export is sampled every {export_interval(jsonl)} loops, the "
+                         f"benchmark needs {EVERY_LOOPS}")
+                elif (export_meta(jsonl) or {}).get("replay") != f"{rid}.SC2Replay":
+                    row["result"] = row["result_reason"] = ""
+                    fail(row, "export is from a different replay than the sample row")
                 elif row["observed_race"] != "Protoss":
                     row["result"] = row["result_reason"] = ""
                     fail(row, f"export observed race is {row['observed_race'] or 'unknown'}, "
@@ -291,7 +323,8 @@ def run_batch(sample, replay_dir, out_dir, csv_path, extract_fn, *, max_failures
             log(f"ok {rid[:8]} {rows[rid]['extract_s'] or 'reused'}")
     return {"played": played, "reused": reused, "failed_this_run": failed_now,
             "failed_total": n_failed(),
-            "ok_total": sum(1 for r in rows.values() if r["status"] == "ok"), "total": len(sample)}
+            "ok_total": sum(1 for k, r in rows.items() if k in selected and r["status"] == "ok"),
+            "total": len(sample)}
 
 
 def make_extractor(python: str, timeout: int):
@@ -300,7 +333,8 @@ def make_extractor(python: str, timeout: int):
     def run(replay: Path, out: Path, player_id: int) -> None:
         if not replay.is_file():
             raise ExtractError(f"replay file not found: {replay.name}")
-        cmd = [python, str(script), str(replay), str(out), "--player-id", str(player_id)]
+        cmd = [python, str(script), str(replay), str(out), "--player-id", str(player_id),
+               "--every-loops", str(EVERY_LOOPS)]
         p = subprocess.Popen(cmd,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                              start_new_session=True)
