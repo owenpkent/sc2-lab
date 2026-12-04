@@ -244,3 +244,81 @@ On seed 643, the lookout saw the Banshee about one second earlier than the contr
 about three seconds later. The natural completed within three seconds of its control in all
 four games. All four trials stayed within 44 Probes including queued orders and showed Warpgate
 morphs and completed warp-ins. Both routes remain exploratory after the inconsistent warnings.
+
+## Combat fixes (2026-12-04)
+
+Twenty-four CPU-only WSL games tested the three switchable changes on branch `bot-v5-combat-fixes`
+at commit `9ce37b8` (worktree clean before the first game). Every flag combination played three
+VeryHard Terran games with AI build RandomBuild: AcropolisLE seed 321, Simple64 seed 642 and
+Simple64 seed 643, variant by variant, one game at a time. The runner seeded the engine, Python and
+NumPy with the named seed:
+
+```
+python scripts/run_local.py --bot v5 --race terran --difficulty veryhard --build randombuild --map <map> --seed <seed> --v5-flags <none|defense,gas,waves subset>
+```
+
+The changes: `defense` ignores threats the army cannot hit and recalls a deployed wave only for a
+threat of 8 supply or more. `gas` builds two Assimilators on two bases unless gas is short. `waves`
+launches only with 1.2 times the largest enemy army seen in the last 120 seconds, capped at 70 supply.
+
+These are exploratory single games on development seeds, and every game is listed as a try. No game
+crashed. Games 37 to 60 continue the numbering above.
+
+The replay viewer extracted both players' sides at every eight loops, with units. Column definitions:
+
+- Natural / main: the time each original Nexus disappeared.
+- Ready army supply: Zealots and Stalkers present at 6:00 and 8:00, ours then the opponent's
+  total army supply (their own units, all types, not limited to what the bot saw).
+- Pinned seconds: game time with a bot-visible Terran unit that can attack ground (Medivacs, Ravens,
+  Vikings and Liberators in air mode excluded) within 18 map units of any of our Nexuses; in
+  brackets, the part where every such unit was an air unit.
+- Banked gas / minerals at 6:00, 8:00 and 10:00 (from the replay stats).
+- Assimilators at 8:00: Assimilator structures present, including unfinished ones.
+- First wave / waves: the first time at least 8 Zealots and Stalkers were more than 20 units from
+  every friendly Nexus, with the supply of those units over the next 6 seconds; and the number of
+  such episodes (an episode ends 10 seconds after fewer than 4 such units remain). The replay holds
+  no orders, so this is an inferred measure.
+- Army value lost: total mineral and gas cost of army units that disappeared, ours / theirs.
+- Zealots + Stalkers by 8:00: increases in the count of each type, so unfinished warp-ins may count.
+
+| # | Flags | Map, seed | Result / length | Natural / main fell | Ready supply 6:00, 8:00 (ours / theirs) | Pinned s (air-only) | Gas / minerals banked 6:00, 8:00, 10:00 | Assim. 8:00 | First wave / waves | Army value lost (ours / theirs) | Zealots + Stalkers by 8:00 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 37 | none | Acropolis 321 | Defeat / 11:56 | 10:40 / 11:43 | 42/33, 48/56 | 95 (0) | 620/70, 1418/80, 2660/100 | 4 | 5:02@30 / 5 | 9300 / 3500 | 37+11 |
+| 38 | none | Simple64 642 | Defeat / 11:35 | 10:11 / 10:44 | 30/30, 32/30 | 81 (0) | 514/25, 1042/20, 2212/75 | 4 | 5:03@30 / 4 | 9375 / 2675 | 29+20 |
+| 39 | none | Simple64 643 | Defeat / 11:08 | 9:26 / 10:39 | 34/21, 48/48 | 263 (176) | 680/25, 1618/95, 2562/85 | 4 | 5:16@32 / 1 | 6175 / 1925 | 34+6 |
+| 40 | defense | Acropolis 321 | Defeat / 11:55 | 10:43 / 11:26 | 42/33, 48/56 | 73 (0) | 620/70, 1418/80, 2660/100 | 4 | 5:02@30 / 5 | 9200 / 4125 | 37+11 |
+| 41 | defense | Simple64 642 | Defeat / 12:27 | 11:29 / 12:11 | 30/30, 32/30 | 147 (0) | 514/25, 1042/20, 2204/35 | 4 | 5:03@30 / 6 | 11200 / 4875 | 29+20 |
+| 42 | defense | Simple64 643 | Defeat / 12:01 | 11:27 / 11:52 | 24/20, 32/42 | 246 (138) | 648/65, 1540/140, 2512/90 | 4 | 5:13@30 / 4 | 8800 / 575 | 35+7 |
+| 43 | gas | Acropolis 321 | Defeat / 14:08 | 13:19 / 13:52 | 42/33, 56/63 | 81 (0) | 600/85, 662/20, 1314/15 | 2 | 5:02@30 / 5 | 13650 / 6350 | 38+13 |
+| 44 | gas | Simple64 642 | Defeat / 11:46 | 11:01 / 11:30 | 32/30, 28/28 | 112 (0) | 398/55, 284/60, 936/100 | 2 | 5:03@30 / 6 | 10050 / 2425 | 27+21 |
+| 45 | gas | Simple64 643 | Defeat / 10:28 | 9:48 / 10:14 | 36/16, 48/40 | 176 (109) | 644/85, 1052/80, 1452/25 | 2 | 5:17@32 / 2 | 6850 / 1150 | 37+6 |
+| 46 | waves | Acropolis 321 | Defeat / 16:53 | 15:54 / 16:42 | 42/33, 60/64 | 50 (0) | 620/70, 1360/55, 2340/90 | 4 | 5:02@30 / 10 | 15300 / 4300 | 36+13 |
+| 47 | waves | Simple64 642 | Defeat / 12:14 | 11:30 / 12:05 | 30/30, 50/45 | 129 (0) | 514/25, 1076/155, 2258/50 | 4 | 5:03@30 / 4 | 10800 / 1725 | 27+19 |
+| 48 | waves | Simple64 643 | Defeat / 11:08 | 9:26 / 10:39 | 34/21, 48/48 | 263 (176) | 680/25, 1618/95, 2562/85 | 4 | 5:16@32 / 1 | 6175 / 1925 | 34+6 |
+| 49 | defense + gas | Acropolis 321 | Defeat / 14:08 | 13:19 / 13:52 | 42/33, 56/63 | 81 (0) | 600/85, 662/20, 1314/15 | 2 | 5:02@30 / 5 | 13650 / 6350 | 38+13 |
+| 50 | defense + gas | Simple64 642 | Defeat / 11:46 | 11:01 / 11:30 | 32/30, 28/28 | 112 (0) | 398/55, 284/60, 936/100 | 2 | 5:03@30 / 6 | 10050 / 2425 | 27+21 |
+| 51 | defense + gas | Simple64 643 | Defeat / 12:43 | 12:11 / 12:35 | 30/26, 32/40 | 218 (90) | 648/70, 838/260, 1304/85 | 2 | 5:13@30 / 5 | 10150 / 975 | 34+12 |
+| 52 | defense + waves | Acropolis 321 | Defeat / 16:53 | 15:54 / 16:42 | 42/33, 60/64 | 50 (0) | 620/70, 1360/55, 2340/90 | 4 | 5:02@30 / 10 | 15300 / 4300 | 36+13 |
+| 53 | defense + waves | Simple64 642 | Defeat / 12:14 | 11:30 / 12:05 | 30/30, 50/45 | 129 (0) | 514/25, 1076/155, 2258/50 | 4 | 5:03@30 / 4 | 10800 / 1725 | 27+19 |
+| 54 | defense + waves | Simple64 643 | Defeat / 10:43 | 9:32 / 10:06 | 24/20, 32/42 | 152 (72) | 648/65, 1540/140, 2522/60 | 4 | 5:13@30 / 3 | 7250 / 1325 | 35+7 |
+| 55 | gas + waves | Acropolis 321 | Defeat / 11:55 | 10:53 / 11:36 | 42/33, 64/51 | 62 (0) | 600/85, 608/75, 1002/55 | 2 | 5:02@30 / 4 | 10400 / 3625 | 35+15 |
+| 56 | gas + waves | Simple64 642 | Defeat / 12:17 | 11:24 / 11:55 | 32/30, 38/26 | 96 (0) | 398/55, 392/55, 1040/20 | 2 | 5:03@30 / 5 | 11300 / 5300 | 29+20 |
+| 57 | gas + waves | Simple64 643 | Defeat / 15:33 | 15:11 / 15:00 | 36/16, 48/40 | 458 (378) | 644/85, 1052/80, 1542/10 | 2 | 5:17@32 / 3 | 9175 / 3125 | 37+6 |
+| 58 | defense + gas + waves | Acropolis 321 | Defeat / 11:55 | 10:53 / 11:36 | 42/33, 64/51 | 62 (0) | 600/85, 608/75, 1002/55 | 2 | 5:02@30 / 4 | 10400 / 3625 | 35+15 |
+| 59 | defense + gas + waves | Simple64 642 | Defeat / 12:17 | 11:24 / 11:55 | 32/30, 38/26 | 96 (0) | 398/55, 392/55, 1040/20 | 2 | 5:03@30 / 5 | 11300 / 5300 | 29+20 |
+| 60 | defense + gas + waves | Simple64 643 | Defeat / 10:50 | 10:23 / 10:39 | 30/26, 30/36 | 195 (99) | 648/70, 776/205, 1132/0 | 2 | 5:13@30 / 3 | 8300 / 475 | 31+13 |
+
+All 24 games were Defeats. Game 39 (no flags, Simple64 643) matches the earlier game 26 in length,
+natural time and ready supply, and games with the same result in two rows (for example 48 and 39,
+or 49 and 43) show that the flag had no effect in that game. Defense changed the games where a
+threat was filtered or recalls were skipped: pinned time moved from 95, 81 and 263 seconds to 73,
+147 and 246, and the two Simple64 games ended 52 and 53 seconds later. The air-only part stayed at
+138 seconds in game 42 while Stalkers were available. Gas cut Assimilators at 8:00 from 4 to 2 and
+the 8:00 gas bank from 1,418, 1,042 and 1,618 to 662, 284 and 1,052, but 10:00 banks stayed at 936
+to 1,452 and minerals stayed near zero. Waves left the first wave at 30 to 32 supply in every game,
+because no enemy army had been seen by 5:00. Later waves rose to 50 and 70 supply on Acropolis (10
+waves in game 46, the game lasted 16:53 against 11:56 without flags) and to 42 on Simple64 642,
+while Simple64 643 was unchanged by waves alone. Gas plus waves on Simple64 643 lasted 15:33 with a
+single 20 supply wave at 8:24 and a 70 supply wave at 11:18. Bot-visible Terran units across the games were Marines, Marauders, Banshees, Medivacs,
+Siege Tanks, Widow Mines, Ravens, Vikings, Liberators, Cyclones and Ghosts. The bot launched a wave
+in every game, and no game crashed.
