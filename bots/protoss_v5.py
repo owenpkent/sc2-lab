@@ -7,6 +7,16 @@ Changes over v4: natural expansion (2 bases), worker target from townhall count,
 Assimilator until the natural is ready, gateway cap 3 then 8, Warpgate research and warp-ins,
 Pylons spread over both bases, worker redistribution every 8th step, base defense and wave
 retreat, and attack targeting the closest enemy structure to the army centre.
+
+Combat fixes, each behind its own class attribute (all default True; all False reproduces the
+previous behaviour):
+- DEFENSE_FILTER: a threat counts only if the army can hit it. Flying threats count only with a
+  ready Stalker, and then only Stalkers defend. Cloaked threats that cannot be targeted are
+  ignored. A deployed wave is recalled only for a major threat (MAJOR_THREAT_SUPPLY).
+- GAS_BY_NEED: two Assimilators on two bases, more only while gas is short and minerals are not.
+- WAVE_GATE: a wave waits for max(ATTACK_SUPPLY, 1.2 x the largest enemy army seen in the last
+  120 seconds), capped at 70 supply.
+The new numbers are first guesses for development games, not tuned results.
 """
 from __future__ import annotations
 
@@ -38,6 +48,11 @@ class ProtossV5(BotAI):
     _wave_peak = 0
     _next_expansion_attempt = 0.0
     _defense_base = None
+    _defense_threats: tuple = ()  # hittable threats near the defense base this step
+    _enemy_sightings: list = []  # (game seconds, enemy army supply) for the wave gate
+    DEFENSE_FILTER = True
+    GAS_BY_NEED = True
+    WAVE_GATE = True
 
     def _pick_builder(self, pos):
         """A Probe for a construction order at `pos` with no construction order yet this step."""
@@ -73,26 +88,65 @@ class ProtossV5(BotAI):
             return None
         return self.townhalls.closest_to(self.enemy_start_locations[0])
 
+    def _unit_supply(self, unit) -> float:
+        """Supply cost of an enemy unit from the game data."""
+        data = self.game_data.units.get(unit.type_id.value)
+        return data._proto.food_required if data is not None else 0
+
     def _find_defense_base(self):
+        self._defense_threats = ()
         if not self.townhalls or not self.enemy_units:
             return None
+        can_hit_air = None
+        if self.DEFENSE_FILTER and any(unit.is_flying for unit in self.enemy_units):
+            can_hit_air = bool(self.units(UnitTypeId.STALKER).ready)
         threats = self.enemy_units.filter(
-            lambda unit: unit.type_id not in WORKER_TYPES and unit.can_attack_ground
+            lambda unit: unit.type_id not in WORKER_TYPES
+            and unit.can_attack_ground
+            and (
+                not self.DEFENSE_FILTER
+                or (
+                    not (unit.is_cloaked and not unit.can_be_attacked)
+                    and (can_hit_air or not unit.is_flying)
+                )
+            )
         )
         threatened = self.townhalls.filter(lambda nexus: threats.closer_than(DEFENSE_RADIUS, nexus))
-        return threatened.closest_to(self.start_location) if threatened else None
+        if not threatened:
+            return None
+        base = threatened.closest_to(self.start_location)
+        self._defense_threats = tuple(threats.closer_than(DEFENSE_RADIUS, base))
+        return base
+
+    def _observe_enemy_army(self) -> None:
+        """Remember the enemy army supply visible now, and forget sightings past the window."""
+        now = self.time
+        seen = sum(
+            self._unit_supply(unit)
+            for unit in self.enemy_units
+            if unit.type_id not in WORKER_TYPES
+        )
+        kept = [s for s in self._enemy_sightings if now - s[0] <= helpers.ENEMY_MEMORY_SECONDS]
+        if seen > 0:
+            kept.append((now, seen))
+        self._enemy_sightings = kept
 
     def rally_point(self):
-        base = self._defense_base or self._forward_base()
+        return self._rally_for(self._defense_base)
+
+    def _rally_for(self, defense_base):
+        """Rally point with the given base under defense, or the normal one for None."""
+        base = defense_base or self._forward_base()
         if base is not None and base.position != self.start_location:
             return base.position.towards(self.start_location, DEFENSE_DEPTH, limit=True)
-        distance = DEFENSE_DEPTH if self._defense_base is not None else RALLY_DISTANCE
+        distance = DEFENSE_DEPTH if defense_base is not None else RALLY_DISTANCE
         return self.start_location.towards(self.game_info.map_center, distance)
 
     async def on_step(self, iteration: int) -> None:
         self._step_builders = set()
         if iteration % DISTRIBUTE_EVERY == 0:
             await self.distribute_workers()
+        self._observe_enemy_army()
         self._defense_base = self._find_defense_base()
         if self._defense_base is not None or not await self.expand():
             await self.train_workers()
@@ -159,7 +213,14 @@ class ProtossV5(BotAI):
         if not self.structures({UnitTypeId.GATEWAY, UnitTypeId.WARPGATE}):
             return
         bases = self.townhalls.ready
-        want = 1 if bases.amount == 1 else helpers.gas_target(bases.amount)
+        if bases.amount == 1:
+            want = 1
+        elif self.GAS_BY_NEED:
+            want = helpers.gas_by_need_target(
+                bases.amount, self.gas_buildings.amount, self.vespene, self.minerals
+            )
+        else:
+            want = helpers.gas_target(bases.amount)
         if self.gas_buildings.amount >= want or self.already_pending(UnitTypeId.ASSIMILATOR):
             return
         if not self.can_afford(UnitTypeId.ASSIMILATOR):
@@ -250,6 +311,26 @@ class ProtossV5(BotAI):
             return self.enemy_structures.closest_to(army.center).position
         return self.enemy_start_locations[0]
 
+    def _defend_filtered(self, army, rally):
+        """Send the units that can hit the threat to defend; return (the rest, their rally).
+
+        Ground threats call everyone, air-only threats call Stalkers. A deployed wave is recalled
+        only for a major threat; otherwise only units outside the wave defend."""
+        ground = any(not unit.is_flying for unit in self._defense_threats)
+        major = helpers.is_major_threat(self._unit_supply(unit) for unit in self._defense_threats)
+        defenders = army if ground else army(UnitTypeId.STALKER)
+        if not major:
+            defenders = defenders.filter(lambda unit: unit.tag not in self._wave_tags)
+        for unit in defenders:
+            unit.attack(rally)
+        rest = army.filter(lambda unit: unit.tag not in defenders.tags)
+        if major:
+            self._wave_tags = {tag for tag in self._wave_tags if tag not in defenders.tags}
+            self._wave_peak = len(self._wave_tags)
+        if ground:
+            return rest, rally
+        return rest, self._rally_for(None)
+
     async def attack(self) -> None:
         """Defend threatened bases or gather ready units for an attack wave."""
         army = self.units.of_type(ARMY_TYPES).ready
@@ -259,11 +340,17 @@ class ProtossV5(BotAI):
             return
         rally = self.rally_point()
         if self._defense_base is not None:
-            for unit in army:
-                unit.attack(rally)
-            self._wave_tags = set()
-            self._wave_peak = 0
-            return
+            if not self.DEFENSE_FILTER:
+                for unit in army:
+                    unit.attack(rally)
+                self._wave_tags = set()
+                self._wave_peak = 0
+                return
+            army, rally = self._defend_filtered(army, rally)
+            if not army:
+                self._wave_tags = set()
+                self._wave_peak = 0
+                return
         self._wave_tags = {unit.tag for unit in army if unit.tag in self._wave_tags}
         in_wave = army.filter(lambda unit: unit.tag in self._wave_tags)
         if not in_wave:
@@ -282,7 +369,11 @@ class ProtossV5(BotAI):
         supply = helpers.army_supply(
             waiting(UnitTypeId.ZEALOT).amount, waiting(UnitTypeId.STALKER).amount
         )
-        if helpers.should_attack(supply, ATTACK_SUPPLY):
+        threshold = ATTACK_SUPPLY
+        if self.WAVE_GATE:
+            remembered = helpers.remembered_enemy_supply(self._enemy_sightings, self.time)
+            threshold = helpers.wave_threshold(ATTACK_SUPPLY, remembered)
+        if helpers.should_attack(supply, threshold):
             for unit in waiting:
                 unit.attack(target)
             self._wave_tags = set(self._wave_tags) | {unit.tag for unit in waiting}
