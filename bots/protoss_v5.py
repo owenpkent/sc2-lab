@@ -1,0 +1,233 @@
+"""Protoss macro bot, version 5, change 1 (economy).
+
+Version 5, change 1 of notes/plans/bot_v5_toward_level7_2026-12-03.md. Development only, not
+evaluated. Version 4 (bots/protoss_macro.py) is the frozen A1 bot and is left untouched.
+
+Changes over v4: natural expansion (2 bases), worker target from townhall count, 2 assimilators
+per base, gateway cap 3 then 8, warp gate research and warp-ins, pylons spread over both bases,
+distribute_workers every 8th step, rally measured from the townhall nearest the enemy, and a
+stable attack target (closest enemy structure to the army centre).
+"""
+from __future__ import annotations
+
+from sc2.bot_ai import BotAI
+from sc2.ids.ability_id import AbilityId
+from sc2.ids.unit_typeid import UnitTypeId
+from sc2.ids.upgrade_id import UpgradeId
+
+from bots import helpers
+
+ATTACK_SUPPLY = 30  # army supply waiting at the rally point at which a wave is sent
+RALLY_DISTANCE = 12  # rally point: this far from the townhall nearest the enemy
+HOME_RADIUS = 20  # army units within this distance of the rally point count as at home
+RALLY_SLACK = 5  # a waiting unit farther than this from the rally point is moved to it
+DISTRIBUTE_EVERY = 8  # iterations between distribute_workers calls
+ARMY_TYPES = {UnitTypeId.ZEALOT, UnitTypeId.STALKER}
+
+
+class ProtossV5(BotAI):
+    _step_builders: set[int] = frozenset()  # type: ignore[assignment]
+    _wave_tags: set[int] = frozenset()  # type: ignore[assignment]
+
+    def _pick_builder(self, pos):
+        """A Probe for a construction order at `pos` with no construction order yet this step."""
+        worker = self.select_build_worker(pos)
+        if worker is not None and worker.tag in self._step_builders:
+            free = self.workers.filter(
+                lambda w: w.tag not in self._step_builders and (w.is_gathering or w.is_idle)
+            )
+            worker = free.closest_to(pos) if free else None
+        if worker is not None:
+            self._step_builders = set(self._step_builders) | {worker.tag}
+        return worker
+
+    def _release_builder(self, worker) -> None:
+        self._step_builders = set(self._step_builders) - {worker.tag}
+
+    async def _build_reserved(self, building, near, worker, **kwargs) -> None:
+        if not await self.build(building, near=near, build_worker=worker, **kwargs):
+            self._release_builder(worker)
+
+    def base_count(self) -> int:
+        """Townhalls including ones under construction, with pending Nexus orders counted once."""
+        return max(
+            self.townhalls.amount,
+            self.townhalls.ready.amount + int(self.already_pending(UnitTypeId.NEXUS)),
+        )
+
+    def _forward_base(self):
+        """The townhall closest to the enemy start, or None with no townhall."""
+        if not self.townhalls:
+            return None
+        return self.townhalls.closest_to(self.enemy_start_locations[0])
+
+    def rally_point(self):
+        anchor = self._forward_base()
+        anchor = anchor.position if anchor is not None else self.start_location
+        return anchor.towards(self.game_info.map_center, RALLY_DISTANCE)
+
+    async def on_step(self, iteration: int) -> None:
+        self._step_builders = set()
+        if iteration % DISTRIBUTE_EVERY == 0:
+            await self.distribute_workers()
+        await self.expand()
+        await self.train_workers()
+        await self.build_pylons()
+        await self.build_gas()
+        await self.build_infrastructure()
+        await self.research_warpgate()
+        await self.train_army()
+        await self.attack()
+
+    async def expand(self) -> None:
+        if not helpers.should_expand(
+            self.time, self.minerals, self.base_count(), 0
+        ) or self.already_pending(UnitTypeId.NEXUS):
+            return
+        if self.can_afford(UnitTypeId.NEXUS):
+            await self.expand_now()
+
+    async def train_workers(self) -> None:
+        want = helpers.worker_target(self.base_count())
+        if self.workers.amount + self.already_pending(UnitTypeId.PROBE) >= want:
+            return
+        for nexus in self.townhalls.ready.idle:
+            if self.can_afford(UnitTypeId.PROBE):
+                nexus.train(UnitTypeId.PROBE)
+
+    async def build_pylons(self) -> None:
+        pending = int(self.already_pending(UnitTypeId.PYLON))
+        if helpers.needs_pylon(self.supply_left, pending, self.supply_cap) and self.can_afford(
+            UnitTypeId.PYLON
+        ):
+            if self.townhalls:
+                anchor = self.townhalls.ready.random_or(self.townhalls.first).position
+            else:
+                anchor = self.start_location
+            spot = anchor.towards(self.game_info.map_center, 8)
+            worker = self._pick_builder(spot)
+            if worker is not None:
+                await self._build_reserved(UnitTypeId.PYLON, spot, worker, random_alternative=True)
+
+    async def build_gas(self) -> None:
+        """One assimilator at a time, up to two per base, once a gateway exists (v4 timing)."""
+        if self.structures(UnitTypeId.GATEWAY).amount <= 0:
+            return
+        want = helpers.gas_target(self.townhalls.ready.amount)
+        if self.gas_buildings.amount >= want or self.already_pending(UnitTypeId.ASSIMILATOR):
+            return
+        if not self.can_afford(UnitTypeId.ASSIMILATOR):
+            return
+        for nexus in self.townhalls.ready:
+            for geyser in self.vespene_geyser.closer_than(15, nexus):
+                if self.gas_buildings.closer_than(1, geyser):
+                    continue
+                worker = self._pick_builder(geyser.position)
+                if worker is None:
+                    return
+                worker.build_gas(geyser)
+                worker.stop(queue=True)
+                return
+
+    def _gateway_total(self) -> int:
+        return (
+            self.structures(UnitTypeId.GATEWAY).amount
+            + self.structures(UnitTypeId.WARPGATE).amount
+            + int(self.already_pending(UnitTypeId.GATEWAY))
+        )
+
+    async def build_infrastructure(self) -> None:
+        pylons = self.structures(UnitTypeId.PYLON).ready
+        if not pylons:
+            return
+        pylon = pylons.random
+        cap = helpers.gateway_cap(self.townhalls.amount)
+        if self._gateway_total() < cap and self.can_afford(UnitTypeId.GATEWAY):
+            await self._build_with_free_worker(UnitTypeId.GATEWAY, pylon)
+        elif (
+            self.structures(UnitTypeId.GATEWAY).ready
+            and not self.structures(UnitTypeId.CYBERNETICSCORE)
+            and self.can_afford(UnitTypeId.CYBERNETICSCORE)
+        ):
+            await self._build_with_free_worker(UnitTypeId.CYBERNETICSCORE, pylon)
+
+    async def _build_with_free_worker(self, building, pylon) -> None:
+        worker = self._pick_builder(pylon.position)
+        if worker is not None:
+            await self._build_reserved(building, pylon, worker)
+
+    async def research_warpgate(self) -> None:
+        cores = self.structures(UnitTypeId.CYBERNETICSCORE).ready
+        if (
+            cores
+            and self.already_pending_upgrade(UpgradeId.WARPGATERESEARCH) == 0
+            and self.can_afford(UpgradeId.WARPGATERESEARCH)
+        ):
+            cores.first.research(UpgradeId.WARPGATERESEARCH)
+        if self.already_pending_upgrade(UpgradeId.WARPGATERESEARCH) == 1:
+            for gateway in self.structures(UnitTypeId.GATEWAY).ready.idle:
+                gateway(AbilityId.MORPH_WARPGATE)
+
+    async def train_army(self) -> None:
+        have_core = bool(self.structures(UnitTypeId.CYBERNETICSCORE).ready)
+        for gateway in self.structures(UnitTypeId.GATEWAY).ready.idle:
+            if have_core and self.can_afford(UnitTypeId.STALKER):
+                gateway.train(UnitTypeId.STALKER)
+            elif self.can_afford(UnitTypeId.ZEALOT):
+                gateway.train(UnitTypeId.ZEALOT)
+        await self.warp_in_army()
+
+    async def warp_in_army(self) -> None:
+        warpgates = self.structures(UnitTypeId.WARPGATE).ready
+        pylons = self.structures(UnitTypeId.PYLON).ready
+        if not warpgates or not pylons:
+            return
+        pylon = pylons.closest_to(self.rally_point())
+        for warpgate in warpgates:
+            unit = UnitTypeId.STALKER if self.can_afford(UnitTypeId.STALKER) else UnitTypeId.ZEALOT
+            if not self.can_afford(unit):
+                return
+            abilities = await self.get_available_abilities([warpgate])
+            ability = (
+                AbilityId.WARPGATETRAIN_STALKER
+                if unit == UnitTypeId.STALKER
+                else AbilityId.WARPGATETRAIN_ZEALOT
+            )
+            if ability not in abilities[0]:
+                continue
+            pos = pylon.position.to2.random_on_distance(4)
+            placement = await self.find_placement(ability, pos, placement_step=1)
+            if placement is None:
+                return
+            warpgate.warp_in(unit, placement)
+
+    def attack_target(self, army):
+        """Closest enemy structure to the army centre, else the enemy start location."""
+        if self.enemy_structures:
+            return self.enemy_structures.closest_to(army.center).position
+        return self.enemy_start_locations[0]
+
+    async def attack(self) -> None:
+        """Gather new units at the rally point and send them as one wave (v4 logic)."""
+        army = self.units.of_type(ARMY_TYPES)
+        if not army:
+            return
+        rally = self.rally_point()
+        target = self.attack_target(army)
+        self._wave_tags = {unit.tag for unit in army if unit.tag in self._wave_tags}
+        in_wave = army.filter(lambda unit: unit.tag in self._wave_tags)
+        fresh = army.filter(lambda unit: unit.tag not in self._wave_tags)
+        home = fresh.closer_than(HOME_RADIUS, rally)
+        waiting = home.filter(lambda unit: not unit.is_attacking)
+        supply = helpers.army_supply(
+            waiting(UnitTypeId.ZEALOT).amount, waiting(UnitTypeId.STALKER).amount
+        )
+        if helpers.should_attack(supply, ATTACK_SUPPLY):
+            for unit in waiting:
+                unit.attack(target)
+            self._wave_tags = set(self._wave_tags) | {unit.tag for unit in waiting}
+            return
+        for unit in fresh.idle.further_than(RALLY_SLACK, rally):
+            unit.move(rally)
+        for unit in in_wave.idle:
+            unit.attack(target)
