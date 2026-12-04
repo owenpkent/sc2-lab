@@ -1,0 +1,234 @@
+"""replay_view page.py and the two-player render, on a synthetic JSONL (no game)."""
+import importlib.util
+import json
+import re
+from pathlib import Path
+
+_D = Path(__file__).resolve().parents[1] / "scripts" / "replay_view"
+
+
+def _load(name, file):
+    spec = importlib.util.spec_from_file_location(name, _D / file)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+rr = _load("replay_render_p", "render.py")
+pg = _load("replay_page", "page.py")
+
+PLAYERS = [
+    {"id": 1, "race": "Protoss", "result": "Victory", "type": "Participant", "difficulty": None,
+     "ai_build": None, "name": "bot"},
+    {"id": 2, "race": "Terran", "result": "Defeat", "type": "Computer", "difficulty": "MediumHard",
+     "ai_build": "RandomBuild", "name": "Computer"},
+]
+
+
+def _frame(loop, i, units=True, lost=True):
+    rows = [[3, "MINERALFIELD", 30.0, 30.0, 1.1, True, 1.0],
+            [1, "NEXUS", 25.0, 25.0, 2.7, True, 1.0],
+            [1, "PROBE", 27.0 + i, 27.0, 0.4, False, 1.0],
+            [4, "MARINE", 41.0, 41.0, 0.4, False, 1.0]]
+    st = {"minerals": 50, "vespene": 10, "food_used": 12 + i, "food_cap": 30,
+          "food_workers": 12 + i, "food_army": 2 * i, "army_count": i, "idle_workers": 0,
+          "collection_rate_minerals": 500 + i, "collection_rate_vespene": 100}
+    if lost:
+        st["lost_army_value"] = 25 * i
+    return {"type": "frame", "loop": loop, "t": round(loop / 22.4, 2),
+            "units": rows if units else [], "stats": st}
+
+
+def _write(path, player_id=1, n=6, step=224, players=PLAYERS, replay="x.SC2Replay", dur=None,
+           units=True, lost=True, stats_only=False, schema=2):
+    meta = {"type": "meta", "replay": replay, "map_name": "Acropolis LE", "map_size": [64, 64],
+            "playable_area": [8, 8, 56, 56], "schema": schema, "player_id": player_id,
+            "game_duration_loops": dur or (n - 1) * step, "every_loops": 11, "result": "Victory",
+            "stats_only": stats_only}
+    if players is not None:
+        meta["players"] = players
+    recs = [meta] + [_frame(i * step, i, units, lost) for i in range(n)]
+    recs.append({"type": "end", "loop": (n - 1) * step, "t": round((n - 1) * step / 22.4, 2),
+                 "observed_result": "Victory", "frames": n})
+    path.write_text("\n".join(json.dumps(r) for r in recs) + "\n", encoding="utf-8")
+
+
+def _pair(tmp_path, **opp_kw):
+    main = tmp_path / "g.jsonl"
+    _write(main)
+    kw = {"player_id": 2, "units": False, "stats_only": True}
+    kw.update(opp_kw)
+    _write(tmp_path / "g.opp.jsonl", **kw)
+    return main
+
+
+def test_matchup_and_difficulty_text():
+    text = rr.matchup_text({"player_id": 1, "players": PLAYERS})
+    assert text == "Protoss (our bot) vs Terran MediumHard"
+    rush = [PLAYERS[0], dict(PLAYERS[1], ai_build="Rush")]
+    assert rr.matchup_text({"player_id": 1, "players": rush}).endswith("Terran MediumHard Rush")
+    assert "difficulty not recorded" in rr.matchup_text({"player_id": 1})
+
+
+def test_opponent_pairing_accepted(tmp_path):
+    main = _pair(tmp_path)
+    st = rr.render_all(main, tmp_path / "out", video=False)
+    assert st["opponent_stats"] is True
+    md = (tmp_path / "out" / "g_stats.md").read_text(encoding="utf-8")
+    assert "| Opponent difficulty | MediumHard |" in md and "| Opponent race | Terran |" in md
+    assert "| Opponent AI build | RandomBuild |" in md
+    assert (tmp_path / "out" / "g_stats.png").stat().st_size > 0
+
+
+def test_explicit_opponent_path(tmp_path):
+    main = tmp_path / "g.jsonl"
+    _write(main)
+    other = tmp_path / "elsewhere.jsonl"
+    _write(other, player_id=2, units=False, stats_only=True)
+    st = rr.render_all(main, tmp_path / "o", video=False, page=False, opponent=other)
+    assert st["opponent_stats"]
+
+
+def test_mismatches_abstain(tmp_path):
+    cases = [dict(replay="other.SC2Replay"), dict(player_id=1), dict(dur=9999)]
+    for kw in cases:
+        d = tmp_path / str(len(kw)) / str(list(kw)[0])
+        d.mkdir(parents=True)
+        main = _pair(d, **kw)
+        out = d / "out"
+        try:
+            rr.render_all(main, out, video=False)
+        except rr.ReplayFormatError as e:
+            assert "not drawn" in str(e)
+        else:
+            raise AssertionError(f"mismatch {kw} was drawn")
+        assert not out.exists() or not any(out.iterdir())
+
+
+def test_legacy_export_says_difficulty_not_recorded(tmp_path):
+    main = tmp_path / "old.jsonl"
+    _write(main, players=None, lost=False)
+    st = rr.render_all(main, tmp_path / "o", video=False)
+    assert st["opponent_stats"] is False
+    md = (tmp_path / "o" / "old_stats.md").read_text(encoding="utf-8")
+    assert "| Opponent difficulty | not recorded |" in md and "opponent stats not extracted" in md
+    html = (tmp_path / "o" / "old.html").read_text(encoding="utf-8")
+    assert "difficulty not recorded" in html
+    assert (tmp_path / "o" / "old_stats.png").stat().st_size > 0
+
+
+def test_missing_series_shows_note_not_a_line():
+    frames = [_frame(0, 0, lost=False), _frame(224, 1, lost=False)]
+    g = {x["id"]: x for x in rr.graph_data(frames, None)}
+    assert g["lost"]["ours"] is None and g["army"]["ours"] == [0, 2]
+    assert g["income"]["ours"] == [600, 601]
+
+
+def test_page_written_with_both_series_and_no_urls(tmp_path):
+    main = _pair(tmp_path)
+    rr.render_all(main, tmp_path / "o", video=False)
+    page = tmp_path / "o" / "g.html"
+    html = page.read_text(encoding="utf-8")
+    assert "Protoss (our bot) vs Terran MediumHard" in html
+    assert not re.search(r"https?://", html)
+    m = re.search(r'<script id="data" type="application/json">(.*?)</script>', html, re.S)
+    data = json.loads(m.group(1).replace(r"<\/", "</"))
+    by = {g["id"]: g for g in data["graphs"]}
+    assert by["army"]["ours"] and by["army"]["opp"] and by["lost"]["opp"]
+    assert data["has_opp"] is True and "could not see" in data["caption"]
+    assert [n[0] for n in data["neutral"]] == ["MINERALFIELD"]
+    assert any(t[0] == "MARINE" for t in data["types"]) and data["enemy"][0]
+    assert not (tmp_path / "o" / "g.mp4").exists()
+
+
+def test_no_page_flag_and_opponent_absent(tmp_path):
+    main = tmp_path / "g.jsonl"
+    _write(main)
+    rr.render_all(main, tmp_path / "o", video=False, page=False)
+    assert not (tmp_path / "o" / "g.html").exists()
+    rr.render_all(main, tmp_path / "o2", video=False)
+    html = (tmp_path / "o2" / "g.html").read_text(encoding="utf-8")
+    assert "opponent stats not extracted" in html
+
+
+def test_sample_frames_about_one_per_second():
+    frames = [_frame(i * 11, 0) for i in range(41)]  # 0.49 s apart
+    s = pg.sample_frames(frames)
+    assert 0.9 <= s[1]["t"] - s[0]["t"] <= 1.1 and s[-1] is frames[-1]
+
+
+def _opp_with_units(path, n=6, step=224):
+    """Opponent export without --stats-only: its own units are alliance 1, ours alliance 4."""
+    meta = {"type": "meta", "replay": "x.SC2Replay", "map_name": "Acropolis LE",
+            "map_size": [64, 64], "playable_area": [8, 8, 56, 56], "schema": 2, "player_id": 2,
+            "game_duration_loops": (n - 1) * step, "every_loops": 11,
+            "result": "Defeat", "stats_only": False, "players": PLAYERS}
+    recs = [meta]
+    for i in range(n):
+        fr = _frame(i * step, i)
+        fr["units"] = [
+            [1, "MARINE", 41.0, 41.0, 0.4, False, 1.0], [1, "MARINE", 42.0, 41.0, 0.4, False, 1.0],
+            [1, "BARRACKS", 45.0, 45.0, 1.8, True, 1.0], [1, "LARVA", 1.0, 1.0, 0.2, False, 1.0],
+            [4, "PROBE", 27.0, 27.0, 0.4, False, 1.0],
+            [3, "MINERALFIELD", 50.0, 50.0, 1.1, True, 1.0]]
+        recs.append(fr)
+    recs.append({"type": "end", "loop": (n - 1) * step, "t": round((n - 1) * step / 22.4, 2),
+                 "observed_result": "Defeat", "frames": n})
+    path.write_text("\n".join(json.dumps(r) for r in recs) + "\n", encoding="utf-8")
+
+
+def _page_data(html):
+    m = re.search(r'<script id="data" type="application/json">(.*?)</script>', html, re.S)
+    return json.loads(m.group(1).replace(r"<\/", "</"))
+
+
+def test_their_rows_use_only_their_own_units():
+    fr = {"units": [[1, "MARINE", 1, 1, 0.4, False, 1.0], [4, "PROBE", 1, 1, 0.4, False, 1.0],
+                    [3, "MINERALFIELD", 1, 1, 1, True, 1.0], [1, "LARVA", 1, 1, 0.2, False, 1.0]]}
+    assert [u[1] for u in rr.their_rows(fr)] == ["MARINE"]
+
+
+def test_opponent_units_reach_the_page(tmp_path):
+    main = tmp_path / "g.jsonl"
+    _write(main)
+    _opp_with_units(tmp_path / "g.opp.jsonl")
+    st = rr.render_all(main, tmp_path / "o", video=False)
+    assert st["opponent_units"] is True
+    data = _page_data((tmp_path / "o" / "g.html").read_text(encoding="utf-8"))
+    assert data["has_their_units"] is True
+    names = {data["types"][k][0] for run in data["their"] for k in run[::3]}
+    assert names == {"MARINE", "BARRACKS"}  # not our PROBE, not the neutral field, not LARVA
+    assert len(data["their"]) == len(data["own"]) and len(data["their"][0]) == 9
+    assert rr.LEGEND_FADED in data["legend"] and rr.LEGEND_SEEN in data["legend"]
+    assert "could not see" in data["caption"]
+
+
+def test_stats_only_opponent_says_not_extracted(tmp_path):
+    main = _pair(tmp_path)
+    st = rr.render_all(main, tmp_path / "o", video=False)
+    assert st["opponent_units"] is False
+    data = _page_data((tmp_path / "o" / "g.html").read_text(encoding="utf-8"))
+    assert data["has_their_units"] is False and data["their_note"] == "their units not extracted"
+    assert rr.LEGEND_FADED not in data["legend"]
+    assert not any(data["their"])
+
+
+def test_list_cap_adds_more_line():
+    from collections import Counter
+
+    counts = Counter({f"UNIT{i:02d}": 20 - i for i in range(15)})
+    lines = rr.list_lines("THEIR UNITS", counts)
+    assert len(lines) == 1 + 12 + 1 and lines[-1] == "+3 more"
+    assert rr.list_lines("X", Counter({"A": 1}))[-1].strip().endswith("1")
+
+
+def test_video_with_opponent_units(tmp_path):
+    import shutil
+
+    if shutil.which("ffmpeg") is None:
+        return
+    main = tmp_path / "g.jsonl"
+    _write(main, n=4, step=22)
+    _opp_with_units(tmp_path / "g.opp.jsonl", n=4, step=22)
+    st = rr.render_all(main, tmp_path / "o", seconds_per_frame=1.0, fps=5, page=False)
+    assert st["video_frames"] >= 2 and (tmp_path / "o" / "g.mp4").stat().st_size > 0
