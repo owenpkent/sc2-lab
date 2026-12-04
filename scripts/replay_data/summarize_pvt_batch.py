@@ -141,7 +141,11 @@ def summary(rows: list[dict], veryhard_path: Path | None = None) -> str:
                  and valid_result(r) == "none"]
         notp = [r for r in rs if r["status"] == "ok" and r["observed_race"] != "Protoss"]
         out += [f"## Stratum {s}", "",
-                f"{len(rs)} sampled, {len(rs) - len(failed)} played, {len(failed)} failed. Protoss "
+                f"{len(rs)} sampled, {len(rs) - len(failed)} played, {len(failed)} failed"
+                + (f" ({sum(r['status'] == 'unverified' for r in rs)} of them unverified: a "
+                   "previous measurement kept but not used)" if any(
+                       r["status"] == "unverified" for r in rs) else "")
+                + f". Protoss "
                 f"results in the sample: {res['Win']} wins, {res['Loss']} losses, "
                 f"{len(rs) - res['Win'] - res['Loss']} other. Observed player not Protoss: {len(notp)} (excluded from the table and the validated counts).",
                 "", f"Validated results among the {len(rs) - len(failed)} played: "

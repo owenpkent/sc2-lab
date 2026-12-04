@@ -17,7 +17,13 @@ export is reused only if it is complete, made from this replay, its player_id is
 Protoss player, it is not stats-only and its meta every_loops is 11; a row is ok only if the same
 holds for a fresh export and that player is observed as Protoss. A checkpoint row is skipped only
 if it is ok, observed as Protoss, its sample columns match, and its cached export passes the reuse
-test above (any other row, or a missing export, is reprocessed). --limit N processes only the
+test above (any other row, or a missing export, is reprocessed). A skipped row is not trusted as
+written: it is recomputed from its cached export, and replaced (logged, counted as
+refreshed_from_cache, no extraction, no write if equal) when any column differs. A previously
+measured row (ok or unverified) is never overwritten by a failure: if its refresh fails (cache
+unusable and extraction failing) it keeps every measured column, with status unverified and the
+reason in error; unverified rows are held like failures (stop rules, --retry-failed retries them)
+and the summarizer excludes and counts them. --limit N processes only the
 first N sample rows; every other checkpoint row is kept, in sample order, and is not counted in
 the failure rules or the summary totals. A sample file that is also an export or the lock file is
 refused before any work. A recorded failure is not retried unless
@@ -229,6 +235,40 @@ def is_done(prev: dict, s: dict, jsonl: Path) -> bool:
             and usable_cache(jsonl, int(s["protoss_player_id"]), s["replay"]))
 
 
+HELD = ("failed", "unverified")  # not retried without --retry-failed, counted by the stop rules
+MEASURED = ("ok", "unverified")  # rows that carry measured values, never overwritten by a failure
+
+
+def build_row(s: dict, jsonl: Path, want: int) -> dict:
+    """A fresh row from an export on disk: ok only if the export passes every check, else failed
+    (never raises for an unreadable export)."""
+    rid, row = s["replay"], base_row(s)
+    try:
+        fill_from_export(row, jsonl)
+        got = export_perspective(jsonl)
+        if is_stats_only(jsonl):
+            row["result"] = row["result_reason"] = ""
+            fail(row, "export is stats-only (no unit rows), the benchmark needs units")
+        elif got != want:
+            row["result"] = row["result_reason"] = ""
+            fail(row, f"export is from player {got}, the sample's Protoss player is {want}")
+        elif export_interval(jsonl) != EVERY_LOOPS:
+            row["result"] = row["result_reason"] = ""
+            fail(row, f"export is sampled every {export_interval(jsonl)} loops, the "
+                 f"benchmark needs {EVERY_LOOPS}")
+        elif (export_meta(jsonl) or {}).get("replay") != f"{rid}.SC2Replay":
+            row["result"] = row["result_reason"] = ""
+            fail(row, "export is from a different replay than the sample row")
+        elif row["observed_race"] != "Protoss":
+            row["result"] = row["result_reason"] = ""
+            fail(row, f"export observed race is {row['observed_race'] or 'unknown'}, not Protoss")
+        else:
+            row["status"] = "ok"
+    except (OSError, ValueError) as e:  # ReplayFormatError is a ValueError
+        fail(row, f"export unusable: {type(e).__name__}: {e}")
+    return row
+
+
 def run_batch(sample, replay_dir, out_dir, csv_path, extract_fn, *, max_failures=20, max_repeat=5,
               min_free_gb=10.0, retry_failed=False, log=print, free_fn=None, limit=None,
               sample_path=None):
@@ -250,65 +290,63 @@ def run_batch(sample, replay_dir, out_dir, csv_path, extract_fn, *, max_failures
     free_fn = free_fn or (lambda: shutil.disk_usage(out_dir).free / 1e9)
     rows = {s["replay"]: done[s["replay"]] for s in full if s["replay"] in done}
     selected = {s["replay"] for s in sample}
-    played = reused = failed_now = 0
+    played = reused = failed_now = refreshed = 0
     last_err, repeat = None, 0
 
     def persist():
         save(csv_path, [rows[s["replay"]] for s in full if s["replay"] in rows])
 
-    def n_failed():  # the selected rows only: the other checkpoint rows are kept, not counted
-        return sum(1 for k, r in rows.items() if k in selected and r["status"] == "failed")
+    def count(*statuses):  # the selected rows only: the other checkpoint rows are kept, not counted
+        return sum(1 for k, r in rows.items() if k in selected and r["status"] in statuses)
+
+    def n_failed():
+        return count(*HELD)
 
     for s in sample:
         rid = s["replay"]
         prev = rows.get(rid)
         jsonl = out_dir / f"{rid}.jsonl"
-        if prev and (is_done(prev, s, jsonl) or (prev["status"] == "failed" and not retry_failed)):
+        want = int(s["protoss_player_id"])
+        row = None
+        if prev and is_done(prev, s, jsonl):
+            # not trusted as written: recompute from the usable cached export (no extraction)
+            new = build_row(s, jsonl, want)
+            new["extract_s"] = prev["extract_s"]  # extraction time is not in the export
+            changed = [c for c in COLUMNS if str(new[c]) != prev[c]]
+            if new["status"] == "ok" and not changed:
+                continue
+            if new["status"] == "ok":
+                rows[rid] = new
+                refreshed += 1
+                log(f"refreshed {rid[:8]} from its cached export: {', '.join(changed)}")
+                persist()
+                continue
+            row = new  # the usable export could not be read: kept below as unverified
+        elif prev and prev["status"] in HELD and not retry_failed:
             continue
-        if free_fn() < min_free_gb:
+        if row is None and free_fn() < min_free_gb:
             persist()
             raise Stop(f"free disk below {min_free_gb} GB")
-        rows.pop(rid, None)  # a retried failure starts clean
-        row = base_row(s)
-        want = int(s["protoss_player_id"])
-        if usable_cache(jsonl, want, rid):
+        if row is not None:
+            pass
+        elif usable_cache(jsonl, want, rid):
             reused += 1
+            row = build_row(s, jsonl, want)
         else:
             t0 = time.monotonic()
             try:
                 extract_fn(replay_dir / f"{rid}.SC2Replay", jsonl, want)
+                row = build_row(s, jsonl, want)
             except ExtractError as e:
-                rows[rid] = fail(row, str(e))
+                row = fail(base_row(s), str(e))
             row["extract_s"] = round(time.monotonic() - t0, 2)
             played += 1
-        if rid not in rows:
-            try:
-                fill_from_export(row, jsonl)
-                got = export_perspective(jsonl)
-                if is_stats_only(jsonl):
-                    row["result"] = row["result_reason"] = ""
-                    fail(row, "export is stats-only (no unit rows), the benchmark needs units")
-                elif got != want:
-                    row["result"] = row["result_reason"] = ""
-                    fail(row, f"export is from player {got}, the sample's Protoss player is {want}")
-                elif export_interval(jsonl) != EVERY_LOOPS:
-                    row["result"] = row["result_reason"] = ""
-                    fail(row, f"export is sampled every {export_interval(jsonl)} loops, the "
-                         f"benchmark needs {EVERY_LOOPS}")
-                elif (export_meta(jsonl) or {}).get("replay") != f"{rid}.SC2Replay":
-                    row["result"] = row["result_reason"] = ""
-                    fail(row, "export is from a different replay than the sample row")
-                elif row["observed_race"] != "Protoss":
-                    row["result"] = row["result_reason"] = ""
-                    fail(row, f"export observed race is {row['observed_race'] or 'unknown'}, "
-                         "not Protoss")
-                else:
-                    row["status"] = "ok"
-            except (OSError, ValueError) as e:  # ReplayFormatError is a ValueError
-                fail(row, f"export unusable: {type(e).__name__}: {e}")
-            rows[rid] = row
+        if row["status"] != "ok" and prev and prev["status"] in MEASURED:
+            # never replace measured values with a failure: keep them, record why they are stale
+            row = dict(prev, status="unverified", error=row["error"])
+        rows[rid] = row
         persist()
-        if rows[rid]["status"] == "failed":
+        if rows[rid]["status"] in HELD:
             failed_now += 1
             err = rows[rid]["error"]
             repeat = repeat + 1 if err == last_err else 1
@@ -322,9 +360,8 @@ def run_batch(sample, replay_dir, out_dir, csv_path, extract_fn, *, max_failures
             last_err, repeat = None, 0
             log(f"ok {rid[:8]} {rows[rid]['extract_s'] or 'reused'}")
     return {"played": played, "reused": reused, "failed_this_run": failed_now,
-            "failed_total": n_failed(),
-            "ok_total": sum(1 for k, r in rows.items() if k in selected and r["status"] == "ok"),
-            "total": len(sample)}
+            "failed_total": n_failed(), "unverified_total": count("unverified"),
+            "refreshed_from_cache": refreshed, "ok_total": count("ok"), "total": len(sample)}
 
 
 def make_extractor(python: str, timeout: int):

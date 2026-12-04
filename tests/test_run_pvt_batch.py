@@ -298,6 +298,77 @@ def test_checkpoint_ok_row_with_a_missing_export_is_reprocessed(tmp_path):
     assert fake.calls == ["id00.SC2Replay"] and _rows(tmp_path)[0]["status"] == "ok"
 
 
+def test_ok_row_that_differs_from_its_usable_export_is_rewritten_without_extraction(tmp_path):
+    _run(tmp_path, _sample(2), Fake())
+    rows = _rows(tmp_path)
+    good = dict(rows[0])
+    rows[0]["result"] = ""
+    rows[0]["workers_3min"] = "7"  # an interrupted repair left stale values beside the new export
+    rows[0]["extract_s"] = "12.5"
+    rb.save(tmp_path / "t.csv", rows)
+    logs, fake = [], Fake()
+    s = rb.run_batch(_sample(2), tmp_path / "rep", tmp_path / "out", tmp_path / "t.csv", fake,
+                     log=logs.append, free_fn=lambda: 500.0)
+    after = _rows(tmp_path)
+    assert fake.calls == [] and s["refreshed_from_cache"] == 1 and s["reused"] == 0
+    assert after[0] == dict(good, extract_s="12.5") and after[1] == rows[1]
+    assert any("id00" in m and "workers_3min" in m for m in logs)
+
+
+def test_ok_row_equal_to_its_export_is_left_byte_identical_and_not_written(tmp_path, monkeypatch):
+    _run(tmp_path, _sample(2), Fake())
+    before = (tmp_path / "t.csv").read_bytes()
+    writes = []
+    monkeypatch.setattr(rb, "save", lambda *a, **k: writes.append(a))
+    fake = Fake()
+    s = _run(tmp_path, _sample(2), fake)
+    assert fake.calls == [] and writes == [] and s["refreshed_from_cache"] == 0
+    assert (tmp_path / "t.csv").read_bytes() == before
+
+
+def _measured_ok_checkpoint(tmp_path):
+    """An ok row with measured values and no cache and no replay."""
+    row = rb.base_row(_sample(1)[0])
+    row.update({"status": "ok", "observed_race": "Protoss", "result": "Victory",
+                "observed_result": "Victory", "workers_5min": "67", "extract_s": "30.1",
+                "game_length_s": "812.5", "jsonl_bytes": "123456"})
+    rb.save(tmp_path / "t.csv", [row])
+    return row
+
+
+def test_failed_refresh_keeps_measured_values_and_marks_the_row_unverified(tmp_path):
+    old = _measured_ok_checkpoint(tmp_path)
+    fake = Fake(fail_ids={"id00"}, error="replay file not found: id00.SC2Replay")
+    s = _run(tmp_path, _sample(1), fake)
+    r = _rows(tmp_path)[0]
+    assert r["status"] == "unverified" and "not found" in r["error"]
+    assert {k: v for k, v in r.items() if k not in ("status", "error")} == {
+        k: v for k, v in old.items() if k not in ("status", "error")}
+    assert s["unverified_total"] == 1 and s["failed_total"] == 1 and s["ok_total"] == 0
+    # a normal resume skips it; --retry-failed tries again and keeps the values while it fails
+    again = Fake(fail_ids={"id00"})
+    _run(tmp_path, _sample(1), again)
+    assert again.calls == [] and _rows(tmp_path)[0]["status"] == "unverified"
+    _run(tmp_path, _sample(1), Fake(fail_ids={"id00"}), retry_failed=True)
+    r = _rows(tmp_path)[0]
+    assert r["status"] == "unverified" and r["workers_5min"] == "67" and r["result"] == "Victory"
+    ok = Fake()  # the replay is available again
+    _run(tmp_path, _sample(1), ok, retry_failed=True)
+    r = _rows(tmp_path)[0]
+    assert ok.calls == ["id00.SC2Replay"] and r["status"] == "ok" and r["error"] == ""
+    assert r["workers_5min"] == ""  # the new measurement replaces the old one
+
+
+def test_unverified_row_counts_toward_the_stop_rules(tmp_path):
+    _run(tmp_path, _sample(3), Fake())
+    for i in range(3):
+        (tmp_path / "out" / f"id{i:02d}.jsonl").unlink()
+    fake = Fake(fail_ids={"id00", "id01", "id02"}, error="gone")
+    with pytest.raises(rb.Stop, match="same error 2 times"):
+        _run(tmp_path, _sample(3), fake, max_repeat=2)
+    assert [r["status"] for r in _rows(tmp_path)] == ["unverified", "unverified", "ok"]
+
+
 def test_checkpoint_ok_row_with_other_sample_columns_is_reprocessed(tmp_path):
     _run(tmp_path, _sample(1), Fake())
     changed = [dict(_sample(1)[0], stratum="Z")]

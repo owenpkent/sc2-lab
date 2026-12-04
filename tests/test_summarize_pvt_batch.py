@@ -36,6 +36,14 @@ def test_summary_keeps_strata_apart_and_counts_missing():
     assert "not a bot evaluation" in text and "banks nothing" in text
 
 
+def test_unverified_row_is_excluded_and_counted_despite_its_kept_values():
+    rows = [_row("A", "Win", "20"), _row("A", "Win", "99", status="unverified")]
+    a = sb.summary(rows).split("## Stratum A")[1].split("## v5")[0]
+    assert "2 sampled, 1 played, 1 failed (1 of them unverified" in a
+    assert "1 wins, 0 losses" in a
+    assert "| Workers at 3:00 | 20 (20 to 20) 1 of 1 |" in a and "99" not in a
+
+
 def test_wins_losses_use_validated_result_and_count_the_rest():
     rows = [_row("A", "Win", "20"), _row("A", "Loss", "30"),
             _row("A", "Win", "40", valid="", reason="partial capture"),  # index says Win, no valid result
