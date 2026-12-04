@@ -87,9 +87,15 @@ the VeryHard losses are a combat problem. If it sits behind, the gap says by how
    the CPU, to measure cost and check the player view. 5 of 5 played, about 28 s and 23 MB each. Estimate
    for all 200: about 65 to 95 minutes and 3 to 5 GB. See the
    [pilot record](../sweeps/_evidence/pvt_pilot_2026-12-04.txt).
-5. Batch playback, one replay at a time, CPU only. Still waiting for Owen's go-ahead. Pilot
-   estimate: 65 to 95 minutes and 3 to 5 GB for 200 replays (the first estimate said under an hour).
-6. Write the summary table to `notes/sweeps/_evidence/` and link it here.
+5. Done 2026-12-04, after Owen's go-ahead. Batch playback of the 195 replays not in the pilot, one at a
+   time, CPU only, by [run_pvt_batch.py](../../scripts/replay_data/run_pvt_batch.py) (resumable, fails
+   closed; test in [test_run_pvt_batch.py](../../tests/test_run_pvt_batch.py)). 200 of 200 played, 0
+   failed, 0 substituted. Extraction took about 66 minutes of wall time (mean 20 s per replay) and the
+   exports total 3.0 GB in WSL (untracked), inside the pilot's estimate. One row per replay:
+   [timings CSV](../sweeps/_evidence/pvt_timings_2026-12-04.csv).
+6. Done 2026-12-04. Summary table, per stratum and for Protoss wins and losses separately, beside v5's
+   values: [benchmark summary](../sweeps/_evidence/pvt_benchmark_summary_2026-12-04.md), made by
+   [summarize_pvt_batch.py](../../scripts/replay_data/summarize_pvt_batch.py).
 
 ## Limits
 

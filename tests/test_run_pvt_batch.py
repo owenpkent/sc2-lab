@@ -1,0 +1,144 @@
+"""run_pvt_batch.py skip, resume, failure recording and stop rules, extraction faked (no game)."""
+import csv
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+_P = Path(__file__).resolve().parents[1] / "scripts" / "replay_data" / "run_pvt_batch.py"
+_spec = importlib.util.spec_from_file_location("run_pvt_batch", _P)
+rb = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(rb)
+
+
+def _sample(n):
+    return [{"stratum": "A" if i < n // 2 else "B", "replay": f"id{i:02d}", "map": "Acropolis LE",
+             "protoss_mmr": "5000", "terran_mmr": "4800", "protoss_player_id": "1",
+             "protoss_result": "Win", "duration": "600"} for i in range(n)]
+
+
+def _write_export(path, race="Protoss"):
+    meta = {"type": "meta", "replay": "r", "map_name": "M", "schema": 2, "player_id": 1,
+            "players": [{"id": 1, "race": race}], "every_loops": 11}
+    frames = [{"type": "frame", "loop": int(t * 22.4), "t": float(t),
+               "units": [[1, "NEXUS", 25.0, 25.0, 2.7, True, 1.0]],
+               "stats": {"food_workers": 12 + t // 10, "food_army": 0, "food_used": 12}}
+              for t in range(0, 200, 10)]
+    end = {"type": "end", "loop": 4400, "t": 200.0, "observed_result": "Victory",
+           "truncated": False}
+    path.write_text("\n".join(json.dumps(r) for r in [meta, *frames, end]) + "\n", encoding="utf-8")
+
+
+class Fake:
+    def __init__(self, fail_ids=(), error="boom"):
+        self.calls, self.fail_ids, self.error = [], set(fail_ids), error
+
+    def __call__(self, replay, out, player_id):
+        self.calls.append(replay.name)
+        assert player_id == 1
+        if replay.stem in self.fail_ids:
+            raise rb.ExtractError(self.error)
+        _write_export(out)
+
+
+def _run(tmp_path, sample, fake, **kw):
+    return rb.run_batch(sample, tmp_path / "rep", tmp_path / "out", tmp_path / "t.csv", fake,
+                        log=lambda m: None, free_fn=lambda: 500.0, **kw)
+
+
+def _rows(tmp_path):
+    return list(csv.DictReader((tmp_path / "t.csv").open(encoding="utf-8")))
+
+
+def test_plays_all_and_records_rows(tmp_path):
+    fake = Fake()
+    s = _run(tmp_path, _sample(4), fake)
+    assert s["played"] == 4 and s["ok_total"] == 4 and s["failed_total"] == 0
+    rows = _rows(tmp_path)
+    assert [r["replay"] for r in rows] == ["id00", "id01", "id02", "id03"]
+    assert rows[0]["status"] == "ok" and rows[0]["observed_race"] == "Protoss"
+    assert rows[0]["workers_3min"] == "30"
+    assert rows[0]["stratum"] == "A" and rows[3]["stratum"] == "B"
+    assert rows[0]["natural_start_t"] == ""  # never expanded: empty value, reason in missing
+    assert "natural_start_t" in rows[0]["missing"]
+
+
+def test_resume_skips_done_and_complete_exports(tmp_path):
+    sample = _sample(4)
+    _run(tmp_path, sample[:2], Fake())
+    fake = Fake()
+    s = _run(tmp_path, sample, fake)
+    assert fake.calls == ["id02.SC2Replay", "id03.SC2Replay"]
+    assert s["played"] == 2 and s["ok_total"] == 4
+    again = Fake()
+    assert _run(tmp_path, sample, again)["played"] == 0 and again.calls == []
+
+
+def test_complete_export_without_row_is_reused_not_replayed(tmp_path):
+    (tmp_path / "out").mkdir()
+    _write_export(tmp_path / "out" / "id00.jsonl")
+    fake = Fake()
+    s = _run(tmp_path, _sample(2), fake)
+    assert fake.calls == ["id01.SC2Replay"] and s["reused"] == 1 and s["ok_total"] == 2
+
+
+def test_incomplete_export_is_replayed(tmp_path):
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / "id00.jsonl").write_text('{"type":"meta"}\n', encoding="utf-8")
+    fake = Fake()
+    _run(tmp_path, _sample(1), fake)
+    assert fake.calls == ["id00.SC2Replay"] and _rows(tmp_path)[0]["status"] == "ok"
+
+
+def test_failure_recorded_counted_and_not_retried(tmp_path):
+    sample = _sample(3)
+    fake = Fake(fail_ids={"id01"}, error="no map\nsecond line")
+    s = _run(tmp_path, sample, fake)
+    assert s["failed_total"] == 1 and s["ok_total"] == 2
+    r = _rows(tmp_path)[1]
+    assert r["status"] == "failed" and r["error"] == "no map second line"
+    assert r["workers_3min"] == ""
+    again = Fake()
+    _run(tmp_path, sample, again)
+    assert again.calls == []  # a recorded failure is not replayed
+    ok = Fake()
+    _run(tmp_path, sample, ok, retry_failed=True)
+    assert ok.calls == ["id01.SC2Replay"] and _rows(tmp_path)[1]["status"] == "ok"
+
+
+def test_unusable_export_is_a_failure(tmp_path):
+    def bad(replay, out, pid):
+        out.write_text(json.dumps({"type": "meta", "schema": 1}) + "\n"
+                       + json.dumps({"type": "end"}) + "\n", encoding="utf-8")
+    _run(tmp_path, _sample(1), bad)
+    r = _rows(tmp_path)[0]
+    assert r["status"] == "failed" and "export unusable" in r["error"]
+
+
+def test_error_text_has_no_home_path():
+    assert str(Path.home()) not in rb.clean(f"failed at {Path.home()}/x/y")
+
+
+def test_stop_on_same_error_repeated(tmp_path):
+    fake = Fake(fail_ids={f"id{i:02d}" for i in range(10)}, error="same")
+    with pytest.raises(rb.Stop, match="same error 5 times"):
+        _run(tmp_path, _sample(10), fake)
+    assert len(fake.calls) == 5 and len(_rows(tmp_path)) == 5  # saved before stopping
+
+
+def test_stop_on_too_many_failures(tmp_path):
+    class Varied(Fake):
+        def __call__(self, replay, out, pid):
+            self.calls.append(replay.name)
+            raise rb.ExtractError(f"err {replay.stem}")
+    with pytest.raises(rb.Stop, match="more than 2 failures"):
+        _run(tmp_path, _sample(10), Varied(), max_failures=2)
+
+
+def test_stop_on_low_disk(tmp_path):
+    fake = Fake()
+    with pytest.raises(rb.Stop, match="free disk"):
+        rb.run_batch(_sample(2), tmp_path / "rep", tmp_path / "out", tmp_path / "t.csv", fake,
+                     log=lambda m: None, free_fn=lambda: 5.0)
+    assert fake.calls == []

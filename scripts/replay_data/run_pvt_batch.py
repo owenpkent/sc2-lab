@@ -1,0 +1,262 @@
+"""Resumable batch playback of the human Protoss vs Terran sample, one game process at a time.
+
+Run in WSL from the repo root (the 2026-12-04 batch):
+    SC2PATH=$HOME/StarCraftII SC2_WSL_DETECT=0 python3 scripts/replay_data/run_pvt_batch.py \
+        notes/sweeps/_evidence/pvt_sample_2026-12-04.csv ~/replays/4.9.2/replays \
+        ~/replays/pilot_pvt notes/sweeps/_evidence/pvt_timings_2026-12-04.csv \
+        --extract-python ~/src/sc2-lab/.venv/bin/python
+
+For each sample row, in file order: if the export in <out-dir> is already complete (an end
+record), only the timings row is computed; otherwise scripts/replay_view/extract.py plays the
+replay from the Protoss player's side (units, default sampling) and then timings.py's
+compute_timings is applied. One row per replay is kept in the timings CSV (rewritten atomically
+after every replay), so a stopped run resumes where it left off. A recorded failure is not
+retried unless --retry-failed. A failure (missing replay, extraction error, unusable export) is
+recorded with its error text and counted; no replay is ever substituted. Stops with exit 3 when
+more than --max-failures fail, the same error repeats --max-repeat times in a row, or free disk
+drops below --min-free-gb. A lock file makes a second run refuse to start, so two game
+processes never run at once.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "replay_view"))
+import render  # noqa: E402
+import timings  # noqa: E402
+
+TIMING_COLS = ["workers_3min", "workers_5min", "workers_8min", "peak_workers", "army_4min",
+               "army_5min", "army_6min", "natural_start_t", "natural_complete_t", "second_gas_t",
+               "contact_any_t", "army_at_contact_any", "contact_army_t", "army_at_contact_army",
+               "contact_army_type"]
+COLUMNS = (["stratum", "replay", "map", "protoss_result", "protoss_mmr", "terran_mmr",
+            "game_length_s", "status", "error", "extract_s", "jsonl_bytes", "observed_race"]
+           + TIMING_COLS + ["missing"])
+SAMPLE_COLUMNS = ["stratum", "replay", "map", "protoss_mmr", "terran_mmr", "protoss_player_id",
+                  "protoss_result", "duration"]
+
+
+class ExtractError(Exception):
+    pass
+
+
+class Stop(Exception):
+    pass
+
+
+def clean(text: str, limit: int = 300) -> str:
+    """Error text without local paths (home folder, repo folder) and on one line."""
+    for p in {str(Path.home()), str(HERE.parent.parent)}:
+        text = text.replace(p, "~" if p == str(Path.home()) else "<repo>")
+    return " ".join(text.split())[:limit]
+
+
+def is_complete(path: Path) -> bool:
+    """True when the export ends with an untruncated end record (extract.py publishes only then)."""
+    if not path.is_file() or path.stat().st_size == 0:
+        return False
+    with path.open("rb") as f:
+        f.seek(max(0, path.stat().st_size - 4096))
+        tail = f.read().decode("utf-8", "replace").strip().splitlines()
+    try:
+        rec = json.loads(tail[-1])
+    except (IndexError, ValueError):
+        return False
+    return rec.get("type") == "end" and not rec.get("truncated", False)
+
+
+def load_sample(path: Path) -> list[dict]:
+    with Path(path).open(newline="", encoding="utf-8") as f:
+        rd = csv.DictReader(f)
+        missing = [c for c in SAMPLE_COLUMNS if c not in (rd.fieldnames or [])]
+        if missing:
+            raise SystemExit(f"run_pvt_batch: sample is missing columns {missing}: abstaining")
+        return list(rd)
+
+
+def load_done(path: Path) -> dict[str, dict]:
+    if not Path(path).is_file():
+        return {}
+    with Path(path).open(newline="", encoding="utf-8") as f:
+        return {r["replay"]: r for r in csv.DictReader(f)}
+
+
+def save(path: Path, rows: list[dict]) -> None:
+    tmp = Path(str(path) + ".tmp")
+    with tmp.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=COLUMNS, lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+    os.replace(tmp, path)
+
+
+def base_row(s: dict) -> dict:
+    row = {c: "" for c in COLUMNS}
+    row.update({"stratum": s["stratum"], "replay": s["replay"], "map": s["map"],
+                "protoss_result": s["protoss_result"], "protoss_mmr": s["protoss_mmr"],
+                "terran_mmr": s["terran_mmr"]})
+    return row
+
+
+def fill_from_export(row: dict, jsonl: Path) -> None:
+    """Fill the timings columns from a complete export. Raises ReplayFormatError if unusable."""
+    meta, frames, end = render.load_jsonl(jsonl)
+    tim = timings.compute_timings(meta, frames, end)
+    row["observed_race"] = timings._race(meta) or ""
+    row["game_length_s"] = (end or {}).get("t", frames[-1]["t"])
+    row["jsonl_bytes"] = jsonl.stat().st_size
+    for k in TIMING_COLS:
+        v = tim[k]["value"]
+        row[k] = "" if v is None else v
+    row["missing"] = "; ".join(f"{k}: {d['reason']}" for k, d in tim.items() if d["value"] is None)
+
+
+def fail(row: dict, error: str) -> dict:
+    row["status"], row["error"] = "failed", clean(error)
+    return row
+
+
+def run_batch(sample, replay_dir, out_dir, csv_path, extract_fn, *, max_failures=20, max_repeat=5,
+              min_free_gb=10.0, retry_failed=False, log=print, free_fn=None):
+    """Process the sample in order. Returns a summary dict; raises Stop (after saving) on a rule."""
+    replay_dir, out_dir, csv_path = Path(replay_dir), Path(out_dir), Path(csv_path)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    free_fn = free_fn or (lambda: shutil.disk_usage(out_dir).free / 1e9)
+    done = load_done(csv_path)
+    rows = {s["replay"]: done[s["replay"]] for s in sample if s["replay"] in done}
+    played = reused = failed_now = 0
+    last_err, repeat = None, 0
+
+    def persist():
+        save(csv_path, [rows[s["replay"]] for s in sample if s["replay"] in rows])
+
+    def n_failed():
+        return sum(1 for r in rows.values() if r["status"] == "failed")
+
+    for s in sample:
+        rid = s["replay"]
+        prev = rows.get(rid)
+        if prev and (prev["status"] == "ok" or (prev["status"] == "failed" and not retry_failed)):
+            continue
+        if free_fn() < min_free_gb:
+            persist()
+            raise Stop(f"free disk below {min_free_gb} GB")
+        rows.pop(rid, None)  # a retried failure starts clean
+        row = base_row(s)
+        jsonl = out_dir / f"{rid}.jsonl"
+        if is_complete(jsonl):
+            reused += 1
+        else:
+            t0 = time.monotonic()
+            try:
+                extract_fn(replay_dir / f"{rid}.SC2Replay", jsonl, int(s["protoss_player_id"]))
+            except ExtractError as e:
+                rows[rid] = fail(row, str(e))
+            row["extract_s"] = round(time.monotonic() - t0, 2)
+            played += 1
+        if rid not in rows:
+            try:
+                fill_from_export(row, jsonl)
+                row["status"] = "ok"
+            except (OSError, ValueError) as e:  # ReplayFormatError is a ValueError
+                fail(row, f"export unusable: {type(e).__name__}: {e}")
+            rows[rid] = row
+        persist()
+        if rows[rid]["status"] == "failed":
+            failed_now += 1
+            err = rows[rid]["error"]
+            repeat = repeat + 1 if err == last_err else 1
+            last_err = err
+            log(f"FAILED {rid[:8]}: {err}")
+            if n_failed() > max_failures:
+                raise Stop(f"more than {max_failures} failures")
+            if repeat >= max_repeat:
+                raise Stop(f"the same error {repeat} times in a row: {err}")
+        else:
+            last_err, repeat = None, 0
+            log(f"ok {rid[:8]} {rows[rid]['extract_s'] or 'reused'}")
+    return {"played": played, "reused": reused, "failed_this_run": failed_now,
+            "failed_total": n_failed(),
+            "ok_total": sum(1 for r in rows.values() if r["status"] == "ok"), "total": len(sample)}
+
+
+def make_extractor(python: str, timeout: int):
+    script = HERE.parent / "replay_view" / "extract.py"
+
+    def run(replay: Path, out: Path, player_id: int) -> None:
+        if not replay.is_file():
+            raise ExtractError(f"replay file not found: {replay.name}")
+        cmd = [python, str(script), str(replay), str(out), "--player-id", str(player_id)]
+        p = subprocess.Popen(cmd,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                             start_new_session=True)
+        try:
+            output, _ = p.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)
+            p.communicate()
+            raise ExtractError(f"timeout after {timeout} s") from None
+        finally:
+            if p.poll() is None:
+                os.killpg(p.pid, signal.SIGKILL)
+        if p.returncode != 0:
+            lines = [ln for ln in output.splitlines() if ln.strip()]
+            raise ExtractError(f"extract.py exit {p.returncode}: " + " | ".join(lines[-3:]))
+    return run
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("sample", type=Path)
+    ap.add_argument("replay_dir", type=Path)
+    ap.add_argument("out_dir", type=Path)
+    ap.add_argument("timings_csv", type=Path)
+    ap.add_argument("--extract-python", default=sys.executable)
+    ap.add_argument("--timeout", type=int, default=900, help="seconds per extraction")
+    ap.add_argument("--max-failures", type=int, default=20)
+    ap.add_argument("--max-repeat", type=int, default=5)
+    ap.add_argument("--min-free-gb", type=float, default=10.0)
+    ap.add_argument("--retry-failed", action="store_true")
+    ap.add_argument("--limit", type=int, help="process only the first N sample rows")
+    a = ap.parse_args()
+    if not os.environ.get("SC2PATH"):
+        print("abstain: SC2PATH is not set", file=sys.stderr)
+        return 2
+    sample = load_sample(a.sample)[:a.limit]
+    a.out_dir.mkdir(parents=True, exist_ok=True)
+    lock = a.out_dir / ".batch.lock"
+    try:
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        print(f"abstain: {lock.name} exists, another batch may be running (delete it if not)",
+              file=sys.stderr)
+        return 2
+    os.write(fd, str(os.getpid()).encode())
+    os.close(fd)
+    try:
+        summary = run_batch(sample, a.replay_dir, a.out_dir, a.timings_csv,
+                            make_extractor(a.extract_python, a.timeout),
+                            max_failures=a.max_failures,
+                            max_repeat=a.max_repeat, min_free_gb=a.min_free_gb,
+                            retry_failed=a.retry_failed, log=lambda m: print(m, flush=True))
+    except Stop as e:
+        print(f"STOPPED: {e}", file=sys.stderr)
+        return 3
+    finally:
+        lock.unlink(missing_ok=True)
+    print(json.dumps(summary))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
