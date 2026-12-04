@@ -13,7 +13,9 @@ For league training, z, interface limits and the follow-up literature, see the c
 [research/alphastar-league.md](research/alphastar-league.md) (83 claims, each tied to a quote and an
 independent entailment check). Full-game agents against the built-in AI and their interfaces are in
 [research/sc2-full-game-builtin.md](research/sc2-full-game-builtin.md); evaluation and reporting
-standards are in [research/marl-evaluation.md](research/marl-evaluation.md).
+standards are in [research/marl-evaluation.md](research/marl-evaluation.md). When learned policies
+learn and when they only act (centralized training with decentralized execution, frozen evaluation,
+adapting between games) is in [research/training-vs-execution.md](research/training-vs-execution.md).
 
 ## B1 summary: interface and first learned policy (2026-12-01)
 

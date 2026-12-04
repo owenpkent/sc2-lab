@@ -1,0 +1,84 @@
+slug: training-vs-execution
+title: "Training versus execution in learned game policies: CTDE, frozen evaluation and online adaptation"
+question: >-
+  When do learned multi-agent and game-playing policies learn, and when do they only act?
+  Specifically: (1) what centralized training with decentralized execution (CTDE) means and what
+  each agent may use at execution time, for MAPPO, IPPO and value-decomposition methods (QMIX, VDN)
+  on SMAC or SMAX; (2) whether large StarCraft II agents (AlphaStar and its successors) update their
+  parameters during evaluation games or are evaluated as fixed policies; (3) what methods exist for
+  adapting during play or between games in RTS games (online learning, opponent modeling, strategy
+  selection across games on bot ladders, test-time or in-context adaptation), and what they report;
+  (4) what problems learning during evaluation creates for measuring performance (non-stationarity,
+  the evaluation set no longer being held out).
+scope:
+  in:
+    - CTDE definitions and execution-time information
+    - IPPO, MAPPO, QMIX and VDN as they describe their own training and execution
+    - AlphaStar and successors' evaluation protocol
+    - online or between-game adaptation in StarCraft, StarCraft II and other RTS games, including bot competitions
+    - non-stationarity from concurrently learning agents
+  out:
+    - algorithm performance comparisons except where they state the execution setting
+    - non-game domains except foundational CTDE definitions
+    - hardware and kernel optimisation
+created: 2026-12-04
+tiers_allowed: [primary, book, preprint]
+exclusions:
+  - grey sources are not allowed for this question
+  - documents without retrievable text are not cited
+seeds:
+  - source: arxiv
+    query: ti:"Surprising Effectiveness of PPO in Cooperative"
+    max_docs: 3
+  - source: arxiv
+    query: ti:"Is Independent Learning All You Need"
+    max_docs: 3
+  - source: arxiv
+    query: ti:QMIX
+    max_docs: 3
+  - source: arxiv
+    query: ti:"Value-Decomposition Networks"
+    max_docs: 3
+  - source: arxiv
+    query: abs:"centralized training" AND abs:"decentralized execution"
+    max_docs: 6
+  - source: arxiv
+    query: ti:"Counterfactual Multi-Agent Policy Gradients"
+    max_docs: 3
+  - source: arxiv
+    query: ti:"JaxMARL"
+    max_docs: 3
+  - source: arxiv
+    query: ti:"StarCraft Multi-Agent Challenge"
+    max_docs: 3
+  - source: arxiv
+    query: all:"online learning" AND all:StarCraft
+    max_docs: 6
+  - source: arxiv
+    query: all:"opponent modeling" AND all:"real-time strategy"
+    max_docs: 6
+  - source: arxiv
+    query: all:"strategy selection" AND all:StarCraft
+    max_docs: 5
+  - source: semanticscholar
+    query: Grandmaster level in StarCraft II using multi-agent reinforcement learning
+    max_docs: 3
+  - source: semanticscholar
+    query: online adaptation StarCraft bots competition opponent strategy
+    max_docs: 6
+  # Amendment 2026-12-04: extra arxiv seeds after the first fetch returned no online-learning papers.
+  - source: arxiv
+    query: all:"opponent modeling" AND all:StarCraft
+    max_docs: 6
+  - source: arxiv
+    query: all:"online adaptation" AND all:"real-time strategy"
+    max_docs: 5
+  - source: arxiv
+    query: all:"in-context" AND all:StarCraft
+    max_docs: 4
+  - source: arxiv
+    query: all:"non-stationarity" AND abs:"multi-agent reinforcement learning" AND abs:"survey"
+    max_docs: 3
+  - source: arxiv
+    query: all:"adaptive" AND all:"StarCraft" AND all:"bot" AND all:"opponent"
+    max_docs: 5

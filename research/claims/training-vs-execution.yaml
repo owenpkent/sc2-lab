@@ -1,0 +1,545 @@
+slug: training-vs-execution
+open_questions:
+- 'Whether AlphaStar (Vinyals 2019) kept its parameters fixed during its evaluation games: the Nature
+  paper is cached as metadata only (doi:10.1038/s41586-019-1724-z), so no claim about its evaluation protocol
+  is made. The supplementary pseudocode and full text need Owen-approved local files.'
+- 'Whether TStarBot-X (Han 2020) kept its parameters fixed in its matches against Master and Grandmaster
+  players: the cached text says league training had run for a stated number of days when each human played,
+  but no cached passage states that the agent stopped learning during those games.'
+- No cached source reports a StarCraft or StarCraft II bot that updates network weights during a game
+  (in-game online learning), or an in-context or test-time adaptation method for StarCraft II agents.
+  The arXiv seed for online learning in StarCraft returned nothing and the arXiv seed for in-context StarCraft
+  returned only off-topic papers.
+- Semantic Scholar answered HTTP 429 to the AlphaStar seed, and its adaptation seed returned one off-topic
+  paper, so bot-ladder or competition adaptation (for example between-game strategy selection in AIIDE,
+  SSCAIT or AI Arena bots) is unsourced beyond Gehring 2018.
+- The text of Gehring 2018 says players can adapt between matches in series of 25 games during training;
+  whether competition rules (the paper cites a competition rules page) permit between-game adaptation
+  is not stated in the quoted passages.
+- No cached source discusses how evaluating a policy that keeps learning changes what a win rate measures
+  (the evaluation set stops being held out). Gehring 2018 bar between-game adaptation to reduce variance;
+  the wider measurement problem is stated by no cached source.
+- Value-decomposition methods other than VDN and QMIX (QPLEX, QTRAN, WQMIX) and MAPPO or QMIX in JaxMARL
+  or SMAX are not covered; the cached JaxMARL text is cited only for its general CTDE definition.
+- Whether SMAX (JaxMARL) uses the same training-paused-during-test evaluation as SMAC is not read; only
+  SMAC and QMIX evaluation procedures are claimed.
+- Gehring 2018's evaluation included two held-out bot versions (stated in the sentence before the quoted
+  passage, so not carried in claim c28).
+claims:
+- id: c1
+  section: Centralized training, decentralized execution
+  claim: Samvelyan 2019 characterise CTDE as a paradigm in which training is centralised and execution
+    decentralised, so the learning algorithm has access to all local action-observation histories and
+    the global state while each agent's learnt policy can condition only on its own action-observation
+    history.
+  doc_id: arxiv:1902.04043
+  quote: Although training is centralised, execution is decentralised, i.e., the learning algorithm has
+    access to all local actionobservation histories τ and global state s, but each agent’s learnt policy
+    can condition only on its own action-observation history τa.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 1ebb8a66d154499c
+- id: c2
+  section: Centralized training, decentralized execution
+  claim: Rashid 2018 state that it is often possible to train agents in a centralised fashion in a simulated
+    or laboratory setting, where global state information is available and communication constraints are
+    lifted.
+  doc_id: arxiv:1803.11485
+  quote: At the same time, it is often possible to train the agents in a centralised fashion in a simulated
+    or laboratory setting, where global state information is available and communication constraints are
+    lifted.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: ee57a3e5af2f427d
+- id: c3
+  section: Centralized training, decentralized execution
+  claim: Foerster 2017 describe COMA's centralised critic as used only during learning, with only the
+    actor needed during execution, and each agent's policy conditioning only on its own action-observation
+    history.
+  doc_id: arxiv:1705.08926
+  quote: First, COMA uses a centralised critic. The critic is only used during learning, while only the
+    actor is needed during execution. Since learning is centralised, we can therefore use a centralised
+    critic that conditions on the joint action and all available state information, while each agent’s
+    policy conditions only on its own action-observation history.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: f55f01898b02a524
+- id: c4
+  section: Centralized training, decentralized execution
+  claim: Rutherford 2023 (JaxMARL) characterise CTDE as a key framework that allows agents to share information
+    or use additional environment information during the learning phase, while during execution agents
+    act on their independent and partial observations.
+  doc_id: arxiv:2311.10090
+  quote: One key framework is centralized training with decentralized execution (CTDE) [37], which allows
+    agents to share information during the learning phase or use additional environment information. During
+    execution, however, agents act based on their independent and partial observations of the environment.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 94b00bd176df5c3b
+- id: c5
+  section: Centralized training, decentralized execution
+  claim: Zhou 2023 state that CTDE emphasises centralised training of agents while they execute their
+    individual policies in a decentralised no-communication manner, in contrast to communication paradigms
+    that allow communication during both training and execution.
+  doc_id: arxiv:2305.17352
+  quote: The communication paradigm allows agents to communicate during both the training and execution
+    stages. In contrast, CTDE emphasizes centralized training of agents while they execute their individual
+    policies in a decentralized no-communication manner.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: f802786d8d19e142
+- id: c6
+  section: Centralized training, decentralized execution
+  claim: In the SMAC micromanagement tasks of Samvelyan 2019, each of the learner's units is controlled
+    by an independent learning agent that acts only on local observations, while the opponent's units
+    are controlled by the built-in StarCraft II AI.
+  doc_id: arxiv:1902.04043
+  quote: In these challenges, each of our units is controlled by an independent, learning agent that has
+    to act based only on local observations, while the opponent’s units are controlled by the hand-coded
+    built-in StarCraft II AI.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 6c2279fae2606c9e
+- id: c7
+  section: IPPO and MAPPO
+  claim: Yu 2021 state that in their multi-agent PPO the value function is used for variance reduction
+    and is utilised only during training, so it can take extra global information not in the agent's local
+    observation, which lets PPO follow the CTDE structure.
+  doc_id: arxiv:2103.01955
+  quote: Vφ(s) is used for variance reduction and is only utilized during training; hence, it can take
+    as input extra global information not present in the agent’s local observation, allowing PPO in multi-agent
+    domains to follow the CTDE structure.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: a4c31b1d105faf1d
+- id: c8
+  section: IPPO and MAPPO
+  claim: Yu 2021 use MAPPO to mean PPO with centralized value function inputs, and IPPO to mean PPO with
+    local inputs for both the policy and the value function.
+  doc_id: arxiv:2103.01955
+  quote: For clarity, we refer to PPO with centralized value function inputs as MAPPO (Multi-Agent PPO),
+    and PPO with local inputs for both the policy and value function as IPPO (Independent PPO).
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 19ba51b01632c0fd
+- id: c9
+  section: IPPO and MAPPO
+  claim: de Witt 2020 describe Independent PPO (IPPO) as a form of independent learning in which each
+    agent simply estimates its local value function, and report that on SMAC with little hyperparameter
+    tuning it can perform as well as or better than state-of-the-art joint learning approaches.
+  doc_id: arxiv:2011.09533
+  quote: Independent PPO (IPPO), a form of independent learning in which each agent simply estimates its
+    local value function, can perform just as well as or better than state-of-the-art joint learning approaches
+    on popular multi-agent benchmark suite SMAC with little hyperparameter tuning.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: f8cde3a7c8ed202a
+- id: c10
+  section: IPPO and MAPPO
+  claim: de Witt 2020 use PPO to learn decentralized policies for their agents, with each agent's independent
+    policy updates clipped.
+  doc_id: arxiv:2011.09533
+  quote: In this paper, we use PPO to learn decentralized policies πa for agents with individual policy
+    clipping where each agent’s independent policy updates are clipped based on the objective
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 487f7075859fb989
+- id: c11
+  section: IPPO and MAPPO
+  claim: de Witt 2020 suggest, on the basis of comparing IPPO to several variants, that IPPO's strong
+    performance may be due to its robustness to some forms of environment nonstationarity.
+  doc_id: arxiv:2011.09533
+  quote: We also compare IPPO to several variants; the results suggest that IPPO’s strong performance
+    may be due to its robustness to some forms of environment nonstationarity.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 8634c6316a92e73e
+- id: c12
+  section: Value decomposition
+  claim: Sunehag 2017 train individual agents with a value decomposition network architecture that learns
+    to decompose the team value function into agent-wise value functions.
+  doc_id: arxiv:1706.05296
+  quote: We address these problems by training individual agents with a novel value decomposition network
+    architecture, which learns to decompose the team value function into agent-wise value functions.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 7ec347487f53e197
+- id: c13
+  section: Value decomposition
+  claim: Sunehag 2017 state that although learning requires some centralization, the learned agents can
+    be deployed independently, each agent acting greedily with respect to its local value.
+  doc_id: arxiv:1706.05296
+  quote: One property of this approach is that, although learning requires some centralization, the learned
+    agents can be deployed independently, since each agent acting greedily with respect to its local value
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: f4c4b8f2a73be86c
+- id: c14
+  section: Value decomposition
+  claim: Rashid 2018 present QMIX as a value-based method that trains decentralised policies in a centralised
+    end-to-end fashion, using a network whose per-agent values condition only on local observations.
+  doc_id: arxiv:1803.11485
+  quote: Our solution is QMIX, a novel value-based method that can train decentralised policies in a centralised
+    end-to-end fashion. QMIX employs a network that estimates joint action-values as a complex non-linear
+    combination of per-agent values that condition only on local observations.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 622cecd870b7d249
+- id: c15
+  section: Value decomposition
+  claim: Rashid 2018 state that for each run of a method they pause training every 100 episodes and run
+    20 independent episodes with each agent performing greedy decentralised action selection, scoring
+    the share of episodes in which all enemy units are defeated within the time limit as the test win
+    rate.
+  doc_id: arxiv:1803.11485
+  quote: for each run of a method, we pause training every 100 episodes and run 20 independent episodes
+    with each agent performing greedy decentralised action selection. The percentage of these episodes
+    in which the method defeats all enemy units within the time limit is referred to as the test win rate.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 2b97a007b6590696
+- id: c16
+  section: Value decomposition
+  claim: Samvelyan 2019 state that in their evaluation procedure training is paused after every 10000
+    timesteps and 32 test episodes are run with agents selecting actions greedily in a decentralised fashion,
+    scoring the share of episodes in which all enemy units are defeated within the permitted time limit
+    as the test win rate.
+  doc_id: arxiv:1902.04043
+  quote: The evaluation procedure is similar to the one in (Rashid et al., 2018). The training is paused
+    after every 10000 timesteps during which 32 test episodes are run with agents performing action selection
+    greedily in a decentralised fashion. The percentage of episodes where the agents defeat all enemy
+    units within the permitted time limit is referred to as the test win rate.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 06c3158cf3fc7486
+- id: c17
+  section: StarCraft II agents at evaluation time
+  claim: In the AlphaStar Unplugged benchmark (Mathieu 2023), agents are evaluated by playing repeated
+    games against a fixed selection of 7 opponents, namely the very_hard built-in bot and 6 reference
+    agents.
+  doc_id: arxiv:2308.03526
+  quote: 'We evaluate our agents by playing repeated games against a fixed selection of 7 opponents: the
+    very_hard built-in bot6, as well as a set of 6 reference agents presented below.'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 759826ba2628d953
+- id: c18
+  section: StarCraft II agents at evaluation time
+  claim: In the AlphaStar Unplugged training rules (Mathieu 2023), the environment cannot be used to collect
+    more data, but policies may be run in the environment to measure their performance.
+  doc_id: arxiv:2308.03526
+  quote: During training, we do not allow algorithms to use data beyond the dataset described in Section
+    3.1. In particular, the environment cannot be used to collect more data. However, online policy evaluation
+    is authorized, i.e. policies can be run in the environment to measure their performance.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 4171905aa92d2a2a
+- id: c19
+  section: StarCraft II agents at evaluation time
+  claim: Mathieu 2023 evaluate fully trained AlphaStar Unplugged agents against the full set of opponents
+    on all maps, but during training evaluate only against the very_hard built-in bot, used mostly as
+    a validation metric to tune hyper-parameters and discard non-promising experiments.
+  doc_id: arxiv:2308.03526
+  quote: During training, we only evaluate the agents against the very_hard bot, since it is significantly
+    less expensive, and we mostly use that as a validation metric, to tune hyper-parameters and discard
+    non-promising experiments. Fully trained agents are evaluated against the full set of opponents presented
+    above, on all maps.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: c2be0e91057b2a5f
+- id: c20
+  section: Adapting during or between games
+  claim: Gehring 2018 treat high-level strategy selection in real-time strategy games as a reinforcement
+    learning problem in which taking an action corresponds to switching to a strategy.
+  doc_id: arxiv:1811.08568
+  quote: We consider the problem of high-level strategy selection in the adversarial setting of real-time
+    strategy games from a reinforcement learning perspective, where taking an action corresponds to switching
+    to the respective strategy.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 69cf66133edf06a5
+- id: c21
+  section: Adapting during or between games
+  claim: In Gehring 2018's StarCraft Brood War bot, the model learns the value of switching to a build
+    order given the observation, using an LSTM encoder and the win/lose outcome of the game as target.
+  doc_id: arxiv:1811.08568
+  quote: The model learns the value Q(o, a) of switching to build-order a given the observation o. It
+    uses an LSTM encoder with 2048 cells followed by a linear layer with as many sigmoid outputs as build
+    orders, and is trained with the win/lose outcome of the game as target.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 5896f9c628ec001b
+- id: c22
+  section: Adapting during or between games
+  claim: Gehring 2018 collect off-policy initialization data for their strategy-selection model by performing
+    random build order switches during a game, starting from an initial build order and switching every
+    8, 10 or 13 minutes on average (interval randomly selected for each game).
+  doc_id: arxiv:1811.08568
+  quote: 'Off-policy Initialization: Offline training data is collected by performing random build order
+    switches during a game. Specifically, we start by selecting an initial build order and perform a random
+    switch every 8, 10 or 13 minutes on average (interval randomly selected for each game).'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 357c92b26f146d48
+- id: c23
+  section: Adapting during or between games
+  claim: Gehring 2018 state that during training of their Brood War strategy-selection bot, opponents
+    are selected at random and initial build orders are chosen by a bandit algorithm, and that players
+    can adapt between matches in short series of 25 games each.
+  doc_id: arxiv:1811.08568
+  quote: During training, opponents are selected at random, and initial build orders are chosen according
+    to a bandit algorithm. Players can adapt between matches in short series of 25 games each.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 8c13ee448f2b0c7f
+- id: c24
+  section: Adapting during or between games
+  claim: Goodman and Lucas 2020 investigate, in a simple real-time strategy game, how sensitive Monte
+    Carlo Tree Search and a Rolling Horizon Evolutionary Algorithm are to the accuracy of their opponent
+    model, and find RHEA much more sensitive than MCTS.
+  doc_id: arxiv:2006.08659
+  quote: We investigate the sensitivity of Monte Carlo Tree Search (MCTS) and a Rolling Horizon Evolutionary
+    Algorithm (RHEA) to the accuracy of their modelling of the opponent in a simple Real-Time Strategy
+    game. We find that in this domain RHEA is much more sensitive to the accuracy of an opponent model
+    than MCTS.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: f5f65574e9dd2a89
+- id: c25
+  section: Adapting during or between games
+  claim: Goodman and Lucas 2020 show that, faced with an unknown opponent and a low computational budget,
+    it is better not to use any explicit opponent model with RHEA, and to model the opponent's actions
+    within the tree as part of MCTS, in their simple real-time strategy game.
+  doc_id: arxiv:2006.08659
+  quote: We show that faced with an unknown opponent and a low computational budget it is better not to
+    use any explicit model with RHEA, and to model the opponent’s actions within the tree as part of the
+    MCTS algorithm.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 8fbe786b02c93ae3
+- id: c26
+  section: Adapting during or between games
+  claim: Hernandez-Leal 2017 survey work on opponent-induced non-stationarity and propose a framework
+    of five categories of how algorithms model and cope with it, in increasing order of sophistication.
+  value: 5
+  unit: categories
+  doc_id: arxiv:1707.09183
+  quote: 'This survey presents a coherent overview of work that addresses opponent-induced non-stationarity
+    with tools from game theory, reinforcement learning and multi-armed bandits. Further, we reflect on
+    the principle approaches how algorithms model and cope with this non-stationarity, arriving at a new
+    framework and five categories (in increasing order of sophistication): ignore, forget, respond to
+    target models, learn models, and theory of mind.'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: b63707f121c40cc1
+- id: c27
+  section: Learning during evaluation
+  claim: Gehring 2018 ran their Brood War evaluation with the model in evaluation mode, three games per
+    map against each opponent for each starting build order, and did not allow players to adapt between
+    games, in order to reduce the variance of the results.
+  doc_id: arxiv:1811.08568
+  quote: For testing, our model is run in evaluation, and we run three games per map against each opponent
+    for each starting build order; players are not allowed to adapt between games to reduce the variance
+    of the results.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 65f6aba00fad9b0b
+- id: c28
+  section: Learning during evaluation
+  claim: Gehring 2018 report that performance on held-out bots is subject to high variance, and that gains
+    of the variants with memory observations on the training bots could not be transferred to held-out
+    bots.
+  doc_id: arxiv:1811.08568
+  quote: Performance on the held-out bots is subject to high variance; remarkably, the gains for variants
+    with memory observations on the training bots can not be transferred to held-out bots.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 2656fb187aac47f8
+- id: c29
+  section: Learning during evaluation
+  claim: Hernandez-Leal 2017 state that the key challenge in multiagent learning is learning a best response
+    to other agents whose behaviour may be non-stationary, because if the other agents adapt their strategy
+    as well, the learning target moves.
+  doc_id: arxiv:1707.09183
+  quote: 'The key challenge in multiagent learning is learning a best response to the behaviour of other
+    agents, which may be non-stationary: if the other agents adapt their strategy as well, the learning
+    target moves.'
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: fb2ffa9800d5fce8
+- id: c30
+  section: Learning during evaluation
+  claim: Papoudakis 2019 describe non-stationarity in multi-agent environments as created by agents that
+    change their policies during the training procedure, stemming from breaking the Markov assumption
+    of most single-agent RL algorithms.
+  doc_id: arxiv:1906.04737
+  quote: One major challenge, and the focus of this survey, is the non-stationarity of multi-agent environments
+    created by agents that change their policies during the training procedure. This non-stationarity
+    stems from breaking the Markov assumption that governs most single-agent RL algorithms.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 227837b6593e808a
+- id: c31
+  section: Learning during evaluation
+  claim: Papoudakis 2019 identify the centralized critic architecture as a step toward dealing with non-stationarity
+    in multi-agent deep RL.
+  doc_id: arxiv:1906.04737
+  quote: A step toward dealing with non-stationarity is the centralized critic architecture.
+  entailed: 'yes'
+  checks:
+    doc: ok
+    quote: ok
+    doi: n/a
+    tier: ok
+  verified: true
+  entailed_for: 98f5e1c0439a49fd

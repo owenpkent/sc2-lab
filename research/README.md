@@ -124,6 +124,16 @@ all 12 audited first-pass verdicts. 51 claims render. With the brief forbidding 
 neither checker attempted one this run. A JaxMARL speed table was too garbled in the PDF text to
 quote, so its numbers stay out of the claims.
 
+**training-vs-execution (2026-12-04).** 39 documents cached (15 full text). The seeds found most
+method papers only as abstracts, so the key ones were added as arXiv full text by hand, and
+Semantic Scholar answered 429 on the AlphaStar seed. 31 claims; 5 failed entailment on first pass
+(16 per cent), each a subject or setting just outside the quote. The orchestrator sent two
+borderline passes back too (a paradigm described as background, claimed as "defined"). All seven
+were repaired by widening or narrowing; the re-check passed all seven and agreed with three
+audited first-pass verdicts. 31 claims render. The online-adaptation side is thin: no cached
+source reports in-game learning by a StarCraft bot, and the AlphaStar Nature paper is cached as
+metadata only.
+
 ## Tiers
 
 | Tier | What | May carry a numeric `value` |
