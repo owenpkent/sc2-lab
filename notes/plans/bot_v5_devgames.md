@@ -323,6 +323,7 @@ single 20 supply wave at 8:24 and a 70 supply wave at 11:18. Bot-visible Terran 
 Siege Tanks, Widow Mines, Ravens, Vikings, Liberators, Cyclones and Ghosts. The bot launched a wave
 in every game, and no game crashed.
 
+Amendment 2026-12-04, after review: games 37 to 60 were played before four review fixes, and they were not rerun. Three behaviour defects were in those games. Major air defense with home Stalkers reset the wave peak to the current wave size on every observation, so a wave that lost more than a quarter of its units to casualties did not retreat. With several Nexuses under attack the base closest to the start was chosen before the threats were classified, so a lone harasser at the main could hide a major attack on the natural and suppress the recall. Enemy units seen only as fog-of-war snapshots were counted as fresh sightings, so an expired enemy army sighting kept the wave launch requirement raised.
 
 ## Economy switches (2026-12-04)
 

@@ -81,8 +81,12 @@ def v5_bot():
     return bot
 
 
-def _unit(bot, unit_type, tag, *, progress=1):
-    return Unit(raw_pb2.Unit(tag=tag, unit_type=unit_type.value, build_progress=progress), bot)
+def _unit(bot, unit_type, tag, *, progress=1, snapshot=False):
+    display = raw_pb2.Snapshot if snapshot else raw_pb2.Visible
+    proto = raw_pb2.Unit(
+        tag=tag, unit_type=unit_type.value, build_progress=progress, display_type=display
+    )
+    return Unit(proto, bot, base_build=90000)
 
 
 @pytest.fixture
@@ -498,6 +502,56 @@ def test_major_ground_threat_recalls_the_wave(combat_bot):
     assert bot._wave_peak == 0
 
 
+def test_major_threat_at_the_natural_beats_a_harasser_at_the_main(combat_bot):
+    bot = combat_bot
+    harasser = _enemy(bot, UnitTypeId.MARINE, 5, x=5)  # main: 1 supply
+    pack = [_enemy(bot, UnitTypeId.MARINE, tag, x=35) for tag in range(6, 14)]  # natural: 8
+    bot.enemy_units = Units([harasser, *pack], bot)
+    zealots = _army(bot, [UnitTypeId.ZEALOT] * 15)
+    bot._wave_tags = {unit.tag for unit in zealots}
+    bot._wave_peak = 15
+
+    _run_attack(bot)
+
+    assert bot._defense_base.tag == 2
+    assert not bot._wave_tags
+    for unit in zealots:
+        unit.attack.assert_called_once_with(Point2((19, 0)))
+
+
+def test_defense_filter_off_keeps_the_base_closest_to_the_start(combat_bot):
+    bot = combat_bot
+    bot.DEFENSE_FILTER = False
+    harasser = _enemy(bot, UnitTypeId.MARINE, 5, x=5)
+    pack = [_enemy(bot, UnitTypeId.MARINE, tag, x=35) for tag in range(6, 14)]
+    bot.enemy_units = Units([harasser, *pack], bot)
+
+    assert bot._find_defense_base().tag == 1
+
+
+def test_air_defense_keeps_the_wave_peak_so_casualties_still_retreat(combat_bot):
+    bot = combat_bot
+    banshees = [_enemy(bot, UnitTypeId.BANSHEE, tag, flying=True) for tag in (5, 6, 7)]  # 9 supply
+    bot.enemy_units = Units(banshees, bot)
+    stalker = _unit(bot, UnitTypeId.STALKER, 99)
+    zealots = [_unit(bot, UnitTypeId.ZEALOT, tag) for tag in range(100, 120)]
+    for unit in (stalker, *zealots):
+        unit.attack = Mock()
+        unit.move = Mock()
+    bot._wave_tags = {unit.tag for unit in zealots}
+    bot._wave_peak = 20
+
+    for alive in (20, 17, 14):
+        bot.units = Units([stalker, *zealots[:alive]], bot)
+        _run_attack(bot)
+
+    assert bot._wave_peak == 0  # the retreat reset it
+    assert bot._retreat_tags == {unit.tag for unit in zealots[:14]}
+    for unit in zealots[:14]:
+        unit.move.assert_called_with(Point2((50, 0)))
+    assert not bot._wave_tags
+
+
 def test_defense_filter_off_reproduces_old_behaviour(combat_bot):
     bot = combat_bot
     bot.DEFENSE_FILTER = False
@@ -608,6 +662,22 @@ def test_enemy_memory_records_peak_and_forgets(v5_bot):
     assert bot._enemy_sightings == []
 
 
+def test_fog_snapshots_do_not_refresh_the_enemy_sighting(v5_bot):
+    bot = v5_bot
+    bot._unit_supply = lambda unit: 2
+    bot._enemy_sightings = [(0.0, 40)]
+    bot.state.game_loop = int(121 * 22.4)  # the real sighting is just past 120 seconds
+    bot.enemy_units = Units(
+        [_unit(bot, UnitTypeId.STALKER, tag, snapshot=True) for tag in range(1, 21)], bot
+    )
+
+    bot._observe_enemy_army()
+
+    assert bot._enemy_sightings == []
+    remembered = helpers.remembered_enemy_supply(bot._enemy_sightings, bot.time)
+    assert helpers.wave_threshold(48 - 18, remembered) == 48 - 18
+
+
 def test_v5_flags_parsing_and_refusal():
     from scripts import run_local
 
@@ -638,16 +708,16 @@ def test_runner_flags_set_attributes_and_seed_everything(monkeypatch):
 
     monkeypatch.setattr(run_local, "run_game", Mock(return_value="Victory"))
     monkeypatch.setattr(run_local.maps, "get", Mock(return_value="map"))
-    for attr in ("DEFENSE_FILTER", "GAS_BY_NEED", "WAVE_GATE", "EARLY_NATURAL", "THIRD_BASE"):
-        monkeypatch.setattr(ProtossV5, attr, True)
 
     run_local.main(["--bot", "v5", "--v5-flags", "gas,natural", "--seed", "7"])
 
-    on = (
-        ProtossV5.DEFENSE_FILTER, ProtossV5.GAS_BY_NEED, ProtossV5.WAVE_GATE,
-        ProtossV5.EARLY_NATURAL, ProtossV5.THIRD_BASE,
-    )
-    assert on == (False, True, False, True, False)
+    bot = run_local.run_game.call_args.args[1][0].ai
+    flags = (bot.DEFENSE_FILTER, bot.GAS_BY_NEED, bot.WAVE_GATE, bot.EARLY_NATURAL,
+             bot.THIRD_BASE)
+    assert flags == (False, True, False, True, False)
+    defaults = (ProtossV5.DEFENSE_FILTER, ProtossV5.GAS_BY_NEED, ProtossV5.WAVE_GATE,
+                ProtossV5.EARLY_NATURAL, ProtossV5.THIRD_BASE)
+    assert defaults == (True, True, True, False, False)
     first = (random.random(), numpy.random.random())
     run_local.seed_everything(7)
     assert (random.random(), numpy.random.random()) == first
@@ -655,6 +725,21 @@ def test_runner_flags_set_attributes_and_seed_everything(monkeypatch):
         run_local.main(["--bot", "v5", "--v5-flags", "bogus"])
     with pytest.raises(SystemExit):
         run_local.main(["--bot", "v4", "--v5-flags", "gas"])
+
+
+def test_runner_flags_do_not_leak_between_games_in_one_process(monkeypatch):
+    from scripts import run_local
+
+    monkeypatch.setattr(run_local, "run_game", Mock(return_value="Victory"))
+    monkeypatch.setattr(run_local.maps, "get", Mock(return_value="map"))
+
+    run_local.main(["--bot", "v5", "--v5-flags", "none"])
+    first = run_local.run_game.call_args.args[1][0].ai
+    run_local.main(["--bot", "v5"])
+    second = run_local.run_game.call_args.args[1][0].ai
+
+    assert (first.DEFENSE_FILTER, first.GAS_BY_NEED, first.WAVE_GATE) == (False,) * 3
+    assert (second.DEFENSE_FILTER, second.GAS_BY_NEED, second.WAVE_GATE) == (True,) * 3
 
 
 def _retreated_survivors(bot, rally, target, count=15):

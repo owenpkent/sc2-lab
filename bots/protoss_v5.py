@@ -124,6 +124,14 @@ class ProtossV5(BotAI):
         threatened = self.townhalls.filter(lambda nexus: threats.closer_than(DEFENSE_RADIUS, nexus))
         if not threatened:
             return None
+        if self.DEFENSE_FILTER:
+            # A base facing a major threat comes first; the distance to the start breaks ties.
+            major = threatened.filter(
+                lambda nexus: helpers.is_major_threat(
+                    self._unit_supply(unit) for unit in threats.closer_than(DEFENSE_RADIUS, nexus)
+                )
+            )
+            threatened = major or threatened
         base = threatened.closest_to(self.start_location)
         self._defense_threats = tuple(threats.closer_than(DEFENSE_RADIUS, base))
         return base
@@ -134,7 +142,7 @@ class ProtossV5(BotAI):
         seen = sum(
             self._unit_supply(unit)
             for unit in self.enemy_units
-            if unit.type_id not in WORKER_TYPES
+            if unit.type_id not in WORKER_TYPES and unit.is_visible  # not fog snapshots
         )
         kept = [s for s in self._enemy_sightings if now - s[0] <= helpers.ENEMY_MEMORY_SECONDS]
         if seen > 0:
@@ -386,8 +394,10 @@ class ProtossV5(BotAI):
         # Defending comes first: units sent to defend stop retreating, the others keep going.
         self._retreat_tags = {tag for tag in self._retreat_tags if tag not in defenders.tags}
         if major:
-            self._wave_tags = {tag for tag in self._wave_tags if tag not in defenders.tags}
-            self._wave_peak = len(self._wave_tags)
+            # Only live wave members that are actually recalled lower the peak.
+            recalled = {tag for tag in self._wave_tags if tag in defenders.tags}
+            self._wave_tags = {tag for tag in self._wave_tags if tag not in recalled}
+            self._wave_peak = max(0, self._wave_peak - len(recalled))
         if ground:
             return rest, rally
         return rest, self._rally_for(None)
