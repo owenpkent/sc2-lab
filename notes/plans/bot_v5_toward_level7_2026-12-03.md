@@ -17,10 +17,11 @@ on the practice games of
 2026-12-03 (Hard win, Harder loss, VeryHard loss) and the ten A1 audit wins. These are a handful of
 games read by eye and from the extracted numbers, not a measured rate.
 
-1. **Economy stops early.** Workers reach 24 by about 2:30 and stay there in every game looked at.
-   The bot never takes a second base: it has no code that builds a Nexus, and its worker target
-   is 22 per base (`WORKERS_PER_BASE` in `bots/helpers.py`; it overshoots to 24). `MAX_GATEWAYS = 3`
-   caps production. Supply used peaks at about 60 to 80.
+1. **Economy stops early.** Workers reach 24 around 2:30. The Harder and VeryHard practice losses
+   end with 15 and 2 workers, respectively. The bot has no code to build a second Nexus. Its
+   worker target is 22 per base (`WORKERS_PER_BASE` in `bots/helpers.py`) and it overshoots to 24.
+   `MAX_GATEWAYS = 3` caps production. Across the 13 reviewed replays, peak supply used ranges
+   from 64 to 94, with six games above 80.
 2. **Attacks are thrown away.** A wave leaves when 30 army supply waits at the rally point
    (`ATTACK_SUPPLY = 30`). In the Harder loss the army climbs to about 40 supply and drops to about
    12 four times: each wave dies and the next is rebuilt from scratch. There is no retreat and no
