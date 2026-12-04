@@ -89,11 +89,13 @@ class ProtossV5(BotAI):
 
     async def train_workers(self) -> None:
         want = helpers.worker_target(self.base_count())
-        if self.workers.amount + self.already_pending(UnitTypeId.PROBE) >= want:
-            return
+        # Probes inside Assimilators can be absent from the raw unit list.
+        remaining = want - self.supply_workers - self.already_pending(UnitTypeId.PROBE)
         for nexus in self.townhalls.ready.idle:
-            if self.can_afford(UnitTypeId.PROBE):
-                nexus.train(UnitTypeId.PROBE)
+            if remaining <= 0 or not self.can_afford(UnitTypeId.PROBE):
+                break
+            if nexus.train(UnitTypeId.PROBE):
+                remaining -= 1
 
     async def build_pylons(self) -> None:
         pending = int(self.already_pending(UnitTypeId.PYLON))

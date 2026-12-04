@@ -1,6 +1,11 @@
 """Bot version 5 (change 1) decision helpers and import checks: no StarCraft II needed."""
+import asyncio
+from types import SimpleNamespace
+from unittest.mock import Mock
+
 import pytest
 from sc2.bot_ai import BotAI
+from sc2.ids.unit_typeid import UnitTypeId
 
 from bots import helpers
 from bots.protoss_v5 import ProtossV5
@@ -14,6 +19,27 @@ def test_bot_imports():
 @pytest.mark.parametrize("townhalls,want", [(0, 0), (1, 22), (2, 44), (3, 44)])
 def test_worker_target(townhalls, want):
     assert helpers.worker_target(townhalls) == want
+
+
+@pytest.mark.parametrize("supply_workers,pending,orders", [(43, 0, 1), (43, 1, 0), (42, 0, 2)])
+def test_train_workers_counts_gas_workers_and_new_orders(supply_workers, pending, orders):
+    nexuses = [SimpleNamespace(train=Mock(return_value=True)) for _ in range(2)]
+    bot = SimpleNamespace(
+        base_count=lambda: 2,
+        supply_workers=supply_workers,
+        workers=SimpleNamespace(amount=supply_workers - 2),
+        already_pending=Mock(return_value=pending),
+        townhalls=SimpleNamespace(ready=SimpleNamespace(idle=nexuses)),
+        can_afford=lambda _: True,
+    )
+
+    asyncio.run(ProtossV5.train_workers(bot))
+
+    bot.already_pending.assert_called_once_with(UnitTypeId.PROBE)
+    for nexus in nexuses[:orders]:
+        nexus.train.assert_called_once_with(UnitTypeId.PROBE)
+    for nexus in nexuses[orders:]:
+        nexus.train.assert_not_called()
 
 
 @pytest.mark.parametrize("townhalls,want", [(0, 3), (1, 3), (2, 8), (3, 8)])

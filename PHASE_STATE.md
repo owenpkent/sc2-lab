@@ -11,6 +11,14 @@ reaches L* = 4 (MediumHard) against the Terran built-in AI on the Linux build 4.
 4 [0.562, 0.809], three wins above the bar and map-dependent; levels 6 and 7 are won 6/50 and 5/50.
 Frame A1-baseline closed by E1; staircase step 1 done. Next staircase step: level 7 on both maps.
 
+**V5 economy in development (2026-12-03).** Nine seeded CPU-only WSL games across Hard, Harder
+and VeryHard on both maps produced seven wins. With the worker-cap fix, three follow-ups stayed
+on one base and peaked at 22 Probes. Three expanded and peaked at 44. Both caps held with queued
+Probes included, and both VeryHard follow-ups won.
+Replay playback confirmed Gateway morphs and warp-ins. Next is the attack and defense change
+under the [v5 plan](notes/plans/bot_v5_toward_level7_2026-12-03.md). See the
+[development log](notes/plans/bot_v5_devgames.md) for the exploratory results.
+
 **Scaffold plus literature.** Process skeleton ported from quant-research, a minimal Protoss macro bot
 (`bots/protoss_macro.py`), local runner, AI Arena ladder entry, tests. AlphaStar claims in
 [docs/prior-art.md](docs/prior-art.md) are verified against the author manuscript. A research pipeline
@@ -47,17 +55,10 @@ Owen's developer key: version 4.9.2 lists 107 packs with data (34 GB), a trial p
 replays is indexed and one replay played back on the 4.9.2 build, and all 107 packs are on disk, unpacked and indexed (2026-12-02: 928,214 replays, every 4.9.2 replay of the AlphaStar Unplugged train and test lists among them); a replay-data sweep
 ([notes/sweeps/](notes/sweeps/replay_data_2026-12-01.md)) sizes the human replay sources.
 
-Two frames are drafted, harnessed and through a pre-run adversary pass (both PASS_WITH_FIXES, fixes
-applied) and a re-check (both PASS_WITH_FIXES, blocking fixes applied), not yet frozen:
-- [a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md): macro bot vs Terran built-in levels 1
-  to 7, two maps, 50 games per level. Runs on the Linux build 4.9.2 (Owen, 2026-12-03); both maps are installed. The bot was revised
-  on 2026-12-01 after both adversary passes (it mined no gas and attacked one unit at a time; it
-  now builds assimilators and attacks in waves) and again on 2026-12-02 (version 3, review fixes);
-  both revisions are recorded in the registration and have had no adversary pass. Current bot:
-  version 4 (2026-12-03), which only stops a crash when the Nexus is lost. An exploratory level
-  check on development seeds (version 3, one game per level on AcropolisLE) won against levels 1
-  to 5, lost to Harder and crashed against VeryHard; version 4 replayed that seed as an ordinary
-  loss. All 12 practice games are listed in the registration's amendments.
+The A1 registration and exploratory history are in
+[a1_macro_vs_builtin](experiments/a/a1_macro_vs_builtin.md). Earlier phase notes are in the
+[archive](PHASE_STATE_ARCHIVE.md). The open calibration work is B0.
+
 - [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md): JaxMARL reference IPPO vs MAPPO on
   all 14 SMAX scenarios, 10 seeds. Vendored trainers pinned by sha256; the eval hook is validated on
   CPU at commit `bbba934` and that is now a gate. The pilot passed on 2026-12-03 (attempt 2;
@@ -85,9 +86,9 @@ no-go on the B0 batch ([TODO.md](TODO.md)).
 
 ## Last verified state
 
-- Tests: `uv run python tools/run_all_checks.py` (2026-12-01): ruff, pytest (316 tests), style
-  and records gates all passing. B0 `--hook-validate`, `--cpu-smoke` and `--quick` (WSL venv, CPU
-  only) all pass at commit `bbba934`; their output is in
+- Tests: `uv run python tools/run_all_checks.py` (2026-12-03) passed Ruff, pytest, style and records
+  on the v5 economy branch after integrating A1. B0 `--hook-validate`, `--cpu-smoke` and `--quick`
+  (WSL venv, CPU only) all pass at commit `bbba934`; their output is in
   [experiments/b/_evidence/](experiments/b/_evidence/b0_quick.txt).
 - Last LEARNINGS: #1 (A1 baseline, 2026-12-03).
 - Git: `main`, public at github.com/owenpkent/sc2-lab. Changes land through a branch and a pull
