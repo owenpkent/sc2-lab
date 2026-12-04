@@ -379,3 +379,94 @@ def test_attack_wave_retreats_after_losing_quarter_of_deployed_units(v5_bot, los
         for unit in survivors:
             unit.move.assert_not_called()
             unit.attack.assert_called_once_with(target)
+
+
+def _retreated_survivors(bot, rally, target, count=15):
+    """A 20-Zealot wave loses five units and retreats; return the survivors, all near the rally."""
+    wave = [_unit(bot, UnitTypeId.ZEALOT, tag) for tag in range(1, 21)]
+    for unit in wave:
+        unit.attack = Mock()
+        unit.move = Mock()
+    bot.units = Units(wave, bot)
+    bot.rally_point = lambda: rally
+    bot.attack_target = Mock(return_value=target)
+    asyncio.run(bot.attack())
+    assert bot._wave_peak == 20
+    survivors = wave[20 - count:]
+    for unit in survivors:
+        unit.attack.reset_mock()
+        unit.move.reset_mock()
+        unit._proto.pos.x = 8  # within HOME_RADIUS (20) but beyond RALLY_SLACK (5)
+        unit._proto.orders.add(ability_id=AbilityId.MOVE_MOVE.value)  # still moving: not idle
+    bot.units = Units(survivors, bot)
+    asyncio.run(bot.attack())
+    assert not bot._wave_tags
+    assert bot._retreat_tags == {unit.tag for unit in survivors}
+    for unit in survivors:
+        unit.move.assert_called_once_with(rally)
+        unit.attack.reset_mock()
+        unit.move.reset_mock()
+    return survivors
+
+
+def test_retreating_units_do_not_relaunch_until_regrouped(v5_bot):
+    bot = v5_bot
+    rally = Point2((0, 0))
+    target = Point2((100, 100))
+    survivors = _retreated_survivors(bot, rally, target)  # 30 supply, inside HOME_RADIUS
+
+    asyncio.run(bot.attack())  # still moving, 8 from the rally
+    assert not bot._wave_tags
+    for unit in survivors:
+        unit.attack.assert_not_called()
+
+    for unit in survivors:
+        unit._proto.pos.x = 3  # within RALLY_SLACK
+    asyncio.run(bot.attack())
+    assert not bot._retreat_tags
+    assert bot._wave_tags == {unit.tag for unit in survivors}
+    for unit in survivors:
+        unit.attack.assert_called_once_with(target)
+
+
+def test_idle_retreating_units_within_home_radius_count_again(v5_bot):
+    bot = v5_bot
+    rally = Point2((0, 0))
+    target = Point2((100, 100))
+    survivors = _retreated_survivors(bot, rally, target)
+
+    for unit in survivors:
+        del unit._proto.orders[:]  # idle at 8, e.g. blocked from a crowded rally point
+    asyncio.run(bot.attack())
+
+    assert not bot._retreat_tags
+    for unit in survivors:
+        unit.attack.assert_called_once_with(target)
+
+
+def test_idle_retreating_units_beyond_home_radius_are_sent_back(v5_bot):
+    bot = v5_bot
+    rally = Point2((0, 0))
+    survivors = _retreated_survivors(bot, rally, Point2((100, 100)))
+
+    for unit in survivors:
+        unit._proto.pos.x = 30
+        del unit._proto.orders[:]
+    asyncio.run(bot.attack())
+
+    assert bot._retreat_tags == {unit.tag for unit in survivors}
+    for unit in survivors:
+        unit.move.assert_called_once_with(rally)
+        unit.attack.assert_not_called()
+
+
+def test_defense_clears_the_retreat_set(v5_bot):
+    bot = v5_bot
+    survivors = _retreated_survivors(bot, Point2((0, 0)), Point2((100, 100)))
+    bot._defense_base = object()
+
+    asyncio.run(bot.attack())
+
+    assert not bot._retreat_tags
+    for unit in survivors:
+        unit.attack.assert_called_once_with(Point2((0, 0)))

@@ -36,6 +36,7 @@ class ProtossV5(BotAI):
     _step_builders: set[int] = frozenset()  # type: ignore[assignment]
     _wave_tags: set[int] = frozenset()  # type: ignore[assignment]
     _wave_peak = 0
+    _retreat_tags: set[int] = frozenset()  # type: ignore[assignment]
     _next_expansion_attempt = 0.0
     _defense_base = None
 
@@ -256,6 +257,7 @@ class ProtossV5(BotAI):
         if not army:
             self._wave_tags = set()
             self._wave_peak = 0
+            self._retreat_tags = set()
             return
         rally = self.rally_point()
         if self._defense_base is not None:
@@ -263,6 +265,7 @@ class ProtossV5(BotAI):
                 unit.attack(rally)
             self._wave_tags = set()
             self._wave_peak = 0
+            self._retreat_tags = set()
             return
         self._wave_tags = {unit.tag for unit in army if unit.tag in self._wave_tags}
         in_wave = army.filter(lambda unit: unit.tag in self._wave_tags)
@@ -271,12 +274,23 @@ class ProtossV5(BotAI):
         elif in_wave.amount <= self._wave_peak * (1 - RETREAT_LOSS_FRACTION):
             for unit in in_wave:
                 unit.move(rally)
+            self._retreat_tags = set(in_wave.tags)
             self._wave_tags = set()
             self._wave_peak = 0
             return
 
+        # A retreating unit has regrouped once it is at the rally, or idle within the home radius.
+        retreating = army.filter(lambda unit: unit.tag in self._retreat_tags)
+        regrouped = retreating.closer_than(RALLY_SLACK, rally).tags | retreating.idle.closer_than(
+            HOME_RADIUS, rally
+        ).tags
+        self._retreat_tags = {tag for tag in retreating.tags if tag not in regrouped}
+        retreating = retreating.filter(lambda unit: unit.tag in self._retreat_tags)
+
         target = self.attack_target(army)
-        fresh = army.filter(lambda unit: unit.tag not in self._wave_tags)
+        fresh = army.filter(
+            lambda unit: unit.tag not in self._wave_tags and unit.tag not in self._retreat_tags
+        )
         home = fresh.closer_than(HOME_RADIUS, rally)
         waiting = home.filter(lambda unit: not unit.is_attacking)
         supply = helpers.army_supply(
@@ -288,7 +302,7 @@ class ProtossV5(BotAI):
             self._wave_tags = set(self._wave_tags) | {unit.tag for unit in waiting}
             self._wave_peak = max(self._wave_peak, len(self._wave_tags))
             return
-        for unit in fresh.idle.further_than(RALLY_SLACK, rally):
+        for unit in (fresh.idle + retreating.idle).further_than(RALLY_SLACK, rally):
             unit.move(rally)
         for unit in in_wave.idle:
             unit.attack(target)
