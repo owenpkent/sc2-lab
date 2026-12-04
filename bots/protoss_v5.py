@@ -160,9 +160,11 @@ class ProtossV5(BotAI):
         self._defense_base = self._find_defense_base()
         if self._early_natural_reserved():
             await self.expand()
-            await self.train_workers()
-            await self.build_pylons()
-            if not self._early_natural_reserved():
+            if self._early_natural_reserved():
+                await self.train_workers()
+                await self.build_pylons()
+            else:
+                # The Nexus was just ordered: spend normally, once, in the same step.
                 await self._spend()
         elif self._defense_base is not None or not await self.expand():
             await self._spend()
