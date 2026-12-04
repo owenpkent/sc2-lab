@@ -83,8 +83,6 @@ def main(argv: list[str] | None = None) -> None:
             flags = parse_v5_flags(a.v5_flags)
         except ValueError as error:
             raise SystemExit(str(error)) from error
-    for attr, on in (flags or {}).items():
-        setattr(ProtossV5, attr, on)
     seed_everything(a.seed)
     race = Race[a.race.capitalize()]
     diff = next(d for d in Difficulty if d.name.lower() == a.difficulty)
@@ -93,9 +91,12 @@ def main(argv: list[str] | None = None) -> None:
     replays.mkdir(exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     replay = replays / f"{a.map_name}_{a.race}_{a.difficulty}_{stamp}.SC2Replay"
+    bot = BOTS[a.bot]()
+    for attr, on in (flags or {}).items():
+        setattr(bot, attr, on)  # on the instance, so one process can play differently set games
     result = run_game(
         maps.get(a.map_name),
-        [Bot(Race.Protoss, BOTS[a.bot](), name="Sc2LabMacro"), Computer(race, diff, build)],
+        [Bot(Race.Protoss, bot, name="Sc2LabMacro"), Computer(race, diff, build)],
         realtime=a.realtime,
         save_replay_as=str(replay),
         random_seed=a.seed,
