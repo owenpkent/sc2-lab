@@ -17,6 +17,13 @@ previous behaviour):
 - WAVE_GATE: a wave waits for max(ATTACK_SUPPLY, 1.2 x the largest enemy army seen in the last
   120 seconds), capped at 70 supply.
 The new numbers are first guesses for development games, not tuned results.
+
+Economy switches (default False; both off reproduces the previous behaviour):
+- EARLY_NATURAL: once the first Gateway is placed, minerals are reserved for the natural Nexus
+  (Probes and Pylons continue, everything else waits) until it is placed, a major threat is at
+  home, or 3:00. The Cybernetics Core then comes before more Gateways.
+- THIRD_BASE: a third Nexus once the natural is ready, with 38 Probes and no major threat; the
+  Probe cap is 60 while a third townhall exists and 44 otherwise.
 """
 from __future__ import annotations
 
@@ -54,6 +61,8 @@ class ProtossV5(BotAI):
     DEFENSE_FILTER = True
     GAS_BY_NEED = True
     WAVE_GATE = True
+    EARLY_NATURAL = False
+    THIRD_BASE = False
 
     def _pick_builder(self, pos):
         """A Probe for a construction order at `pos` with no construction order yet this step."""
@@ -149,21 +158,58 @@ class ProtossV5(BotAI):
             await self.distribute_workers()
         self._observe_enemy_army()
         self._defense_base = self._find_defense_base()
-        if self._defense_base is not None or not await self.expand():
+        if self._early_natural_reserved():
+            await self.expand()
             await self.train_workers()
             await self.build_pylons()
-            await self.build_gas()
-            await self.build_infrastructure()
-            await self.research_warpgate()
-            await self.train_army()
+            if not self._early_natural_reserved():
+                await self._spend()
+        elif self._defense_base is not None or not await self.expand():
+            await self._spend()
         await self.attack()
+
+    async def _spend(self) -> None:
+        await self.train_workers()
+        await self.build_pylons()
+        await self.build_gas()
+        await self.build_infrastructure()
+        await self.research_warpgate()
+        await self.train_army()
+
+    def _major_threat_home(self) -> bool:
+        return self._defense_base is not None and helpers.is_major_threat(
+            self._unit_supply(unit) for unit in self._defense_threats
+        )
+
+    def _early_natural_reserved(self) -> bool:
+        """EARLY_NATURAL: minerals are held for the natural Nexus this step."""
+        if not self.EARLY_NATURAL:
+            return False
+        gateway = bool(self.structures({UnitTypeId.GATEWAY, UnitTypeId.WARPGATE})) or bool(
+            self.already_pending(UnitTypeId.GATEWAY)
+        )
+        return helpers.natural_reserved(
+            self.time, gateway, self.base_count(), self._major_threat_home()
+        )
+
+    def _third_base_due(self) -> bool:
+        return self.THIRD_BASE and helpers.should_take_third(
+            self.townhalls.ready.amount,
+            self.base_count(),
+            self.supply_workers,
+            self._major_threat_home(),
+        )
 
     async def expand(self) -> bool:
         """Try to expand and return whether to reserve minerals for the Nexus this step."""
         if (
             self.time < self._next_expansion_attempt
             or not self.workers
-            or not helpers.should_expand(self.time, self.minerals, self.base_count())
+            or not (
+                self._early_natural_reserved()
+                or helpers.should_expand(self.time, self.minerals, self.base_count())
+                or self._third_base_due()
+            )
             or self.already_pending(UnitTypeId.NEXUS)
         ):
             return False
@@ -186,7 +232,8 @@ class ProtossV5(BotAI):
         return False
 
     async def train_workers(self) -> None:
-        want = helpers.worker_target(self.base_count())
+        base_count = self.base_count()
+        want = helpers.worker_target(base_count, helpers.worker_cap(base_count, self.THIRD_BASE))
         # Probes inside Assimilators can be absent from the raw unit list.
         remaining = want - self.supply_workers - self.already_pending(UnitTypeId.PROBE)
         for nexus in self.townhalls.ready.idle:
@@ -249,6 +296,15 @@ class ProtossV5(BotAI):
         if not pylons:
             return
         pylon = pylons.random
+        if self.EARLY_NATURAL and (
+            not self.structures(UnitTypeId.CYBERNETICSCORE)
+            and not self.already_pending(UnitTypeId.CYBERNETICSCORE)
+            and self.tech_requirement_progress(UnitTypeId.CYBERNETICSCORE) == 1
+        ):
+            # The Core comes before more Gateways, which the Nexus would otherwise unlock (cap 8).
+            if self.can_afford(UnitTypeId.CYBERNETICSCORE):
+                await self._build_with_free_worker(UnitTypeId.CYBERNETICSCORE, pylon)
+            return
         cap = helpers.gateway_cap(self.townhalls.amount)
         if self._gateway_total() < cap and self.can_afford(UnitTypeId.GATEWAY):
             await self._build_with_free_worker(UnitTypeId.GATEWAY, pylon)

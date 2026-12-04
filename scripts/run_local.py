@@ -24,18 +24,25 @@ from bots.protoss_v5 import ProtossV5  # noqa: E402
 
 BOTS = {"v4": ProtossMacroBot, "v5": ProtossV5}  # v5 is development only, not evaluated
 
-V5_FLAGS = {"defense": "DEFENSE_FILTER", "gas": "GAS_BY_NEED", "waves": "WAVE_GATE"}
+V5_FLAGS = {
+    "defense": "DEFENSE_FILTER",
+    "gas": "GAS_BY_NEED",
+    "waves": "WAVE_GATE",
+    "natural": "EARLY_NATURAL",
+    "third": "THIRD_BASE",
+}
+V5_FLAG_NAMES = ",".join(V5_FLAGS)
 
 RACES = ["terran", "zerg", "protoss", "random"]
 
 
 def parse_v5_flags(text: str) -> dict[str, bool]:
-    """Map a comma-separated subset of defense,gas,waves ("none": all off) to ProtossV5 attributes.
+    """Map a comma-separated subset of the V5_FLAGS names ("none": all off) to ProtossV5 attributes.
 
     Raises ValueError on an unknown name, so a typo never silently runs the wrong variant."""
     names = [name.strip().lower() for name in text.split(",") if name.strip()]
     if not names:
-        raise ValueError("--v5-flags is empty; use defense,gas,waves or none")
+        raise ValueError(f"--v5-flags is empty; use {V5_FLAG_NAMES} or none")
     if "none" in names:
         if names != ["none"]:
             raise ValueError("--v5-flags: 'none' cannot be combined with other names")
@@ -68,7 +75,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument(
         "--v5-flags",
         default=None,
-        help="v5 only: subset of defense,gas,waves to switch on (default all; none = all off)",
+        help=(
+            f"v5 only: exactly these of {V5_FLAG_NAMES} are on and the rest off (none = all off); "
+            "absent = class defaults (defense, gas, waves on; natural, third off)"
+        ),
     )
     return p.parse_args(argv)
 
