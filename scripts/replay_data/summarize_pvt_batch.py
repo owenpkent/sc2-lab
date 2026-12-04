@@ -81,7 +81,7 @@ def table(rows: list[dict]) -> list[str]:
     cols = []
     for _, res in GROUPS:
         g = [r for r in rows if res is None or valid_result(r) == res]
-        cols.append([r for r in g if r["status"] == "ok"])
+        cols.append([r for r in g if r["status"] == "ok" and r.get("observed_race") == "Protoss"])
     head = "| Metric | " + " | ".join(f"{n} (n={len(c)})" for (n, _), c in zip(GROUPS, cols)) + " |"
     out = [head, "|---|" + "---|" * len(GROUPS)]
     for key, label, kind in METRICS:
@@ -137,15 +137,16 @@ def summary(rows: list[dict], veryhard_path: Path | None = None) -> str:
         rs = [r for r in rows if r["stratum"] == s]
         res = Counter(r["protoss_result"] for r in rs)
         failed = [r for r in rs if r["status"] != "ok"]
-        nores = [r for r in rs if r["status"] == "ok" and valid_result(r) == "none"]
+        nores = [r for r in rs if r["status"] == "ok" and r["observed_race"] == "Protoss"
+                 and valid_result(r) == "none"]
         notp = [r for r in rs if r["status"] == "ok" and r["observed_race"] != "Protoss"]
         out += [f"## Stratum {s}", "",
                 f"{len(rs)} sampled, {len(rs) - len(failed)} played, {len(failed)} failed. Protoss "
                 f"results in the sample: {res['Win']} wins, {res['Loss']} losses, "
-                f"{len(rs) - res['Win'] - res['Loss']} other. Observed player not Protoss: {len(notp)}.",
+                f"{len(rs) - res['Win'] - res['Loss']} other. Observed player not Protoss: {len(notp)} (excluded from the table and the validated counts).",
                 "", f"Validated results among the {len(rs) - len(failed)} played: "
-                f"{sum(valid_result(r) == 'Win' for r in rs if r['status'] == 'ok')} wins, "
-                f"{sum(valid_result(r) == 'Loss' for r in rs if r['status'] == 'ok')} losses, "
+                f"{sum(valid_result(r) == 'Win' for r in rs if r['status'] == 'ok' and r['observed_race'] == 'Protoss')} wins, "
+                f"{sum(valid_result(r) == 'Loss' for r in rs if r['status'] == 'ok' and r['observed_race'] == 'Protoss')} losses, "
                 f"{len(nores)} without a valid result"
                 + (" (" + "; ".join(f"{n} {k}" for k, n in Counter(
                     r.get("result_reason") or "not recorded" for r in nores).most_common()) + ")"

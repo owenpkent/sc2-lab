@@ -361,3 +361,31 @@ def test_partial_capture_page_says_captured_up_to(tmp_path):
     _write(main2)
     rr.render_all(main2, tmp_path / "o2", video=False)
     assert _page_data((tmp_path / "o2" / "h.html").read_text(encoding="utf-8"))["complete"] is True
+
+
+def _sentinel_opponent(tmp_path):
+    """Opponent sampled to loop 224 only, with a valid terminal record at the game's 1120 (the
+    shape extract.capture writes for a terminal sentinel: end.loop is the duration)."""
+    p = tmp_path / "g.opp.jsonl"
+    _write(p, player_id=2, n=2, dur=1120, units=False, stats_only=True)
+    lines = p.read_text(encoding="utf-8").splitlines()
+    end = json.loads(lines[-1])
+    end.update({"loop": 1120, "t": round(1120 / 22.4, 2), "last_frame_loop": 224})
+    p.write_text("\n".join(lines[:-1] + [json.dumps(end)]) + "\n", encoding="utf-8")
+    return p
+
+
+def test_opponent_curve_has_a_gap_past_its_last_sample(tmp_path):
+    main = tmp_path / "g.jsonl"
+    _write(main)  # loops 0, 224, ... 1120
+    _sentinel_opponent(tmp_path)
+    st = rr.render_all(main, tmp_path / "o", video=False)  # accepted: the end record is valid
+    assert st["opponent_stats"] is True
+    data = _page_data((tmp_path / "o" / "g.html").read_text(encoding="utf-8"))
+    for g in data["graphs"]:
+        # samples at 0, 224 and one step of tolerance (448); nothing carried to 672, 896, 1120
+        assert g["opp"][3:] == [None, None, None] and None not in g["opp"][:3]
+    meta, frames, _ = rr.load_jsonl(main)
+    al = rr.align_opponent(frames, rr.load_jsonl(tmp_path / "g.opp.jsonl")[1])
+    assert [a is None for a in al] == [False, False, False, True, True, True]
+    assert (tmp_path / "o" / "g_stats.png").stat().st_size > 0

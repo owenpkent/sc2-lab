@@ -10,8 +10,11 @@ For each sample row, in file order: if the export in <out-dir> is already comple
 record), only the timings row is computed; otherwise scripts/replay_view/extract.py plays the
 replay from the Protoss player's side (units, default sampling) and then timings.py's
 compute_timings is applied. One row per replay is kept in the timings CSV (rewritten atomically
-after every replay), so a stopped run resumes where it left off. A recorded failure is not
-retried unless --retry-failed. A failure (missing replay, extraction error, unusable export) is
+after every replay), so a stopped run resumes where it left off (a checkpoint with a different
+header is refused, unchanged: move it aside to recompute every row from the exports). A cached
+export is reused only if its player_id is the sample's Protoss player, and a row is ok only if
+that player is observed as Protoss. A recorded failure is not retried unless
+--retry-failed. A failure (missing replay, extraction error, unusable export) is
 recorded with its error text and counted; no replay is ever substituted. Stops with exit 3 when
 more than --max-failures fail, the same error repeats --max-repeat times in a row, or free disk
 drops below --min-free-gb. A lock file makes a second run refuse to start, so two game
@@ -27,6 +30,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -85,19 +89,36 @@ def load_sample(path: Path) -> list[dict]:
 
 
 def load_done(path: Path) -> dict[str, dict]:
+    """The checkpoint rows by replay id. Refuses (SystemExit, nothing written) a header that is
+    not exactly COLUMNS: a row from an older format would be skipped and rewritten with empty
+    columns, so the old file must be moved aside and every row recomputed from the exports."""
     if not Path(path).is_file():
         return {}
     with Path(path).open(newline="", encoding="utf-8") as f:
-        return {r["replay"]: r for r in csv.DictReader(f)}
+        rd = csv.DictReader(f)
+        if rd.fieldnames is None:
+            return {}
+        if list(rd.fieldnames) != COLUMNS:
+            raise SystemExit(
+                f"run_pvt_batch: {Path(path).name} has a different column header than the current "
+                "format: abstaining, nothing written. Move that file aside so every row is "
+                "recomputed from the cached exports.")
+        return {r["replay"]: r for r in rd}
 
 
 def save(path: Path, rows: list[dict]) -> None:
-    tmp = Path(str(path) + ".tmp")
-    with tmp.open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=COLUMNS, lineterminator="\n")
-        w.writeheader()
-        w.writerows(rows)
-    os.replace(tmp, path)
+    """Write the checkpoint through an exclusively created temp file in the same directory."""
+    path = Path(path)
+    fd, name = tempfile.mkstemp(prefix=path.name + ".", suffix=".partial", dir=path.parent)
+    tmp = Path(name)
+    try:
+        with os.fdopen(fd, "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=COLUMNS, lineterminator="\n")
+            w.writeheader()
+            w.writerows(rows)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def base_row(s: dict) -> dict:
@@ -123,6 +144,17 @@ def fill_from_export(row: dict, jsonl: Path) -> None:
         v = tim[k]["value"]
         row[k] = "" if v is None else v
     row["missing"] = "; ".join(f"{k}: {d['reason']}" for k, d in tim.items() if d["value"] is None)
+
+
+def export_perspective(jsonl: Path):
+    """The player_id in the export's meta record, or None when unreadable."""
+    try:
+        with jsonl.open(encoding="utf-8") as f:
+            rec = json.loads(f.readline())
+    except (OSError, ValueError):
+        return None
+    pid = rec.get("player_id") if isinstance(rec, dict) else None
+    return pid if isinstance(pid, int) and not isinstance(pid, bool) else None
 
 
 def fail(row: dict, error: str) -> dict:
@@ -158,12 +190,13 @@ def run_batch(sample, replay_dir, out_dir, csv_path, extract_fn, *, max_failures
         rows.pop(rid, None)  # a retried failure starts clean
         row = base_row(s)
         jsonl = out_dir / f"{rid}.jsonl"
-        if is_complete(jsonl):
+        want = int(s["protoss_player_id"])
+        if is_complete(jsonl) and export_perspective(jsonl) == want:
             reused += 1
         else:
             t0 = time.monotonic()
             try:
-                extract_fn(replay_dir / f"{rid}.SC2Replay", jsonl, int(s["protoss_player_id"]))
+                extract_fn(replay_dir / f"{rid}.SC2Replay", jsonl, want)
             except ExtractError as e:
                 rows[rid] = fail(row, str(e))
             row["extract_s"] = round(time.monotonic() - t0, 2)
@@ -171,7 +204,16 @@ def run_batch(sample, replay_dir, out_dir, csv_path, extract_fn, *, max_failures
         if rid not in rows:
             try:
                 fill_from_export(row, jsonl)
-                row["status"] = "ok"
+                got = export_perspective(jsonl)
+                if got != want:
+                    row["result"] = row["result_reason"] = ""
+                    fail(row, f"export is from player {got}, the sample's Protoss player is {want}")
+                elif row["observed_race"] != "Protoss":
+                    row["result"] = row["result_reason"] = ""
+                    fail(row, f"export observed race is {row['observed_race'] or 'unknown'}, "
+                         "not Protoss")
+                else:
+                    row["status"] = "ok"
             except (OSError, ValueError) as e:  # ReplayFormatError is a ValueError
                 fail(row, f"export unusable: {type(e).__name__}: {e}")
             rows[rid] = row

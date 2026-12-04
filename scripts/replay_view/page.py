@@ -317,7 +317,7 @@ const G = D.graphs.map(function (g) {
   gwrap.append(card);
   const o = { g: g, cv: cv, ro: ro, ctx: cv.getContext("2d"), ymax: 1, L: 46, R: 8, Tp: 6, B: 18 };
   let m = 0;
-  [g.ours, g.opp].forEach(function (s) { if (s) for (const v of s) if (v > m) m = v; });
+  [g.ours, g.opp].forEach(function (s) { if (s) for (const v of s) if (v !== null && v > m) m = v; });
   o.ymax = m > 0 ? m * 1.08 : 1;
   cv.addEventListener("mousemove", function (e) { hoverT = timeAt(o, e); drawAll(); });
   cv.addEventListener("mouseleave", function () { hoverT = null; drawAll(); });
@@ -357,9 +357,11 @@ function drawGraph(o) {
   }
   function line(series, colour) {
     ctx.strokeStyle = colour; ctx.lineWidth = 2 * dpr; ctx.beginPath();
+    let pen = false;  // a null value is a gap: no line is drawn through it
     for (let i = 0; i < N; i++) {
+      if (series[i] === null) { pen = false; continue; }
       const x = x0 + (x1 - x0) * D.t[i] / T_END, y = y0 - (y0 - y1) * series[i] / o.ymax;
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      if (!pen) { ctx.moveTo(x, y); pen = true; } else ctx.lineTo(x, y);
     }
     ctx.stroke();
   }
@@ -382,7 +384,7 @@ function drawGraph(o) {
   const a = document.createElement("span"); a.className = "o";
   a.textContent = "ours " + (o.g.ours ? fmtNum(o.g.ours[i]) : "n/a");
   const b = document.createElement("span"); b.className = "e";
-  b.textContent = "  opp " + (o.g.opp ? fmtNum(o.g.opp[i]) : "n/a");
+  b.textContent = "  opp " + (o.g.opp ? (o.g.opp[i] === null ? "not captured" : fmtNum(o.g.opp[i])) : "n/a");
   o.ro.append(tt, a, b);
 }
 

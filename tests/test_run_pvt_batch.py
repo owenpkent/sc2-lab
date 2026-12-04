@@ -165,3 +165,58 @@ def test_timings_csv_aliasing_the_sample_is_refused(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="same file"):
         rb.main()
     assert sample.read_bytes() == before
+
+
+def test_save_never_touches_a_sample_named_like_the_staging_file(tmp_path):
+    sample_bytes = b"stratum,replay\nA,id00\n"
+    (tmp_path / "t.csv.tmp").write_bytes(sample_bytes)  # the old fixed staging name
+    _run(tmp_path, _sample(1), Fake())
+    assert (tmp_path / "t.csv.tmp").read_bytes() == sample_bytes
+    assert _rows(tmp_path)[0]["status"] == "ok"
+    assert sorted(p.name for p in tmp_path.iterdir() if p.name.startswith("t.csv")) == [
+        "t.csv", "t.csv.tmp"]  # no staging file is left behind
+
+
+def test_old_format_checkpoint_is_refused_and_unchanged(tmp_path):
+    old = tmp_path / "t.csv"
+    old.write_bytes(b"stratum,replay,map,status\nA,id00,M,ok\n")
+    before = old.read_bytes()
+    fake = Fake()
+    with pytest.raises(SystemExit, match="different column header"):
+        _run(tmp_path, _sample(2), fake)
+    assert old.read_bytes() == before and fake.calls == []
+
+
+def _export_for_player(out, player_id, result, race="Protoss"):
+    _write_export(out, race=race)
+    recs = [json.loads(ln) for ln in out.read_text(encoding="utf-8").splitlines()]
+    recs[0].update({"player_id": player_id, "result": result})
+    recs[0]["players"] = [{"id": player_id, "race": race, "result": result}]
+    recs[-1]["observed_result"] = result
+    out.write_text("\n".join(json.dumps(r) for r in recs) + "\n", encoding="utf-8")
+
+
+def test_cached_export_of_the_other_player_is_not_reused(tmp_path):
+    (tmp_path / "out").mkdir()
+    _export_for_player(tmp_path / "out" / "id00.jsonl", 2, "Defeat", race="Terran")
+    fake = Fake()  # re-extracts player 1, which wins
+    s = _run(tmp_path, _sample(1), fake)
+    assert fake.calls == ["id00.SC2Replay"] and s["reused"] == 0 and s["played"] == 1
+    r = _rows(tmp_path)[0]
+    assert r["status"] == "ok" and r["observed_race"] == "Protoss" and r["result"] == "Victory"
+
+
+def test_wrong_perspective_after_extraction_is_a_failure_without_a_result(tmp_path):
+    def wrong(replay, out, pid):
+        _export_for_player(out, 2, "Defeat", race="Terran")  # the opposite result and race
+    _run(tmp_path, _sample(1), wrong)
+    r = _rows(tmp_path)[0]
+    assert r["status"] == "failed" and "player 2" in r["error"] and r["result"] == ""
+
+
+def test_observed_non_protoss_is_never_ok(tmp_path):
+    def terran(replay, out, pid):
+        _write_export(out, race="Terran")  # right player_id, wrong race
+    _run(tmp_path, _sample(1), terran)
+    r = _rows(tmp_path)[0]
+    assert r["status"] == "failed" and "not Protoss" in r["error"] and r["result"] == ""

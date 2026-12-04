@@ -186,22 +186,29 @@ def legend_lines(opp_units: bool) -> list[str]:
 
 
 def series_values(frames: list[dict] | None, fn) -> list | None:
-    """One value per frame, or None when any frame lacks a field the series needs (older export)."""
-    if not frames:
+    """One value per frame (None for a gap frame), or None when any frame lacks a field the series
+    needs (older export)."""
+    if not frames or all(fr is None for fr in frames):
         return None
     try:
-        return [fn(fr["stats"]) for fr in frames]
+        return [None if fr is None else fn(fr["stats"]) for fr in frames]
     except (KeyError, TypeError):
         return None
 
 
-def align_opponent(frames: list[dict], opp_frames: list[dict]) -> list[dict]:
-    """For each main frame the opponent frame of the same loop, else the nearest loop."""
+def align_opponent(frames: list[dict], opp_frames: list[dict]) -> list[dict | None]:
+    """For each main frame the opponent frame of the same loop, else the nearest loop. None where the
+    main loop is outside the opponent's sampled range (first to last sample, plus one sampling step
+    of tolerance): an opponent value is never carried past its last sample."""
     import bisect
 
     loops = [f["loop"] for f in opp_frames]
+    step = loops[-1] - loops[-2] if len(loops) > 1 else 11
     out = []
     for fr in frames:
+        if not loops or fr["loop"] < loops[0] - step or fr["loop"] > loops[-1] + step:
+            out.append(None)
+            continue
         i = bisect.bisect_left(loops, fr["loop"])
         cand = [j for j in (i - 1, i) if 0 <= j < len(loops)]
         out.append(opp_frames[min(cand, key=lambda j: abs(loops[j] - fr["loop"]))])
@@ -405,7 +412,8 @@ def draw_graph(ax, t, graph: dict, has_opp: bool, fontsize: float = 8) -> None:
                 transform=ax.transAxes, ha="center", va="center", color=ENEMY, fontsize=fontsize,
                 family="monospace")
     elif opp is not None:
-        ax.plot(t, opp, color=ENEMY, lw=1.6, label="opponent")
+        ax.plot(t, [float("nan") if v is None else v for v in opp], color=ENEMY, lw=1.6,
+                label="opponent")  # a None gap (loops past the opponent's last sample) draws no line
     ax.grid(color=GRID, lw=0.5)
     ax.tick_params(colors=MUTED, labelsize=fontsize, length=2, pad=1)
     for sp in ax.spines.values():

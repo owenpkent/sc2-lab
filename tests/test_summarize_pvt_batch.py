@@ -43,3 +43,11 @@ def test_wins_losses_use_validated_result_and_count_the_rest():
     a = sb.summary(rows).split("## Stratum A")[1].split("## v5")[0]
     assert "2 wins, 1 losses, 1 without a valid result (1 partial capture)" in a
     assert "| Workers at 3:00 | 35 (27.5 to 42.5) 4 of 4 | 35 (27.5 to 42.5) 2 of 2 | 30 (30 to 30) 1 of 1 | 40 (40 to 40) 1 of 1 |" in a
+
+
+def test_ok_row_observing_another_race_is_excluded_and_counted():
+    bad = _row("A", "Win", "99")
+    bad["observed_race"] = "Terran"
+    text = sb.summary([_row("A", "Win", "20"), bad])
+    assert "Observed player not Protoss: 1" in text
+    assert "| Workers at 3:00 | 20 (20 to 20) 1 of 1 |" in text.split("## v5")[0]
