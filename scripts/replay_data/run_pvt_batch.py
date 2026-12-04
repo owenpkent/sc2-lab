@@ -23,7 +23,11 @@ refreshed_from_cache, no extraction, no write if equal) when any column differs.
 measured row (ok or unverified) is never overwritten by a failure: if its refresh fails (cache
 unusable and extraction failing) it keeps every measured column, with status unverified and the
 reason in error; unverified rows are held like failures (stop rules, --retry-failed retries them)
-and the summarizer excludes and counts them. --limit N processes only the
+and the summarizer excludes and counts them. The sample-derived columns (stratum, map, result,
+MMRs) always come from the current sample, also on unverified rows and on held rows that are not
+retried. With --retry-failed, a cached export that passes the reuse test but cannot build a row
+is not reused again: the source replay is extracted once (measured values stay if that fails
+too). --limit N processes only the
 first N sample rows; every other checkpoint row is kept, in sample order, and is not counted in
 the failure rules or the summary totals. A sample file that is also an export or the lock file is
 refused before any work. A recorded failure is not retried unless
@@ -323,15 +327,24 @@ def run_batch(sample, replay_dir, out_dir, csv_path, extract_fn, *, max_failures
                 continue
             row = new  # the usable export could not be read: kept below as unverified
         elif prev and prev["status"] in HELD and not retry_failed:
+            current = dict(prev, **{c: s[c] for c in SAMPLE_DERIVED})  # sample columns are current
+            if current != prev:
+                rows[rid] = current
+                persist()
             continue
+        if row is not None and row["status"] != "ok" and retry_failed:
+            row = None  # an explicit retry does not trust a cache it cannot read: extract once
         if row is None and free_fn() < min_free_gb:
             persist()
             raise Stop(f"free disk below {min_free_gb} GB")
+        if row is None and usable_cache(jsonl, want, rid):
+            row = build_row(s, jsonl, want)
+            if row["status"] != "ok" and retry_failed:
+                row = None  # same: fall back to the source replay instead of reusing it again
+            else:
+                reused += 1
         if row is not None:
             pass
-        elif usable_cache(jsonl, want, rid):
-            reused += 1
-            row = build_row(s, jsonl, want)
         else:
             t0 = time.monotonic()
             try:
@@ -343,7 +356,9 @@ def run_batch(sample, replay_dir, out_dir, csv_path, extract_fn, *, max_failures
             played += 1
         if row["status"] != "ok" and prev and prev["status"] in MEASURED:
             # never replace measured values with a failure: keep them, record why they are stale
-            row = dict(prev, status="unverified", error=row["error"])
+            # (the sample-derived columns still come from the current sample, never from prev)
+            row = dict(prev, status="unverified", error=row["error"],
+                       **{c: s[c] for c in SAMPLE_DERIVED})
         rows[rid] = row
         persist()
         if rows[rid]["status"] in HELD:

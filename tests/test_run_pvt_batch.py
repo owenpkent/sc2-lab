@@ -483,3 +483,71 @@ def test_sample_at_a_derived_export_path_is_refused_untouched(tmp_path):
         rb.run_batch(rb.load_sample(sample), tmp_path / "rep", out, tmp_path / "t.csv", fake,
                      log=lambda m: None, free_fn=lambda: 500.0, sample_path=sample)
     assert fake.calls == [] and sample.read_bytes() == before and not (tmp_path / "t.csv").exists()
+
+
+def _summarizer():
+    p = Path(__file__).resolve().parents[1] / "scripts" / "replay_data" / "summarize_pvt_batch.py"
+    spec = importlib.util.spec_from_file_location("summarize_pvt_batch", p)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_unverified_row_takes_its_sample_columns_from_the_current_sample(tmp_path):
+    _run(tmp_path, _sample(1), Fake())  # id00: stratum A, Win, ok
+    old = _rows(tmp_path)[0]
+    (tmp_path / "out" / "id00.jsonl").unlink()
+    moved = [dict(_sample(1)[0], stratum="B", protoss_result="Loss", protoss_mmr="5200",
+                  terran_mmr="4900", map="Other LE")]
+    _run(tmp_path, moved, Fake(fail_ids={"id00"}, error="gone"))
+    r = _rows(tmp_path)[0]
+    assert r["status"] == "unverified" and r["workers_3min"] == old["workers_3min"]
+    assert (r["stratum"], r["protoss_result"], r["protoss_mmr"], r["terran_mmr"], r["map"]) == (
+        "B", "Loss", "5200", "4900", "Other LE")
+    text = _summarizer().summary(_rows(tmp_path))
+    assert "## Stratum B" in text and "## Stratum A" not in text
+    assert "0 wins, 1 losses" in text.split("## Stratum B")[1]
+
+
+def test_held_row_skipped_without_retry_still_takes_the_current_sample_columns(tmp_path):
+    _seed_checkpoint(tmp_path, ["failed", "ok", "ok"])
+    moved = _sample(3)
+    moved[0] = dict(moved[0], stratum="B", protoss_result="Loss")
+    fake = Fake()
+    _run(tmp_path, moved, fake)  # no --retry-failed: not retried, but not left in a stale group
+    r = _rows(tmp_path)[0]
+    assert fake.calls == [] and r["status"] == "failed" and r["error"] == "boom"
+    assert (r["stratum"], r["protoss_result"]) == ("B", "Loss")
+
+
+def _break_frames(path):
+    """Keep the meta and the end record, drop every frame: passes the reuse test, builds no row."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    path.write_text("\n".join([lines[0], lines[-1]]) + "\n", encoding="utf-8")
+
+
+def test_retry_re_extracts_when_the_cache_cannot_build_a_row(tmp_path):
+    _run(tmp_path, _sample(1), Fake())
+    good = _rows(tmp_path)[0]
+    cache = tmp_path / "out" / "id00.jsonl"
+    _break_frames(cache)
+    assert rb.usable_cache(cache, 1, "id00")  # header and end record look fine
+    _run(tmp_path, _sample(1), Fake())  # a normal resume: kept, but unverified
+    assert _rows(tmp_path)[0]["status"] == "unverified"
+    fake = Fake()
+    s = _run(tmp_path, _sample(1), fake, retry_failed=True)
+    r = _rows(tmp_path)[0]
+    assert fake.calls == ["id00.SC2Replay"] and r["status"] == "ok" and s["ok_total"] == 1
+    assert {k: v for k, v in r.items() if k != "extract_s"} == {
+        k: v for k, v in good.items() if k != "extract_s"}
+
+
+def test_retry_keeps_the_prior_measurements_when_extraction_also_fails(tmp_path):
+    _run(tmp_path, _sample(1), Fake())
+    good = _rows(tmp_path)[0]
+    _break_frames(tmp_path / "out" / "id00.jsonl")
+    fake = Fake(fail_ids={"id00"}, error="gone")
+    _run(tmp_path, _sample(1), fake, retry_failed=True)
+    r = _rows(tmp_path)[0]
+    assert fake.calls == ["id00.SC2Replay"] and r["status"] == "unverified"
+    assert "gone" in r["error"] and r["workers_3min"] == good["workers_3min"]
