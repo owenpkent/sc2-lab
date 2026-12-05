@@ -556,13 +556,14 @@ claims:
     policy on the official online matchmaking system Battle.net. Each agent was assessed at three different
     snapshots during training: after supervised training only (AlphaStar Supervised), after 27 days of
     League training (AlphaStar Mid), and after 44 days of league training (AlphaStar Final).'
-  entailed: unchecked
+  entailed: 'yes'
   checks:
     doc: ok
     quote: ok
     doi: ok
     tier: ok
   verified: true
+  entailed_for: a5a730afdeb1df41
 - id: c33
   section: StarCraft II agents at evaluation time
   claim: Vinyals 2019 played AlphaStar on Battle.net under blind conditions with an anonymous account,
@@ -573,10 +574,11 @@ claims:
     identity, and played under an anonymous account. These conditions were selected to estimate AlphaStar''s
     strength under approximately stationary conditions, but do not directly measure AlphaStar''s susceptibility
     to exploitation under repeated play.'
-  entailed: unchecked
+  entailed: 'yes'
   checks:
     doc: ok
     quote: ok
     doi: ok
     tier: ok
   verified: true
+  entailed_for: e865f2245d647b4a

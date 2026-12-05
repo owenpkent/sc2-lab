@@ -23,40 +23,45 @@ Sources and queries:
 - arxiv: `all:"online learning" AND all:StarCraft`
 - arxiv: `all:"opponent modeling" AND all:"real-time strategy"`
 - arxiv: `all:"strategy selection" AND all:StarCraft`
-- semanticscholar: `Grandmaster level in StarCraft II using multi-agent reinforcement learning`, FAILED: 429 Client Error
-- semanticscholar: `online adaptation StarCraft bots competition opponent strategy`
+- semanticscholar: `Grandmaster level in StarCraft II using multi-agent reinforcement learning`
+- semanticscholar: `online adaptation StarCraft bots competition opponent strategy`, FAILED: 429 Client Error
 - arxiv: `all:"opponent modeling" AND all:StarCraft`
 - arxiv: `all:"online adaptation" AND all:"real-time strategy"`
 - arxiv: `all:"in-context" AND all:StarCraft`
 - arxiv: `all:"non-stationarity" AND abs:"multi-agent reinforcement learning" AND abs:"survey"`
 - arxiv: `all:"adaptive" AND all:"StarCraft" AND all:"bot" AND all:"opponent"`
+- openalex: `StarCraft Multi-Agent Challenge benchmark SMAC`
+- openalex: `JaxMARL multi-agent reinforcement learning environments JAX`
+- crossref: `The StarCraft Multi-Agent Challenge`
+- semanticscholar: `StarCraft Multi-Agent Challenge SMAC SMACv2 benchmark`, FAILED: 429 Client Error
+- semanticscholar: `SMAX JaxMARL multi-agent environments JAX`
 
-- Documents cached for this question: 39 (15 full text, 23 abstract only, 1 other)
+- Documents cached for this question: 56 (16 full text, 38 abstract only, 2 other)
 - In scope: CTDE definitions and execution-time information; IPPO, MAPPO, QMIX and VDN as they describe their own training and execution; AlphaStar and successors' evaluation protocol; online or between-game adaptation in StarCraft, StarCraft II and other RTS games, including bot competitions; non-stationarity from concurrently learning agents
 - Out of scope: algorithm performance comparisons except where they state the execution setting; non-game domains except foundational CTDE definitions; hardware and kernel optimisation
 - Exclusion rules: grey sources are not allowed for this question; documents without retrievable text are not cited
-- Claims: 31 extracted, 31 shown, 0 excluded (failed verification or entailment, or not yet checked)
+- Claims: 33 extracted, 33 shown, 0 excluded (failed verification or entailment, or not yet checked)
 
 ## Centralized training, decentralized execution
 
-- Samvelyan 2019 characterise CTDE as a paradigm in which training is centralised and execution decentralised, so the learning algorithm has access to all local action-observation histories and the global state while each agent's learnt policy can condition only on its own action-observation history. (Samvelyan et al. 2019. [arXiv:1902.04043](https://arxiv.org/abs/1902.04043) **[PREPRINT, not peer reviewed]** (`arxiv:1902.04043`))
+- Samvelyan 2019 characterise CTDE as a paradigm in which training is centralised and execution decentralised, so the learning algorithm has access to all local action-observation histories and the global state while each agent's learnt policy can condition only on its own action-observation history. (Samvelyan et al. 2019, Adaptive Agents and Multi-Agents Systems. [arXiv:1902.04043](https://arxiv.org/abs/1902.04043) (`arxiv:1902.04043`))
 - Rashid 2018 state that it is often possible to train agents in a centralised fashion in a simulated or laboratory setting, where global state information is available and communication constraints are lifted. (Rashid et al. 2018. [arXiv:1803.11485](https://arxiv.org/abs/1803.11485) **[PREPRINT, not peer reviewed]** (`arxiv:1803.11485`))
 - Foerster 2017 describe COMA's centralised critic as used only during learning, with only the actor needed during execution, and each agent's policy conditioning only on its own action-observation history. (Foerster et al. 2017. [arXiv:1705.08926](https://arxiv.org/abs/1705.08926) **[PREPRINT, not peer reviewed]** (`arxiv:1705.08926`))
-- Rutherford 2023 (JaxMARL) characterise CTDE as a key framework that allows agents to share information or use additional environment information during the learning phase, while during execution agents act on their independent and partial observations. (Rutherford et al. 2023. [arXiv:2311.10090](https://arxiv.org/abs/2311.10090) **[PREPRINT, not peer reviewed]** (`arxiv:2311.10090`))
+- Rutherford 2023 (JaxMARL) characterise CTDE as a key framework that allows agents to share information or use additional environment information during the learning phase, while during execution agents act on their independent and partial observations. (Rutherford et al. 2023, neural information processing systems. [arXiv:2311.10090](https://arxiv.org/abs/2311.10090) (`arxiv:2311.10090`))
 - Zhou 2023 state that CTDE emphasises centralised training of agents while they execute their individual policies in a decentralised no-communication manner, in contrast to communication paradigms that allow communication during both training and execution. (Zhou et al. 2023. [arXiv:2305.17352](https://arxiv.org/abs/2305.17352) **[PREPRINT, not peer reviewed]** (`arxiv:2305.17352`))
-- In the SMAC micromanagement tasks of Samvelyan 2019, each of the learner's units is controlled by an independent learning agent that acts only on local observations, while the opponent's units are controlled by the built-in StarCraft II AI. (Samvelyan et al. 2019. [arXiv:1902.04043](https://arxiv.org/abs/1902.04043) **[PREPRINT, not peer reviewed]** (`arxiv:1902.04043`))
+- In the SMAC micromanagement tasks of Samvelyan 2019, each of the learner's units is controlled by an independent learning agent that acts only on local observations, while the opponent's units are controlled by the built-in StarCraft II AI. (Samvelyan et al. 2019, Adaptive Agents and Multi-Agents Systems. [arXiv:1902.04043](https://arxiv.org/abs/1902.04043) (`arxiv:1902.04043`))
 
-> Although training is centralised, execution is decentralised, i.e., the learning algorithm has access to all local actionobservation histories τ and global state s, but each agent’s learnt policy can condition only on its own action-observation history τa. (c1, preprint)
+> Although training is centralised, execution is decentralised, i.e., the learning algorithm has access to all local actionobservation histories τ and global state s, but each agent’s learnt policy can condition only on its own action-observation history τa. (c1)
 
 > At the same time, it is often possible to train the agents in a centralised fashion in a simulated or laboratory setting, where global state information is available and communication constraints are lifted. (c2, preprint)
 
 > First, COMA uses a centralised critic. The critic is only used during learning, while only the actor is needed during execution. Since learning is centralised, we can therefore use a centralised critic that conditions on the joint action and all available state information, while each agent’s policy conditions only on its own action-observation history. (c3, preprint)
 
-> One key framework is centralized training with decentralized execution (CTDE) [37], which allows agents to share information during the learning phase or use additional environment information. During execution, however, agents act based on their independent and partial observations of the environment. (c4, preprint)
+> One key framework is centralized training with decentralized execution (CTDE) [37], which allows agents to share information during the learning phase or use additional environment information. During execution, however, agents act based on their independent and partial observations of the environment. (c4)
 
 > The communication paradigm allows agents to communicate during both the training and execution stages. In contrast, CTDE emphasizes centralized training of agents while they execute their individual policies in a decentralized no-communication manner. (c5, preprint)
 
-> In these challenges, each of our units is controlled by an independent, learning agent that has to act based only on local observations, while the opponent’s units are controlled by the hand-coded built-in StarCraft II AI. (c6, preprint)
+> In these challenges, each of our units is controlled by an independent, learning agent that has to act based only on local observations, while the opponent’s units are controlled by the hand-coded built-in StarCraft II AI. (c6)
 
 ## IPPO and MAPPO
 
@@ -82,7 +87,7 @@ Sources and queries:
 - Sunehag 2017 state that although learning requires some centralization, the learned agents can be deployed independently, each agent acting greedily with respect to its local value. (Sunehag et al. 2017. [arXiv:1706.05296](https://arxiv.org/abs/1706.05296) **[PREPRINT, not peer reviewed]** (`arxiv:1706.05296`))
 - Rashid 2018 present QMIX as a value-based method that trains decentralised policies in a centralised end-to-end fashion, using a network whose per-agent values condition only on local observations. (Rashid et al. 2018. [arXiv:1803.11485](https://arxiv.org/abs/1803.11485) **[PREPRINT, not peer reviewed]** (`arxiv:1803.11485`))
 - Rashid 2018 state that for each run of a method they pause training every 100 episodes and run 20 independent episodes with each agent performing greedy decentralised action selection, scoring the share of episodes in which all enemy units are defeated within the time limit as the test win rate. (Rashid et al. 2018. [arXiv:1803.11485](https://arxiv.org/abs/1803.11485) **[PREPRINT, not peer reviewed]** (`arxiv:1803.11485`))
-- Samvelyan 2019 state that in their evaluation procedure training is paused after every 10000 timesteps and 32 test episodes are run with agents selecting actions greedily in a decentralised fashion, scoring the share of episodes in which all enemy units are defeated within the permitted time limit as the test win rate. (Samvelyan et al. 2019. [arXiv:1902.04043](https://arxiv.org/abs/1902.04043) **[PREPRINT, not peer reviewed]** (`arxiv:1902.04043`))
+- Samvelyan 2019 state that in their evaluation procedure training is paused after every 10000 timesteps and 32 test episodes are run with agents selecting actions greedily in a decentralised fashion, scoring the share of episodes in which all enemy units are defeated within the permitted time limit as the test win rate. (Samvelyan et al. 2019, Adaptive Agents and Multi-Agents Systems. [arXiv:1902.04043](https://arxiv.org/abs/1902.04043) (`arxiv:1902.04043`))
 
 > We address these problems by training individual agents with a novel value decomposition network architecture, which learns to decompose the team value function into agent-wise value functions. (c12, preprint)
 
@@ -92,19 +97,25 @@ Sources and queries:
 
 > for each run of a method, we pause training every 100 episodes and run 20 independent episodes with each agent performing greedy decentralised action selection. The percentage of these episodes in which the method defeats all enemy units within the time limit is referred to as the test win rate. (c15, preprint)
 
-> The evaluation procedure is similar to the one in (Rashid et al., 2018). The training is paused after every 10000 timesteps during which 32 test episodes are run with agents performing action selection greedily in a decentralised fashion. The percentage of episodes where the agents defeat all enemy units within the permitted time limit is referred to as the test win rate. (c16, preprint)
+> The evaluation procedure is similar to the one in (Rashid et al., 2018). The training is paused after every 10000 timesteps during which 32 test episodes are run with agents performing action selection greedily in a decentralised fashion. The percentage of episodes where the agents defeat all enemy units within the permitted time limit is referred to as the test win rate. (c16)
 
 ## StarCraft II agents at evaluation time
 
 - In the AlphaStar Unplugged benchmark (Mathieu 2023), agents are evaluated by playing repeated games against a fixed selection of 7 opponents, namely the very_hard built-in bot and 6 reference agents. (Mathieu et al. 2023. [arXiv:2308.03526](https://arxiv.org/abs/2308.03526) **[PREPRINT, not peer reviewed]** (`arxiv:2308.03526`))
 - In the AlphaStar Unplugged training rules (Mathieu 2023), the environment cannot be used to collect more data, but policies may be run in the environment to measure their performance. (Mathieu et al. 2023. [arXiv:2308.03526](https://arxiv.org/abs/2308.03526) **[PREPRINT, not peer reviewed]** (`arxiv:2308.03526`))
 - Mathieu 2023 evaluate fully trained AlphaStar Unplugged agents against the full set of opponents on all maps, but during training evaluate only against the very_hard built-in bot, used mostly as a validation metric to tune hyper-parameters and discard non-promising experiments. (Mathieu et al. 2023. [arXiv:2308.03526](https://arxiv.org/abs/2308.03526) **[PREPRINT, not peer reviewed]** (`arxiv:2308.03526`))
+- Vinyals 2019 evaluated the three main AlphaStar agents (Terran, Protoss and Zerg, using the unconditional policy) on the Battle.net online matchmaking system at three snapshots during training - after supervised training only, after 27 days of league training, and after 44 days of league training. (Vinyals et al. 2019, Nature. [DOI 10.1038/s41586-019-1724-z](https://doi.org/10.1038/s41586-019-1724-z) (`doi:10.1038/s41586-019-1724-z`))
+- Vinyals 2019 played AlphaStar on Battle.net under blind conditions with an anonymous account, chosen to estimate its strength under approximately stationary conditions, and state that these conditions do not directly measure its susceptibility to exploitation under repeated play. (Vinyals et al. 2019, Nature. [DOI 10.1038/s41586-019-1724-z](https://doi.org/10.1038/s41586-019-1724-z) (`doi:10.1038/s41586-019-1724-z`))
 
 > We evaluate our agents by playing repeated games against a fixed selection of 7 opponents: the very_hard built-in bot6, as well as a set of 6 reference agents presented below. (c17, preprint)
 
 > During training, we do not allow algorithms to use data beyond the dataset described in Section 3.1. In particular, the environment cannot be used to collect more data. However, online policy evaluation is authorized, i.e. policies can be run in the environment to measure their performance. (c18, preprint)
 
 > During training, we only evaluate the agents against the very_hard bot, since it is significantly less expensive, and we mostly use that as a validation metric, to tune hyper-parameters and discard non-promising experiments. Fully trained agents are evaluated against the full set of opponents presented above, on all maps. (c19, preprint)
+
+> We evaluated the three main Terran, Protoss and Zerg AlphaStar agents using the unconditional policy on the official online matchmaking system Battle.net. Each agent was assessed at three different snapshots during training: after supervised training only (AlphaStar Supervised), after 27 days of League training (AlphaStar Mid), and after 44 days of league training (AlphaStar Final). (c32)
+
+> Matches were played under blind conditions: AlphaStar was not provided with the opponent's identity, and played under an anonymous account. These conditions were selected to estimate AlphaStar's strength under approximately stationary conditions, but do not directly measure AlphaStar's susceptibility to exploitation under repeated play. (c33)
 
 ## Adapting during or between games
 
@@ -153,15 +164,15 @@ Sources and queries:
 
 ## Open questions
 
-- Whether AlphaStar (Vinyals 2019) kept its parameters fixed during its evaluation games: the Nature paper is cached as metadata only (doi:10.1038/s41586-019-1724-z), so no claim about its evaluation protocol is made. The supplementary pseudocode and full text need Owen-approved local files.
+- Whether AlphaStar (Vinyals 2019) updated its parameters within a game or between its Battle.net games: the cached Nature text (doi:10.1038/s41586-019-1724-z) states the three evaluation snapshots and the blind, anonymous conditions (claims c32 and c33), but no passage read states that the weights were frozen during those games.
 - Whether TStarBot-X (Han 2020) kept its parameters fixed in its matches against Master and Grandmaster players: the cached text says league training had run for a stated number of days when each human played, but no cached passage states that the agent stopped learning during those games.
 - No cached source reports a StarCraft or StarCraft II bot that updates network weights during a game (in-game online learning), or an in-context or test-time adaptation method for StarCraft II agents. The arXiv seed for online learning in StarCraft returned nothing and the arXiv seed for in-context StarCraft returned only off-topic papers.
-- Semantic Scholar answered HTTP 429 to the AlphaStar seed, and its adaptation seed returned one off-topic paper, so bot-ladder or competition adaptation (for example between-game strategy selection in AIIDE, SSCAIT or AI Arena bots) is unsourced beyond Gehring 2018.
+- On the first fetch Semantic Scholar answered HTTP 429 to the AlphaStar seed, and its adaptation seed returned 6 records (the re-fetch of the same day hit a persistent 429 on it), of which 1 was retained (the other 5 lacked a title or abstract and were not stored, so could not be screened) and that one was off-topic, so bot-ladder or competition adaptation (for example between-game strategy selection in AIIDE, SSCAIT or AI Arena bots) is unsourced beyond Gehring 2018.
 - The text of Gehring 2018 says players can adapt between matches in series of 25 games during training; whether competition rules (the paper cites a competition rules page) permit between-game adaptation is not stated in the quoted passages.
 - No cached source discusses how evaluating a policy that keeps learning changes what a win rate measures (the evaluation set stops being held out). Gehring 2018 bar between-game adaptation to reduce variance; the wider measurement problem is stated by no cached source.
 - Value-decomposition methods other than VDN and QMIX (QPLEX, QTRAN, WQMIX) and MAPPO or QMIX in JaxMARL or SMAX are not covered; the cached JaxMARL text is cited only for its general CTDE definition.
 - Whether SMAX (JaxMARL) uses the same training-paused-during-test evaluation as SMAC is not read; only SMAC and QMIX evaluation procedures are claimed.
 - Gehring 2018's evaluation included two held-out bot versions (stated in the sentence before the quoted passage, so not carried in claim c28).
 
-<!-- claims sha256: 450ecb23db029f46d3b58f0f0b01eda9cfa7220b44f69577425f124a5adeaafb -->
-<!-- page sha256: 6c4ec3b0bf6e8caadb5e3691fc2a48eba5945b329df8b160466a5d2a0d155863 -->
+<!-- claims sha256: 53d8dfa88069bb5ff39952118e470a10af85ca5d53b858d9a19fe944e71210ef -->
+<!-- page sha256: c64e59431c8a27773292dd89bb51387b557d6946a9c8e68be9686b4e69ab7ba2 -->
