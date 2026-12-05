@@ -1,19 +1,19 @@
-# B0: smax_ippo_vs_mappo. PRE-REGISTRATION (DRAFT, NOT FROZEN)
+# B0: smax_ippo_vs_mappo. PRE-REGISTRATION (FROZEN 2026-12-04)
 
-Status: PLANNED. Drafted 2026-12-01; revised 2026-12-01 after the pre-run adversary pass
+Status: FROZEN 2026-12-04, at commit `e26fa8d`. Drafted 2026-12-01; revised 2026-12-01 after the pre-run adversary pass
 ([_b0_smax_ippo_vs_mappo_preRun_adversary.md](_b0_smax_ippo_vs_mappo_preRun_adversary.md)); revised 2026-12-04 after the pre-freeze adversary pass
 ([_b0_smax_ippo_vs_mappo_preRun_prefreeze_adversary.md](_b0_smax_ippo_vs_mappo_preRun_prefreeze_adversary.md)):
 the crash and abort rule was tightened. A calibration experiment for track B: it checks that our SMAX
 pipeline trains, evaluates and reports learned policies to the registered standard before any new
-method is tried. Not frozen: fill every placeholder under "Frozen values", set the title to
-`(FROZEN YYYY-MM-DD)`, paste the registration hash on the line below and commit before the first
-evaluation-seed training run. Afterwards, dated amendments under "Post-freeze record" only.
+method is tried. Frozen before any evaluation-seed training run: changes from here on are dated
+amendments under "Post-freeze record" only. The batch (`--full`) runs only after Owen's go-ahead
+on the GPU.
 
-Registration sha256: TBD-AT-FREEZE
+Registration sha256: f00f8b295fef8e9642a2b65dd3f20eeaaf088e6ac2c883b17af5992a6757d3c5
 
 ## Frozen values
 
-- Commit at freeze: TBD-AT-FREEZE
+- Commit at freeze: e26fa8de0ca0e32c4ad80b535210bf4742ce2921
 - JaxMARL baselines source: github.com/FLAIROx/JaxMARL at commit
   3f4f3d3fc5de08cf179b6dae7db68d40abe85b5f (`baselines/IPPO/ippo_rnn_smax.py` with
   `config/ippo_rnn_smax.yaml`; `baselines/MAPPO/mappo_rnn_smax.py` with
@@ -21,9 +21,9 @@ Registration sha256: TBD-AT-FREEZE
 - Python packages (WSL venv `~/venvs/marl`): jax and jaxlib 0.12.1, jaxmarl 0.2.0, flax 0.12.12;
   plus rliable, distrax, hydra-core, omegaconf, wandb, and pandas pinned at 2.3.3 (rliable's
   dependency arch does not import on pandas 3); environment hash (printed by `--env-hash`: sha256
-  of the sorted `name==version` list of every installed distribution) TBD-AT-FREEZE
-- GPU and driver: NVIDIA GeForce RTX 5090, driver 621.14 (WSL 2); confirmed TBD-AT-FREEZE
-- Pilot wall-clock per run (from P0): TBD-AT-FREEZE
+  of the sorted `name==version` list of every installed distribution) 6b7cf9e6ccc41cbf3bc36e26943d76e902783ae8b29c34233ef38470edd96a59
+- GPU and driver: NVIDIA GeForce RTX 5090, driver 621.14 (WSL 2); confirmed 2026-12-04
+- Pilot wall-clock per run (from P0): 341.2s
 
 ## Question
 
@@ -433,7 +433,7 @@ To do, in this order:
 3. [x] When Owen says the GPU is free: `--pilot` (refuses without the passing hook-validation file;
    P0, C3, M0); commit the evidence. Done at `26eb6b1` (2026-12-04, attempt 3); repeat only if
    code under `experiments/b` changes before the freeze.
-4. Next step. Fill "Frozen values" ("Commit at freeze" is HEAD at that point). In the WSL venv run
+4. [x] Fill "Frozen values" ("Commit at freeze" is HEAD at that point). In the WSL venv run
    `python experiments/b/b0_smax_ippo_vs_mappo.py --env-hash` and paste the printed environment
    hash into "Frozen values". Then run
    `uv run python experiments/b/b0_smax_ippo_vs_mappo.py --registration-hash`, paste the printed hash
@@ -443,7 +443,10 @@ To do, in this order:
    Owen's go-ahead on the GPU, run `--full`,
    which refuses if the registered text (from the first section heading down to "Post-freeze
    record") no longer matches that hash. Tick these steps off here; this checklist is outside the
-   hash.
+   hash. Done 2026-12-04: frozen at commit `e26fa8d` (the pilot evidence commit; the code under
+   `experiments/b` is that of `26eb6b1`), environment hash `6b7cf9e6ccc4`, pilot wall-clock 341.2 s.
+   The B0 frame is registered in [TODO.md](../../TODO.md). Next: `--full`, after Owen's go-ahead
+   on the GPU for about 27 hours (it can be split; the harness resumes).
 
 ### Pilot attempts
 

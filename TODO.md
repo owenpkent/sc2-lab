@@ -94,6 +94,30 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
 - [ ] Optional, exploratory and post hoc (adversary fix 6): audit level 4 wins on AcropolisLE and
   level 4 losses on Simple64 frame by frame; only 1 of 35 level 4 wins was audited.
 
+## Frame: B0-calibration (registered 2026-12-04, at the B0 freeze)
+
+- Question: on all 14 SMAX scenarios against the heuristic enemy, at 10 million environment steps
+  and with each method's JaxMARL reference config unchanged, does MAPPO reach a different final
+  win rate from IPPO? It also decides whether our SMAX pipeline is fit to judge a new method and
+  which reference trainer later SMAX work starts from, as defined in
+  [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md) ("What the result decides").
+- Experiments: B0 only.
+- Exits:
+  - E1. The B0 batch is done and its adversary pass returns PASS or PASS_WITH_FIXES (fixes
+    applied): bank the result in LEARNINGS as "What the result decides" and "Null result plan"
+    set out; the frame closes.
+  - E2. A kill criterion of B0 fires (K1 crash rate above 5 per cent, K2 neither method beats
+    the random policy on 2s3z): bank the kill, the pipeline failure and its cause; the frame
+    closes.
+  - E3. The batch cannot finish under this freeze (a planned run aborts on three separate
+    starts, or code under `experiments/b` has to change): the frame closes unbanked; fix, then
+    register a successor frame for any rerun.
+  - E4. Owen says no-go on the GPU batch: the frame closes unbanked.
+- Tripwire: three consecutive UNMOVED adversary grades within this frame trigger a frame audit.
+- Expiry: 2026-12-18. With no exit by then the frame closes and Owen decides what follows.
+- [ ] Owen's go-ahead on the GPU (about 27 h, can be split and resumed), then the batch
+  (`--full`), then the adversary pass, then E1, E2, E3 or E4.
+
 ## Candidate frames (not registered)
 
 - [x] **A1: macro bot vs built-in difficulties.** Banked as LEARNINGS #1 (2026-12-03).
@@ -130,7 +154,7 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
   which fixed army-supply threshold wins most? A fixed grid of thresholds named in advance,
   multiple-comparison correction across them. Output: one tuned threshold, frozen. Exit: no
   threshold beats 30 beyond noise (a result: the default stands).
-- [ ] **B0: SMAX calibration.**
+- [x] **B0: SMAX calibration.** Registered as a frame (2026-12-04).
   [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md) (JaxMARL reference IPPO vs MAPPO,
   all 14 SMAX scenarios, 10 seeds). Done: draft, vendored trainers, harness, hook validation, pre-run
   adversary pass with fixes, re-check (PASS_WITH_FIXES), its eight blocking fixes, CPU evidence
@@ -138,8 +162,8 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
   ([report](experiments/b/_b0_smax_ippo_vs_mappo_preRun_prefreeze_adversary.md), PASS_WITH_FIXES)
   and the abort-rule change it led to (2026-12-04). That change touched code under
   `experiments/b`, so the evidence was voided. The hook-validation, CPU-smoke and quick outputs were
-  regenerated at `3d56770` on 2026-12-04, and the GPU pilot passed at `26eb6b1` the same day (attempt 3). To do: the
-  freeze (one commit, which also registers the B0 frame here).
+  regenerated at `3d56770` on 2026-12-04, and the GPU pilot passed at `26eb6b1` the same day
+  (attempt 3). Frozen 2026-12-04 at `e26fa8d`; registered as the B0-calibration frame above.
   - [x] Regenerate the B0 pilot evidence at the commit that holds the abort-rule change. The CPU
     checks (`--hook-validate`, `--cpu-smoke`, `--quick`) are done at `3d56770`; the GPU pilot
     passed at `26eb6b1` (2026-12-04, attempt 3, batch estimate 26.6 h).
