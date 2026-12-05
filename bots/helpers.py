@@ -163,3 +163,63 @@ def worker_cap(townhalls: int, third_base: bool) -> int:
     if third_base and townhalls >= V5_MAX_BASES_THIRD:
         return THIRD_BASE_WORKER_CAP
     return V5_WORKER_CAP
+
+
+def side_coordinate(start, target, point) -> float:
+    """Signed distance of `point` from the line start->target; positive is the left side.
+
+    Left means counter-clockwise from the start->target direction, with y pointing up."""
+    dx, dy = target[0] - start[0], target[1] - start[1]
+    length = math.hypot(dx, dy)
+    if length == 0:
+        return 0.0
+    return (dx * (point[1] - start[1]) - dy * (point[0] - start[0])) / length
+
+
+def flank_waypoint(
+    start,
+    target,
+    side: int,
+    is_pathable,
+    map_bounds,
+    offset_fraction: float = 0.35,
+    min_offset: float = 12.0,
+    search_radius: int = 8,
+):
+    """A point off the straight line start->target, for a flanking route; None if there is none.
+
+    The midpoint of start->target is moved perpendicular to the line by
+    max(min_offset, offset_fraction * distance). `side` is +1 for left and -1 for right, relative
+    to the start->target direction (left is counter-clockwise, y up). The point is clamped into
+    `map_bounds` (x0, y0, x1, y1). If `is_pathable(point)` is false, the nearest pathable point
+    in rings of up to `search_radius` cells around it is used. Returns an (x, y) tuple, or None
+    when start == target or nothing pathable is found."""
+    dx, dy = target[0] - start[0], target[1] - start[1]
+    distance = math.hypot(dx, dy)
+    if distance == 0:
+        return None
+    offset = max(min_offset, offset_fraction * distance)
+    sign = 1 if side >= 0 else -1
+    x0, y0, x1, y1 = map_bounds
+    x = min(max((start[0] + target[0]) / 2 - sign * dy / distance * offset, x0), x1)
+    y = min(max((start[1] + target[1]) / 2 + sign * dx / distance * offset, y0), y1)
+    if is_pathable((x, y)):
+        return (x, y)
+    for radius in range(1, search_radius + 1):
+        ring = [
+            (i, j)
+            for i in range(-radius, radius + 1)
+            for j in range(-radius, radius + 1)
+            if max(abs(i), abs(j)) == radius
+        ]
+        for i, j in sorted(ring, key=lambda cell: (cell[0] ** 2 + cell[1] ** 2, cell)):
+            point = (x + i, y + j)
+            if x0 <= point[0] <= x1 and y0 <= point[1] <= y1 and is_pathable(point):
+                return point
+    return None
+
+
+def pincer_delay(start, waypoint, target, speed: float) -> float:
+    """Seconds the direct group waits so it meets the flank group: path difference over speed."""
+    flank = math.dist(start, waypoint) + math.dist(waypoint, target)
+    return max(0.0, (flank - math.dist(start, target)) / speed)

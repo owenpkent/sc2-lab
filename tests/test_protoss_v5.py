@@ -1180,3 +1180,294 @@ def test_initial_gateway_is_still_built_with_early_natural(gateway_core_bot):
     bot.tech_requirement_progress = Mock(return_value=0)
     asyncio.run(bot.build_infrastructure())
     assert bot._build_with_free_worker.await_args.args[0] == UnitTypeId.GATEWAY
+
+
+# Attack paths: ATTACK_PATHS direct, rotate, pincer, raid.
+
+RALLY = Point2((0, 0))
+MAIN_TARGET = Point2((100, 0))
+
+
+@pytest.fixture
+def path_bot(v5_bot):
+    bot = v5_bot
+    area = SimpleNamespace(x=-100, y=-100, width=300, height=300)
+    bot.game_info = SimpleNamespace(playable_area=area)
+    bot.in_pathing_grid = lambda _point: True
+    bot.rally_point = lambda: RALLY
+    bot.attack_target = Mock(return_value=MAIN_TARGET)
+    bot.enemy_structures = Units([], bot)
+    return bot
+
+
+def _wave(bot, kinds, ys=None):
+    units = [_unit(bot, kind, tag) for tag, kind in enumerate(kinds, start=1)]
+    for unit, y in zip(units, ys or [0] * len(units)):
+        unit._proto.pos.y = y
+        unit.attack = Mock()
+        unit.move = Mock()
+    bot.units = Units(units, bot)
+    return units
+
+
+def _flank_point(side, start=RALLY, target=MAIN_TARGET):
+    bounds = (-100, -100, 200, 200)
+    return Point2(helpers.flank_waypoint(start, target, side, lambda _p: True, bounds))
+
+
+def test_attack_paths_default_is_direct_and_counts_waves(path_bot):
+    from unittest.mock import call
+
+    bot = path_bot
+    assert ProtossV5.ATTACK_PATHS == "direct"
+    units = _wave(bot, [UnitTypeId.ZEALOT] * 15)
+    asyncio.run(bot.attack())
+    for unit in units:
+        assert unit.attack.call_args_list == [call(MAIN_TARGET)]
+    assert bot._wave_count == 1
+
+
+def test_unknown_attack_mode_fails_closed(path_bot):
+    path_bot.ATTACK_PATHS = "bogus"
+    _wave(path_bot, [UnitTypeId.ZEALOT] * 15)
+    with pytest.raises(ValueError, match="bogus"):
+        asyncio.run(path_bot.attack())
+    with pytest.raises(ValueError, match="bogus"):
+        asyncio.run(path_bot.on_start())
+
+
+def test_rotate_cycles_direct_left_right(path_bot):
+    from unittest.mock import call
+
+    bot = path_bot
+    bot.ATTACK_PATHS = "rotate"
+    units = _wave(bot, [UnitTypeId.ZEALOT] * 15)
+    expected = [
+        [call(MAIN_TARGET)],
+        [call(_flank_point(1)), call(MAIN_TARGET, queue=True)],
+        [call(_flank_point(-1)), call(MAIN_TARGET, queue=True)],
+        [call(MAIN_TARGET)],
+    ]
+    for want in expected:
+        bot._wave_tags = set()
+        bot._wave_peak = 0
+        for unit in units:
+            unit.attack.reset_mock()
+        asyncio.run(bot.attack())
+        for unit in units:
+            assert unit.attack.call_args_list == want
+        assert bot._wave_tags == bot.units.tags
+    assert bot._wave_count == 4
+
+
+def test_rotate_falls_back_to_direct_without_a_waypoint(path_bot):
+    bot = path_bot
+    bot.ATTACK_PATHS = "rotate"
+    bot._wave_count = 1
+    bot.in_pathing_grid = lambda _point: False
+    units = _wave(bot, [UnitTypeId.ZEALOT] * 15)
+    asyncio.run(bot.attack())
+    for unit in units:
+        unit.attack.assert_called_once_with(MAIN_TARGET)
+
+
+def test_pincer_splits_flanks_and_holds_the_main_group(path_bot):
+    from unittest.mock import call
+
+    bot = path_bot
+    bot.ATTACK_PATHS = "pincer"
+    units = _wave(bot, [UnitTypeId.ZEALOT] * 15, ys=list(range(-7, 8)))
+    asyncio.run(bot.attack())
+
+    flank, main = units[10:], units[:10]  # wave 0 flanks left: the 5 units with the highest y
+    waypoint = _flank_point(1)
+    for unit in flank:
+        assert unit.attack.call_args_list == [call(waypoint), call(MAIN_TARGET, queue=True)]
+    for unit in main:
+        unit.attack.assert_not_called()
+    delay = helpers.pincer_delay(RALLY, waypoint, MAIN_TARGET, 2.8)
+    assert delay > 0
+    assert [bot._hold_until[unit.tag] for unit in main] == [pytest.approx(delay)] * 10
+    assert bot._wave_tags == bot.units.tags
+    assert bot._wave_peak == 15
+
+    bot.state.game_loop = int(delay * 22.4) - 22  # a second early: still held, not re-ordered
+    asyncio.run(bot.attack())
+    for unit in main:
+        unit.attack.assert_not_called()
+
+    bot.state.game_loop = int(delay * 22.4) + 22
+    asyncio.run(bot.attack())
+    for unit in main:
+        unit.attack.assert_called_once_with(MAIN_TARGET)
+    assert not bot._hold_until
+
+
+def test_pincer_alternates_sides_and_rounds_the_flank_up(path_bot):
+    bot = path_bot
+    bot.ATTACK_PATHS = "pincer"
+    bot._wave_count = 1
+    units = _wave(bot, [UnitTypeId.ZEALOT] * 15, ys=list(range(-7, 8)))
+    asyncio.run(bot.attack())
+    flank = [unit for unit in units if unit.attack.called]
+    assert {unit.tag for unit in flank} == {unit.tag for unit in units[:5]}  # lowest y: right
+    assert flank[0].attack.call_args_list[0].args == (_flank_point(-1),)
+
+
+def test_pincer_without_a_waypoint_sends_everyone_direct(path_bot):
+    bot = path_bot
+    bot.ATTACK_PATHS = "pincer"
+    bot.in_pathing_grid = lambda _point: False
+    units = _wave(bot, [UnitTypeId.ZEALOT] * 15)
+    asyncio.run(bot.attack())
+    for unit in units:
+        unit.attack.assert_called_once_with(MAIN_TARGET)
+    assert not bot._hold_until
+
+
+def test_pincer_held_units_count_for_the_retreat(path_bot):
+    bot = path_bot
+    bot.ATTACK_PATHS = "pincer"
+    units = _wave(bot, [UnitTypeId.ZEALOT] * 16, ys=list(range(16)))
+    asyncio.run(bot.attack())
+    assert bot._wave_peak == 16
+    survivors = units[4:]
+    bot.units = Units(survivors, bot)
+    asyncio.run(bot.attack())
+    assert not bot._wave_tags and not bot._hold_until
+    for unit in survivors:
+        unit.move.assert_called_once_with(RALLY)
+
+
+def _raid_setup(bot, stalkers=5, enemy_x=100, enemy_y=60):
+    bot.ATTACK_PATHS = "raid"
+    kinds = [UnitTypeId.STALKER] * stalkers + [UnitTypeId.ZEALOT] * (16 - stalkers)
+    units = _wave(bot, kinds)
+    for index, unit in enumerate(units[:stalkers]):
+        unit._proto.pos.y = index * 2  # the highest y is closest to the raid townhall
+    nexus = _unit(bot, UnitTypeId.NEXUS, 99)
+    nexus._proto.pos.x, nexus._proto.pos.y = enemy_x, enemy_y
+    bot.enemy_structures = Units([nexus], bot)
+    return units
+
+
+def test_raid_takes_the_four_stalkers_closest_to_the_townhall(path_bot):
+    from unittest.mock import call
+
+    bot = path_bot
+    units = _raid_setup(bot)
+    asyncio.run(bot.attack())
+
+    goal = Point2((100, 60))
+    raiders = units[1:5]  # y 2..8; the Stalker at y 0 stays in the wave
+    waypoint = _flank_point(1, RALLY, goal)
+    for unit in raiders:
+        assert unit.attack.call_args_list == [call(waypoint), call(goal, queue=True)]
+    for unit in units[:1] + units[5:]:
+        assert unit.attack.call_args_list == [call(MAIN_TARGET)]
+    assert bot._raid_tags == {unit.tag for unit in raiders}
+    assert bot._wave_tags == bot.units.tags - bot._raid_tags
+    assert bot._wave_peak == 12
+    assert bot._wave_count == 1
+
+
+@pytest.mark.parametrize(
+    "stalkers,enemy",
+    [(3, (100, 60)), (5, (100, 10)), (5, None)],
+    ids=["few stalkers", "townhall near target", "no townhall"],
+)
+def test_raid_needs_stalkers_and_a_far_townhall(path_bot, stalkers, enemy):
+    bot = path_bot
+    units = _raid_setup(bot, stalkers, *(enemy or (100, 60)))
+    if enemy is None:
+        bot.enemy_structures = Units([], bot)
+    asyncio.run(bot.attack())
+    assert not bot._raid_tags
+    for unit in units:
+        unit.attack.assert_called_once_with(MAIN_TARGET)
+    assert bot._wave_tags == bot.units.tags
+
+
+def test_raid_members_leave_the_wave_peak_and_retreat_at_half(path_bot):
+    bot = path_bot
+    units = _raid_setup(bot)
+    asyncio.run(bot.attack())
+    raiders = units[1:5]
+    rest = [unit for unit in units if unit not in raiders]
+    for unit in units:
+        unit.attack.reset_mock()
+        unit._proto.orders.add(ability_id=AbilityId.ATTACK_ATTACK.value)  # busy, not idle
+
+    bot.units = Units(rest + raiders[:3], bot)  # one raider lost: 3 of 4, still raiding
+    asyncio.run(bot.attack())
+    assert bot._raid_tags == {unit.tag for unit in raiders[:3]}
+    for unit in raiders[:3]:
+        unit.move.assert_not_called()
+        unit.attack.assert_not_called()
+
+    bot.units = Units(rest + raiders[:2], bot)  # half lost: all survivors go home
+    asyncio.run(bot.attack())
+    assert not bot._raid_tags
+    assert bot._wave_peak == 12
+    for unit in raiders[:2]:
+        unit.move.assert_called_once_with(RALLY)
+
+
+def test_idle_raiders_hit_the_nearest_structure_or_go_home(path_bot):
+    bot = path_bot
+    units = _raid_setup(bot)
+    asyncio.run(bot.attack())
+    raiders = units[1:5]
+    for unit in units:
+        if unit not in raiders:
+            unit._proto.orders.add(ability_id=AbilityId.ATTACK_ATTACK.value)
+        unit.attack.reset_mock()
+    asyncio.run(bot.attack())  # raiders idle, the townhall still stands
+    for unit in raiders:
+        unit.attack.assert_called_once_with(Point2((100, 60)))
+        unit.move.assert_not_called()
+
+    bot.enemy_structures = Units([], bot)
+    for unit in raiders:
+        unit.attack.reset_mock()
+    asyncio.run(bot.attack())
+    for unit in raiders:
+        unit.move.assert_called_with(RALLY)  # the idle-at-home loop may repeat the order
+    assert not bot._raid_tags
+
+
+def test_raid_members_are_only_recalled_for_a_major_threat(combat_bot):
+    bot = combat_bot
+    stalkers = _army(bot, [UnitTypeId.STALKER] * 4)
+    bot._raid_tags = {unit.tag for unit in stalkers}
+    bot._raid_peak = 4
+    for unit in stalkers:
+        unit._proto.orders.add(ability_id=AbilityId.ATTACK_ATTACK.value)  # raiding, not idle
+    bot.enemy_units = Units([_enemy(bot, UnitTypeId.MARINE, 5)], bot)  # minor threat
+    _run_attack(bot)
+    assert bot._raid_tags == {unit.tag for unit in stalkers}
+    for unit in stalkers:
+        unit.attack.assert_not_called()
+
+    bot.enemy_units = Units([_enemy(bot, UnitTypeId.ZEALOT, 5 + n) for n in range(5)], bot)
+    _run_attack(bot)
+    assert not bot._raid_tags
+    for unit in stalkers:
+        unit.attack.assert_called_once_with(Point2((19, 0)))
+
+
+def test_v5_attack_flag_parses_and_refuses_other_bots(monkeypatch):
+    from scripts import run_local
+
+    monkeypatch.setattr(run_local, "run_game", Mock(return_value="Victory"))
+    monkeypatch.setattr(run_local.maps, "get", Mock(return_value="map"))
+
+    run_local.main(["--bot", "v5", "--v5-attack", "pincer"])
+    assert run_local.run_game.call_args.args[1][0].ai.ATTACK_PATHS == "pincer"
+    run_local.main(["--bot", "v5"])
+    assert run_local.run_game.call_args.args[1][0].ai.ATTACK_PATHS == "direct"
+    assert ProtossV5.ATTACK_PATHS == "direct"
+    with pytest.raises(SystemExit):
+        run_local.main(["--bot", "v4", "--v5-attack", "rotate"])
+    with pytest.raises(SystemExit):
+        run_local.main(["--bot", "v5", "--v5-attack", "bogus"])
