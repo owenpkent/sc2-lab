@@ -415,7 +415,7 @@ Core came at 1:51 to 1:53 (1:30 to 1:36 without) and the first Zealot or Stalker
 63, 69, 72), main at 6:47, 6:47 and 5:58, and the games ended at 7:32, 7:32 and 7:24: the first enemy
 army unit reached a Nexus at 3:33, and these were the three shortest games of the batch. Games 63 and
 69 are identical in every column: no third Nexus was started in game 69 (Probes peaked at 39 at
-4:07 with the natural complete, then fell to 21 by 5:00 while the natural was attacked and lost at
+4:08.9 with the natural complete, then fell to 21 by 5:00 while the natural was attacked and lost at
 4:19; see below). `third` placed a third Nexus in 5 of the 9 games that used it (games 65, 68, 70, 71
 and 73), at 5:50 without `natural` and at 4:26 to 4:46 with it. Four of them completed it (5:36 to
 7:00), and Probes passed 44 in games 65, 68, 70 and 71 (peaks 60, 60, 55 and 60). In game 73 the
