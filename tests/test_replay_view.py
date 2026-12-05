@@ -358,3 +358,71 @@ def test_header_without_winner_gives_no_metadata_result():
     # so render reports the observed Defeat, not a conflict with a phantom Victory
     meta = {"result": ex.metadata_result(no_result)}
     assert rr.resolve_result(meta, {"observed_result": "Defeat"}, True) == ("Defeat", None)
+
+
+def _pi(player_id, **fields):
+    from s2clientprotocol import sc2api_pb2 as sc_pb
+
+    pi = sc_pb.ResponseReplayInfo().player_info.add()
+    pi.player_info.player_id = player_id
+    for k, v in fields.items():
+        setattr(pi.player_info, k, v)
+    return pi
+
+
+def test_player_meta_unset_enums_are_none():
+    from s2clientprotocol import sc2api_pb2 as sc_pb
+
+    unset = ex.player_meta(_pi(1))
+    # proto2 trap: unset type reads Participant, difficulty VeryEasy, ai_build RandomBuild
+    assert unset["type"] is None and unset["difficulty"] is None and unset["ai_build"] is None
+    assert unset["name"] is None
+    ai = ex.player_meta(_pi(2, type=sc_pb.Computer, difficulty=sc_pb.MediumHard, ai_build=sc_pb.Rush,
+                            player_name="Computer"))
+    assert ai["type"] == "Computer" and ai["difficulty"] == "MediumHard" and ai["ai_build"] == "Rush"
+    assert ai["name"] == "Computer" and ai["id"] == 2
+    bot = ex.player_meta(_pi(1, type=sc_pb.Participant))
+    assert bot["type"] == "Participant" and bot["difficulty"] is None
+
+
+def _score_obs(loop=100):
+    return types.SimpleNamespace(
+        game_loop=loop,
+        player_common=types.SimpleNamespace(minerals=1, vespene=2, food_used=3, food_cap=4, food_workers=5,
+                                            food_army=6, army_count=7, idle_worker_count=8),
+        score=types.SimpleNamespace(score_details=types.SimpleNamespace(
+            collection_rate_minerals=9, collection_rate_vespene=10,
+            lost_minerals=types.SimpleNamespace(army=300), lost_vespene=types.SimpleNamespace(army=125))),
+        raw_data=types.SimpleNamespace(units=[_unit(1, 1.5, 1.5)], map_state=types.SimpleNamespace(
+            visibility=_Img(4, 4, [2] * 16))))
+
+
+def test_lost_army_value_and_stats_only_frames():
+    full = ex.frame_record(_score_obs(), set())
+    assert full["stats"]["lost_army_value"] == 425 and len(full["units"]) == 1
+    assert full["stats"]["collection_rate_minerals"] == 9  # existing fields kept
+    lean = ex.frame_record(_score_obs(), set(), stats_only=True)
+    assert lean["units"] == [] and lean["stats"] == full["stats"]
+
+
+def test_capture_stats_only_writes_no_units(monkeypatch):
+    pytest.importorskip("s2clientprotocol")
+    seen = []
+    monkeypatch.setattr(ex, "frame_record", lambda obs, st, **kw: seen.append(kw) or
+                        {"type": "frame", "loop": obs.game_loop})
+    import io
+
+    asyncio.run(ex.capture(_FakeServer([_FakeResp(0, False), object(), _FakeResp(ex.TERMINAL_LOOP, True)]),
+                           io.StringIO(), 11, set(), 4480, 1, True))
+    assert seen == [{"stats_only": True}]
+
+
+def test_extract_cli_has_stats_only_flag():
+    import sys
+
+    old = sys.argv
+    sys.argv = ["extract.py", "/nonexistent.SC2Replay", "o.jsonl", "--stats-only", "--player-id", "2"]
+    try:
+        assert ex.main() == 2  # abstains on the missing replay, after accepting the flag
+    finally:
+        sys.argv = old

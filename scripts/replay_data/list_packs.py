@@ -16,6 +16,7 @@ written as https.
 
 import os
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -128,9 +129,14 @@ def main(argv):
     if incomplete:
         print(f"INCOMPLETE: {incomplete} failed page(s) or pack(s); {out} not written")
         return 1
-    tmp = out.with_name(out.name + ".tmp")
-    tmp.write_text("\n".join(rows) + "\n", encoding="utf-8")
-    os.replace(tmp, out)
+    fd, name = tempfile.mkstemp(prefix=out.name + ".", suffix=".partial", dir=out.parent)
+    tmp = Path(name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write("\n".join(rows) + "\n")
+        os.replace(tmp, out)
+    finally:
+        tmp.unlink(missing_ok=True)
     return 0
 
 
