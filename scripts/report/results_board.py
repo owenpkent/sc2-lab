@@ -2,7 +2,7 @@
 
 Usage: uv run python scripts/report/results_board.py --benchmark-csv <pvt_timings.csv> [--out FILE]
 
-Reads experiments/LEARNINGS.md (finding 1), notes/plans/bot_v5_devgames.md (two 2026-12-04
+Reads experiments/LEARNINGS.md (finding 1), the A1 full summary (per-map splits), notes/plans/bot_v5_devgames.md (two 2026-12-04
 sections) and the human benchmark CSV. No numbers are hardcoded. The benchmark rule matches
 summarize_pvt_batch.py: status ok, observed race Protoss, median and inclusive quartiles.
 """
@@ -18,6 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LEARNINGS = ROOT / "experiments" / "LEARNINGS.md"
+A1_SUMMARY = ROOT / "experiments" / "a" / "_evidence" / "a1_full_summary.txt"
 DEVLOG = ROOT / "notes" / "plans" / "bot_v5_devgames.md"
 DEFAULT_OUT = ROOT / "notes" / "figures" / "results_board_2026-12-04.png"
 
@@ -44,19 +45,26 @@ def parse_learnings(text: str) -> tuple[dict[int, tuple[int, int, float, float]]
     return out, int(bar.group(1)) if bar else 32
 
 
-def parse_map_split(text: str) -> dict[int, list[tuple[str, int, int, float, float]]]:
-    """Finding 1 per-map splits: {level: [(map, wins, games, lo, hi), ...]}, as stated in the text."""
-    start = text.index("### 1.")
-    m = re.search(r"\n### \d+\.", text[start + 5:])
-    body = text[start: start + 5 + m.start()] if m else text[start:]
-    body = re.sub(r"\s+", " ", body)
-    item = r"\w+ \d+/\d+ \[[\d.]+, [\d.]+\]"
+def parse_map_split(text: str) -> tuple[dict[int, list[tuple[str, int, int, float, float]]], set[int]]:
+    """Per-map splits from the A1 full summary: ({level: [(map, wins, games, lo, hi), ...]}, map-dependent levels).
+
+    Reads lines like `level 4: pooled 35/50 [..]; Simple64 12/25 [..]; AcropolisLE 23/25 [..]; MAP-DEPENDENT`.
+    AcropolisLE is listed first, whatever the source order. The flag is the source's own marker.
+    """
+    item = r"(\w+) (\d+)/(\d+) \[([\d.]+), ([\d.]+)\]"
     out: dict[int, list[tuple[str, int, int, float, float]]] = {}
-    for lv, grp in re.findall(rf"level (\d)\b[^()]*?\(({item}(?:, {item})+)\)", body):
-        out.setdefault(int(lv), [
-            (name, int(w), int(n), float(lo), float(hi))
-            for name, w, n, lo, hi in re.findall(r"(\w+) (\d+)/(\d+) \[([\d.]+), ([\d.]+)\]", grp)])
-    return out
+    dep: set[int] = set()
+    for line in text.splitlines():
+        m = re.match(r"level (\d): pooled \d+/\d+ \[[\d.]+, [\d.]+\]; (.*)$", line.strip())
+        if not m:
+            continue
+        maps = [(nm, int(w), int(n), float(lo), float(hi)) for nm, w, n, lo, hi in re.findall(item, m.group(2))]
+        if not maps:
+            continue
+        out.setdefault(int(m.group(1)), sorted(maps, key=lambda t: t[0] != "AcropolisLE"))
+        if "MAP-DEPENDENT" in m.group(2):
+            dep.add(int(m.group(1)))
+    return out, dep
 
 
 def mmss_to_s(t: str) -> float | None:
@@ -119,31 +127,38 @@ def quartiles(vals: list[float]) -> tuple[float, float, float]:
     return q[0], statistics.median(vals), q[2]
 
 
-def human_stats(csv_path: Path) -> dict[str, dict[str, tuple[float, float, float, int]]]:
-    """Benchmark quartiles per stratum and metric. Raises ValueError if not the timings format."""
+def read_benchmark(csv_path: Path) -> list[dict]:
+    """Read the CSV once into memory. Raises ValueError if not the timings format."""
     with csv_path.open(newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         missing = [c for c in BENCH_COLUMNS if c not in (reader.fieldnames or [])]
         if missing:
             raise ValueError(f"{csv_path.name} is not the PvT timings format, missing columns: {', '.join(missing)}")
-        rows = list(reader)
+        return list(reader)
+
+
+def _usable(r: dict, s: str) -> bool:
+    return r["stratum"] == s and r["status"] == "ok" and r.get("observed_race") == "Protoss"
+
+
+def human_stats(rows: list[dict], name: str = "benchmark CSV") -> dict[str, dict[str, tuple[float, float, float, int]]]:
+    """Benchmark quartiles per stratum and metric, from rows already read."""
     out: dict[str, dict] = {}
     for s in ("A", "B"):
-        ok = [r for r in rows if r["stratum"] == s and r["status"] == "ok"
-              and r.get("observed_race") == "Protoss"]
+        ok = [r for r in rows if _usable(r, s)]
         out[s] = {}
         for k in BENCH_KEYS:
             try:
                 v = [float(r[k]) for r in ok if (r.get(k) or "").strip() != ""]
             except ValueError as e:
-                raise ValueError(f"{csv_path.name} column {k} has a non-numeric value: {e}") from e
+                raise ValueError(f"{name} column {k} has a non-numeric value: {e}") from e
             out[s][k] = (*quartiles(v), len(v))
     return out
 
 
-def csv_row_count(csv_path: Path) -> int:
-    with csv_path.open(newline="", encoding="utf-8") as f:
-        return sum(1 for _ in csv.DictReader(f))
+def rows_used(rows: list[dict]) -> int:
+    """Rows that enter a stratum (status ok, observed Protoss, stratum A or B)."""
+    return sum(_usable(r, "A") or _usable(r, "B") for r in rows)
 
 
 def v5_stats(games: dict[int, dict], natural: bool) -> dict[str, tuple[float, float, float, int]]:
@@ -166,8 +181,9 @@ def wilson_center(w: int, n: int) -> float:
     return w / n
 
 
-def draw(learn, bar, games, human, v5off, v5on, out: Path, split=None, bench_label="benchmark CSV") -> None:
+def draw(learn, bar, games, human, v5off, v5on, out: Path, split=None, bench_label="benchmark CSV", map_dep=None) -> None:
     split = split or {}
+    map_dep = map_dep or set()
     import random
 
     import matplotlib
@@ -206,31 +222,36 @@ def draw(learn, bar, games, human, v5off, v5on, out: Path, split=None, bench_lab
         col = ACCENT if w >= bar else LOSS
         ax.vlines(i, lo, hi, color=col, lw=5, zorder=3)
         ax.plot([i], [w / n], "o", ms=14, color=col, mec=BG, mew=2, zorder=4)
-        if i in split:
-            # pooled label above the interval, per-map markers offset left and right
-            ax.text(i, hi + 0.025, f"{w}/{n}", color=INK, fontsize=15, fontweight="bold",
-                    ha="center", va="bottom")
-            k = len(split[i])
-            for si, (mname, mw, mn, mlo, mhi) in enumerate(split[i]):
-                x = i + (-0.32 if si == 0 else 0.32) if k == 2 else i + (si - (k - 1) / 2) * 0.3
-                mcol = ACCENT if mw / mn >= bar / n else LOSS
-                ax.vlines(x, mlo, mhi, color=mcol, lw=3, alpha=0.8, zorder=3)
-                ax.plot([x], [mw / mn], "D", ms=8, color=mcol, mec=BG, mew=1.5, zorder=4)
-                left = si == 0
-                # Acropolis label above its interval, Simple64 below: clear of neighbours
-                ax.text(x, mhi + 0.015 if left else mlo - 0.015,
-                        f"{mname.replace('LE', '')}\n{mw}/{mn}", color=MUTED, fontsize=12,
-                        ha="center", va="bottom" if left else "top")
-        else:
-            ax.text(i + 0.13, w / n, f"{w}/{n}", color=INK, fontsize=15, fontweight="bold", va="center")
+        # pooled label above the interval; the per-map numbers sit in two rows at the top
+        ax.text(i, hi + 0.025, f"{w}/{n}", color=INK, fontsize=15, fontweight="bold",
+                ha="center", va="bottom", zorder=6, bbox={"fc": PANEL, "ec": "none", "pad": 1.5})
+    # per-map split at every level: thin line per map, small marker with its Wilson interval
+    for si, (row_y, mname) in enumerate(((1.26, "AcropolisLE"), (1.17, "Simple64"))):
+        xs, ys = [], []
+        for i in lv:
+            part = {m[0]: m for m in split.get(i, [])}.get(mname)
+            if part is None:
+                continue
+            _, mw, mn, mlo, mhi = part
+            x = i + (-0.2 if si == 0 else 0.2)
+            mcol = ACCENT if mw / mn >= bar / n else LOSS
+            ax.vlines(x, mlo, mhi, color=mcol, lw=2.5, alpha=0.8, zorder=3)
+            ax.plot([x], [mw / mn], "D" if si == 0 else "s", ms=7, color=mcol, mec=BG, mew=1.2, zorder=4)
+            ax.text(i, row_y, f"{mw}/{mn}", color=MUTED, fontsize=13, ha="center", va="center")
+            xs.append(x)
+            ys.append(mw / mn)
+        if xs:
+            ax.plot(xs, ys, color=AXIS, lw=1, ls="-" if si == 0 else ":", zorder=2)
+            ax.text(0.32, row_y, mname.replace("LE", ""), color=MUTED, fontsize=13, ha="right", va="center")
     ax.axhline(bar / games_per, color=WARN, ls="--", lw=2.5, zorder=2)
     ax.text(7.55, bar / games_per + 0.025, f"bar {bar}/{games_per}", color=WARN, fontsize=14,
             ha="right", va="bottom")
     ax.set_xticks(lv, [f"{i}\n{LEVELS[i]}" for i in lv])
-    ax.set_xlim(0.5, 7.6)
-    ax.set_ylim(0, 1.16 if split else 1.08)
+    ax.set_xlim(-0.55, 7.6)
+    ax.set_ylim(0, 1.32 if split else 1.08)
+    ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
     ax.set_ylabel("win rate", fontsize=14)
-    note = "".join(f"; map-dependent at level {i}" for i in sorted(split))
+    note = "; map split per level" + "".join(f", map-dependent at level {i}" for i in sorted(map_dep))
     title(gs[0, 0], "Banked: v4 vs built-in Terran (A1)", f"{games_per} games per level, 95% Wilson{note}")
 
     # ---- panel 2 (top right): grid
@@ -382,14 +403,22 @@ def main() -> int:
         print("abstain: expected games 37 to 73 in the development log", file=sys.stderr)
         return 2
     try:
-        human = human_stats(a.benchmark_csv)
-        rows = csv_row_count(a.benchmark_csv)
+        rows = read_benchmark(a.benchmark_csv)
+        human = human_stats(rows, a.benchmark_csv.name)
     except (ValueError, UnicodeDecodeError, csv.Error) as e:
         print(f"abstain: {e}", file=sys.stderr)
         return 2
+    try:
+        split, map_dep = parse_map_split(A1_SUMMARY.read_text(encoding="utf-8"))
+    except OSError as e:
+        print(f"abstain: A1 summary not readable: {e}", file=sys.stderr)
+        return 2
+    if sorted(split) != sorted(learn):
+        print(f"abstain: A1 summary map splits cover levels {sorted(split)}, finding 1 has {sorted(learn)}", file=sys.stderr)
+        return 2
     draw(learn, bar, games, human, v5_stats(games, False), v5_stats(games, True), a.out,
-         split=parse_map_split(LEARNINGS.read_text(encoding="utf-8")),
-         bench_label=f"{a.benchmark_csv.name} ({rows} rows)")
+         split=split, map_dep=map_dep,
+         bench_label=f"{a.benchmark_csv.name} ({len(rows)} rows read, {rows_used(rows)} used)")
     print(f"wrote {a.out}")
     return 0
 
