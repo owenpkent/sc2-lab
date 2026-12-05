@@ -94,15 +94,15 @@
    "source": "semanticscholar",
    "query": "Grandmaster level in StarCraft II using multi-agent reinforcement learning",
    "max_docs": 3,
-   "error": "429 Client Error:  for url: https://api.semanticscholar.org/graph/v1/paper/search?query=Grandmaster+level+in+StarCraft+II+using+multi-agent+reinforcement+learning&limit=3&fields=title%2Cabstract%2Cyear%2CexternalIds%2Cvenue%2CpublicationTypes%2Cauthors"
+   "found": 3,
+   "stored": 2,
+   "new": 2
   },
   {
    "source": "semanticscholar",
    "query": "online adaptation StarCraft bots competition opponent strategy",
    "max_docs": 6,
-   "found": 6,
-   "stored": 1,
-   "new": 1
+   "error": "429 Client Error:  for url: https://api.semanticscholar.org/graph/v1/paper/search?query=online+adaptation+StarCraft+bots+competition+opponent+strategy&limit=6&fields=title%2Cabstract%2Cyear%2CexternalIds%2Cvenue%2CpublicationTypes%2Cauthors"
   },
   {
    "source": "arxiv",
@@ -110,7 +110,7 @@
    "max_docs": 6,
    "found": 2,
    "stored": 2,
-   "new": 1
+   "new": 0
   },
   {
    "source": "arxiv",
@@ -126,7 +126,7 @@
    "max_docs": 4,
    "found": 4,
    "stored": 4,
-   "new": 4
+   "new": 0
   },
   {
    "source": "arxiv",
@@ -134,7 +134,7 @@
    "max_docs": 3,
    "found": 3,
    "stored": 3,
-   "new": 3
+   "new": 0
   },
   {
    "source": "arxiv",
@@ -143,26 +143,69 @@
    "found": 0,
    "stored": 0,
    "new": 0
+  },
+  {
+   "source": "openalex",
+   "query": "StarCraft Multi-Agent Challenge benchmark SMAC",
+   "max_docs": 8,
+   "found": 8,
+   "stored": 8,
+   "new": 6
+  },
+  {
+   "source": "openalex",
+   "query": "JaxMARL multi-agent reinforcement learning environments JAX",
+   "max_docs": 6,
+   "found": 6,
+   "stored": 6,
+   "new": 3
+  },
+  {
+   "source": "crossref",
+   "query": "The StarCraft Multi-Agent Challenge",
+   "max_docs": 4,
+   "found": 4,
+   "stored": 4,
+   "new": 3
+  },
+  {
+   "source": "semanticscholar",
+   "query": "StarCraft Multi-Agent Challenge SMAC SMACv2 benchmark",
+   "max_docs": 8,
+   "error": "429 Client Error:  for url: https://api.semanticscholar.org/graph/v1/paper/search?query=StarCraft+Multi-Agent+Challenge+SMAC+SMACv2+benchmark&limit=8&fields=title%2Cabstract%2Cyear%2CexternalIds%2Cvenue%2CpublicationTypes%2Cauthors"
+  },
+  {
+   "source": "semanticscholar",
+   "query": "SMAX JaxMARL multi-agent environments JAX",
+   "max_docs": 6,
+   "found": 6,
+   "stored": 5,
+   "new": 3
   }
  ],
- "found": 40,
- "new": 9,
- "duplicates": 26,
- "excluded_no_text": 5,
+ "found": 61,
+ "new": 17,
+ "duplicates": 42,
+ "excluded_no_text": 2,
  "complete": true,
- "docs_total": 38,
- "fulltext": 13,
- "abstract_only": 24,
+ "docs_total": 56,
+ "fulltext": 16,
+ "abstract_only": 38,
  "docs": {
+  "arxiv:2511.02136": {
+   "tier": "book",
+   "kind": "abstract",
+   "sha256": "c759d83cc320ebd0bc3b14b0863e5dd69e376dafea80dc80c0a1212b1e6cf927"
+  },
+  "arxiv:2606.04202": {
+   "tier": "preprint",
+   "kind": "abstract",
+   "sha256": "6d157f6d27c8cb843e4b9f84c5fa892f5db9621d761c9302de931724bd102893"
+  },
   "arxiv:2606.30092": {
    "tier": "preprint",
    "kind": "abstract",
    "sha256": "7cedd18ddab9c399d97ec487588600b51584a9acea1ca568df9b0cda53e08c7f"
-  },
-  "arxiv:2610.28907": {
-   "tier": "preprint",
-   "kind": "abstract",
-   "sha256": "91ebbb5fc7bb74ef2c06b253c75d4a03ed7e503de5e67ccd08e1df298635b27a"
   },
   "arxiv:2502.07635": {
    "tier": "preprint",
@@ -173,6 +216,11 @@
    "tier": "preprint",
    "kind": "abstract",
    "sha256": "eae2c8eea843e7a91f10a5208f26c2f0456832b94d7c5d4a19665808cdbae768"
+  },
+  "arxiv:2506.14990": {
+   "tier": "preprint",
+   "kind": "abstract",
+   "sha256": "75c73d60dfeee6f0b0664a03365a0e35d45328911b6c2e6ec86fd74bde585af2"
   },
   "arxiv:2507.18059": {
    "tier": "preprint",
@@ -194,15 +242,20 @@
    "kind": "abstract",
    "sha256": "722a4382369df6ce69dd9909dcc208e01e4c72f0e4ca688cb8e97cbbe2629d94"
   },
-  "arxiv:2511.02136": {
+  "arxiv:2512.16444": {
    "tier": "preprint",
    "kind": "abstract",
-   "sha256": "c759d83cc320ebd0bc3b14b0863e5dd69e376dafea80dc80c0a1212b1e6cf927"
+   "sha256": "cdb229d738fedb47859f83cc40969c5e478c3a3bb2214b80509aaffcf421789b"
   },
   "arxiv:2404.05169": {
    "tier": "preprint",
    "kind": "abstract",
    "sha256": "9060fbbe2e91fbf69a194aa58f55254cc1a8cd7ee3a4755d92aa6249ace5a741"
+  },
+  "openalex:W7111231663": {
+   "tier": "preprint",
+   "kind": "abstract",
+   "sha256": "73c47d45de944d80daa77c9c0e4c91701663ec3920b1a2a3e79fd88cfc515847"
   },
   "arxiv:2305.17352": {
    "tier": "preprint",
@@ -223,11 +276,6 @@
    "tier": "preprint",
    "kind": "abstract",
    "sha256": "56a3988d957f9a518af1f254b9d7a49e3eaf0d4fa8002329e6e66d2ab385e5d4"
-  },
-  "arxiv:2311.10090": {
-   "tier": "preprint",
-   "kind": "fulltext",
-   "sha256": "efd7ed27c22a0d87ede1f64f0535fd067b8ddbf7204871b56b170925bed67587"
   },
   "arxiv:2312.11865": {
    "tier": "preprint",
@@ -259,6 +307,11 @@
    "kind": "abstract",
    "sha256": "e0d729e4ad0d30517922f19e40b6c4ef22dd7105a26c08c5d6637615494545ac"
   },
+  "arxiv:2212.07489": {
+   "tier": "preprint",
+   "kind": "abstract",
+   "sha256": "24147d3af4a0dfb2effc9bfeccb8da3f88fd89068671f51f53cd406d431f2244"
+  },
   "arxiv:2103.01955": {
    "tier": "preprint",
    "kind": "fulltext",
@@ -269,10 +322,20 @@
    "kind": "abstract",
    "sha256": "71184b66256b652de764428331552018c624e8a40df663692e96fca90c78cfed"
   },
+  "arxiv:2107.01460": {
+   "tier": "preprint",
+   "kind": "abstract",
+   "sha256": "006f0aaf765640b0246f5dec8f35184c801c14c44d721159e1d4e274c4420c34"
+  },
   "arxiv:2110.13484": {
    "tier": "preprint",
    "kind": "abstract",
    "sha256": "aa6d204a267423611f9e1c1ac1cc79ec1f039fd842f42e5d218320b92ddc02ae"
+  },
+  "arxiv:2003.08839": {
+   "tier": "preprint",
+   "kind": "abstract",
+   "sha256": "4f921bfa6b96745f9359749762622ae95e25657d7cc52c364addbe48e2ec97d2"
   },
   "arxiv:2006.08659": {
    "tier": "preprint",
@@ -289,15 +352,10 @@
    "kind": "fulltext",
    "sha256": "36bd275cb38b9400eaab2b426e0637ba07f791db7f4ca2178d3865b296bad793"
   },
-  "arxiv:1902.04043": {
-   "tier": "preprint",
-   "kind": "fulltext",
-   "sha256": "34d2a2387d42c6fe181be020901488238b55c94d4cebc49b9f3451846e8fd996"
-  },
   "arxiv:1906.04737": {
    "tier": "preprint",
-   "kind": "abstract",
-   "sha256": "fbd7e3827cb0996b062a5eba225a1fc16e7d92133d0be8d7089acc7b0b502b8b"
+   "kind": "fulltext",
+   "sha256": "0a9d7447ef072dd097f7893fe2f58b4042552572ebedbbab6fd6c959a0bb86ae"
   },
   "arxiv:1910.03058": {
    "tier": "preprint",
@@ -334,15 +392,85 @@
    "kind": "fulltext",
    "sha256": "5736854e8aa0df80bf9c1ab15f9f67cb5f168c976f8a518daccb993938877d15"
   },
+  "arxiv:1707.09183": {
+   "tier": "preprint",
+   "kind": "fulltext",
+   "sha256": "318f596c2c68f55a714e38a2e5329f28e1ae21041da1565bd22755b158da98dc"
+  },
+  "arxiv:2610.28907": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "91ebbb5fc7bb74ef2c06b253c75d4a03ed7e503de5e67ccd08e1df298635b27a"
+  },
+  "s2:14f2b5774d103346e39222de812a9920439a5166": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "6585ed6078ea1c7b06ccb8eeabe279c9b293d907a2ec868f0108fd2a8e106a35"
+  },
   "s2:2be8cac5f4df6e385958dcece8fa17d8c3c07730": {
    "tier": "primary",
    "kind": "abstract",
    "sha256": "357a325fb8a6a19f5a3a91b791d9247267862c0cafbba0b4df08e508e5a37ea9"
   },
-  "doi:10.1038/s41586-019-1724-z": {
+  "arxiv:2503.14576": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "270e80f9b7a49439f8dae45852dc62f0c95219e61254b1615fb311bdafb13681"
+  },
+  "arxiv:2504.12714": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "5f0e8ea3e6f0f3fa4f6248839d31541d140907261ceb75924fb0dd40602e5299"
+  },
+  "arxiv:2507.20143": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "e64fe456849710dfce860a0a5d56f472d70ddfcc0bf4b79494c9307a18471c3b"
+  },
+  "doi:10.1051/itmconf/20257801013": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "57e54033fead2be8092eb0071afcbf3e18f01e88ec61e384a7fe5667c42d9a35"
+  },
+  "doi:10.1109/esci63694.2025.10987974": {
    "tier": "primary",
    "kind": "metadata",
-   "sha256": "1b5180e13a13b8dbe8e295d152464e5ae6b8f115f9a082798ac440236f282cb5"
+   "sha256": "61018cf2c6cd35692d0ff672adf21bd75f9d45a1127ab0c3a678d04ecbf94a37"
+  },
+  "openalex:W4416232578": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "c759d83cc320ebd0bc3b14b0863e5dd69e376dafea80dc80c0a1212b1e6cf927"
+  },
+  "arxiv:2306.09884": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "828def51c8a392a12ab4db39753fca10d53133942a2b8cac760da1123e46826a"
+  },
+  "arxiv:2207.02007": {
+   "tier": "primary",
+   "kind": "abstract",
+   "sha256": "ea647aa958a3f6bd9059a9b4a5986978185c46b34c7fe08df90dc35748431030"
+  },
+  "arxiv:2311.10090": {
+   "tier": "primary",
+   "kind": "fulltext",
+   "sha256": "efd7ed27c22a0d87ede1f64f0535fd067b8ddbf7204871b56b170925bed67587"
+  },
+  "arxiv:1902.04043": {
+   "tier": "primary",
+   "kind": "fulltext",
+   "sha256": "34d2a2387d42c6fe181be020901488238b55c94d4cebc49b9f3451846e8fd996"
+  },
+  "doi:10.1038/s41586-019-1724-z": {
+   "tier": "primary",
+   "kind": "fulltext",
+   "sha256": "0064c2d8c2848a5328cf9578e07ee897da86a154bcb03a5571ff7b44b5890e61"
+  },
+  "doi:10.65109/elyz1330": {
+   "tier": "primary",
+   "kind": "metadata",
+   "sha256": "8a26f63a772a0a6a9dc6b9307b6f322577abbfec2bf29ef6c994ceab7e5e3734"
   }
  }
 }

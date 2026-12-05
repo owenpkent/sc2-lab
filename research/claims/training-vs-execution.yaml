@@ -1,8 +1,9 @@
 slug: training-vs-execution
 open_questions:
-- 'Whether AlphaStar (Vinyals 2019) kept its parameters fixed during its evaluation games: the Nature
-  paper is cached as metadata only (doi:10.1038/s41586-019-1724-z), so no claim about its evaluation protocol
-  is made. The supplementary pseudocode and full text need Owen-approved local files.'
+- 'Whether AlphaStar (Vinyals 2019) updated its parameters within a game or between its Battle.net games:
+  the cached Nature text (doi:10.1038/s41586-019-1724-z) states the three evaluation snapshots and the
+  blind, anonymous conditions (claims c32 and c33), but no passage read states that the weights were frozen
+  during those games.'
 - 'Whether TStarBot-X (Han 2020) kept its parameters fixed in its matches against Master and Grandmaster
   players: the cached text says league training had run for a stated number of days when each human played,
   but no cached passage states that the agent stopped learning during those games.'
@@ -10,9 +11,11 @@ open_questions:
   (in-game online learning), or an in-context or test-time adaptation method for StarCraft II agents.
   The arXiv seed for online learning in StarCraft returned nothing and the arXiv seed for in-context StarCraft
   returned only off-topic papers.
-- Semantic Scholar answered HTTP 429 to the AlphaStar seed, and its adaptation seed returned one off-topic
-  paper, so bot-ladder or competition adaptation (for example between-game strategy selection in AIIDE,
-  SSCAIT or AI Arena bots) is unsourced beyond Gehring 2018.
+- On the first fetch Semantic Scholar answered HTTP 429 to the AlphaStar seed, and its adaptation seed
+  returned 6 records (the re-fetch of the same day hit a persistent 429 on it), of which 1 was retained
+  (the other 5 lacked a title or abstract and were not stored, so could not be screened) and that one
+  was off-topic, so bot-ladder or competition adaptation (for example between-game strategy selection
+  in AIIDE, SSCAIT or AI Arena bots) is unsourced beyond Gehring 2018.
 - The text of Gehring 2018 says players can adapt between matches in series of 25 games during training;
   whether competition rules (the paper cites a competition rules page) permit between-game adaptation
   is not stated in the quoted passages.
@@ -543,3 +546,37 @@ claims:
     tier: ok
   verified: true
   entailed_for: 98f5e1c0439a49fd
+- id: c32
+  section: StarCraft II agents at evaluation time
+  claim: Vinyals 2019 evaluated the three main AlphaStar agents (Terran, Protoss and Zerg, using the unconditional
+    policy) on the Battle.net online matchmaking system at three snapshots during training - after supervised
+    training only, after 27 days of league training, and after 44 days of league training.
+  doc_id: doi:10.1038/s41586-019-1724-z
+  quote: 'We evaluated the three main Terran, Protoss and Zerg AlphaStar agents using the unconditional
+    policy on the official online matchmaking system Battle.net. Each agent was assessed at three different
+    snapshots during training: after supervised training only (AlphaStar Supervised), after 27 days of
+    League training (AlphaStar Mid), and after 44 days of league training (AlphaStar Final).'
+  entailed: unchecked
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true
+- id: c33
+  section: StarCraft II agents at evaluation time
+  claim: Vinyals 2019 played AlphaStar on Battle.net under blind conditions with an anonymous account,
+    chosen to estimate its strength under approximately stationary conditions, and state that these conditions
+    do not directly measure its susceptibility to exploitation under repeated play.
+  doc_id: doi:10.1038/s41586-019-1724-z
+  quote: 'Matches were played under blind conditions: AlphaStar was not provided with the opponent''s
+    identity, and played under an anonymous account. These conditions were selected to estimate AlphaStar''s
+    strength under approximately stationary conditions, but do not directly measure AlphaStar''s susceptibility
+    to exploitation under repeated play.'
+  entailed: unchecked
+  checks:
+    doc: ok
+    quote: ok
+    doi: ok
+    tier: ok
+  verified: true

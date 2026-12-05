@@ -37,7 +37,7 @@
  "arxiv:1902.04043": {
   "sha256": "34d2a2387d42c6fe181be020901488238b55c94d4cebc49b9f3451846e8fd996",
   "text_kind": "fulltext",
-  "tier": "preprint",
+  "tier": "primary",
   "fetched_at": "2026-12-04T22:26:12+00:00",
   "url": "https://arxiv.org/abs/1902.04043v5"
  },
@@ -86,8 +86,15 @@
  "arxiv:2311.10090": {
   "sha256": "efd7ed27c22a0d87ede1f64f0535fd067b8ddbf7204871b56b170925bed67587",
   "text_kind": "fulltext",
-  "tier": "preprint",
+  "tier": "primary",
   "fetched_at": "2026-12-04T22:26:15+00:00",
   "url": "https://arxiv.org/abs/2311.10090v6"
+ },
+ "doi:10.1038/s41586-019-1724-z": {
+  "sha256": "0064c2d8c2848a5328cf9578e07ee897da86a154bcb03a5571ff7b44b5890e61",
+  "text_kind": "fulltext",
+  "tier": "primary",
+  "fetched_at": "2026-12-01T03:56:10+00:00",
+  "url": "https://doi.org/10.1038/s41586-019-1724-z"
  }
 }

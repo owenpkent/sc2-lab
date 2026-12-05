@@ -82,3 +82,19 @@ seeds:
   - source: arxiv
     query: all:"adaptive" AND all:"StarCraft" AND all:"bot" AND all:"opponent"
     max_docs: 5
+  # Amendment 2026-12-04 (PR 18 review): venue seeds so SMAC and JaxMARL are matched to their venues, as in smac-testbeds.
+  - source: openalex
+    query: StarCraft Multi-Agent Challenge benchmark SMAC
+    max_docs: 8
+  - source: openalex
+    query: JaxMARL multi-agent reinforcement learning environments JAX
+    max_docs: 6
+  - source: crossref
+    query: The StarCraft Multi-Agent Challenge
+    max_docs: 4
+  - source: semanticscholar
+    query: StarCraft Multi-Agent Challenge SMAC SMACv2 benchmark
+    max_docs: 8
+  - source: semanticscholar
+    query: SMAX JaxMARL multi-agent environments JAX
+    max_docs: 6

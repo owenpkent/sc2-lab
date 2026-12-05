@@ -130,9 +130,11 @@ Semantic Scholar answered 429 on the AlphaStar seed. 31 claims; 5 failed entailm
 (16 per cent), each a subject or setting just outside the quote. The orchestrator sent two
 borderline passes back too (a paradigm described as background, claimed as "defined"). All seven
 were repaired by widening or narrowing; the re-check passed all seven and agreed with three
-audited first-pass verdicts. 31 claims render. The online-adaptation side is thin: no cached
-source reports in-game learning by a StarCraft bot, and the AlphaStar Nature paper is cached as
+audited first-pass verdicts. 31 claims rendered at first. The online-adaptation side is thin: no cached
+source reports in-game learning by a StarCraft bot, and the AlphaStar Nature paper was first cached as
 metadata only.
+
+**training-vs-execution, review round (2026-12-04).** A review of pull request 18 found the AlphaStar full text already in the project (same DOI, same sha256 as the alphastar-league pin), SMAC and JaxMARL tagged preprint where `smac-testbeds` records them as primary, and an adaptation search count given as one paper when the fetcher returned 6 records and stored 1. The Nature text was taken from the project's existing cache (hash checked against the pin), two claims were added on its evaluation snapshots, and five venue seeds (OpenAlex, Crossref, Semantic Scholar) lifted both papers to primary. Entailment of the two new claims is pending a separate checker.
 
 ## Tiers
 
