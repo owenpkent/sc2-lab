@@ -676,6 +676,7 @@ def test_full_stops_before_training_when_the_2s3z_control_failed(tmp_path, monke
     monkeypatch.setattr(H, "run_with_restarts", fake_run)
     monkeypatch.setattr(H, "PILOT_FILE", tmp_path / "pilot.txt")
     monkeypatch.setattr(H, "RESULTS_CSV", tmp_path / "results.csv")
+    monkeypatch.setattr(H, "RESTART_LOG", tmp_path / "restart.txt")
     assert H.full(ARGS) == 3
     out = capsys.readouterr().out
     assert "2s3z" in out and "no training run is started" in out
@@ -884,9 +885,93 @@ def test_nan_after_every_attempt_is_kept_as_nan_with_max_restarts(monkeypatch, t
     assert len(calls) == 3
     H, calls = _restart_env(monkeypatch, tmp_path, ["crash", "ok"])  # inconsistent hook count
     assert H.run_with_restarts(**KW)["restarts"] == 1
-    H, calls = _restart_env(monkeypatch, tmp_path, ["nan", "nan", RuntimeError("boom")])
-    row = H.run_with_restarts(**KW)  # the last attempt raised: a crash row
+    H, calls = _restart_env(monkeypatch, tmp_path, ["crash", "crash", "crash"])
+    row = H.run_with_restarts(**KW)
     assert row["crash_nan_flag"] == "crash" and row["restarts"] == 2 and len(calls) == 3
+    assert row["attempt_marker"] == 3  # the last attempt's row is the one kept
+    # An exception on a restart attempt aborts like any other: no crash row is made up for it.
+    H, calls = _restart_env(monkeypatch, tmp_path, ["nan", "nan", RuntimeError("boom")])
+    with pytest.raises(H.EnvironmentAbort):
+        H.run_with_restarts(**KW)
+    assert len(calls) == 3
+
+
+def _fake_run_one_env(monkeypatch, tmp_path, params, evals):
+    """The real run_one and run_with_restarts with jax, the trainer and the hook faked: `params`
+    are the final parameters every attempt trains, `evals` the hook result of each attempt."""
+    import b0_smax_ippo_vs_mappo as H
+
+    monkeypatch.setattr(H, "EVIDENCE", tmp_path)
+    monkeypatch.setattr(H, "RESTART_LOG", tmp_path / "restart.txt")
+    monkeypatch.setattr(H, "git_commit", lambda: HEX)
+    monkeypatch.setattr(H, "backend_info", lambda require_gpu: {
+        "backend": "gpu", "device_name": "x", "driver": "1", "mem_fraction": "0.5"})
+    monkeypatch.setitem(sys.modules, "jax", types.SimpleNamespace(
+        jit=lambda f: f, random=types.SimpleNamespace(PRNGKey=lambda k: k),
+        block_until_ready=lambda x: x, tree=types.SimpleNamespace(leaves=lambda t: t), numpy=np))
+    monkeypatch.setitem(sys.modules, "jax.numpy", np)
+    smax = types.ModuleType("jaxmarl.environments.smax")
+    smax.map_name_to_scenario = lambda name: name
+    for name, mod in (("jaxmarl", types.ModuleType("jaxmarl")),
+                      ("jaxmarl.environments", types.ModuleType("jaxmarl.environments")),
+                      ("jaxmarl.environments.smax", smax)):
+        monkeypatch.setitem(sys.modules, name, mod)
+    trained = []
+
+    def make_train(cfg):
+        def train(key):
+            trained.append(key)
+            return {"final_params": params}
+        return train
+
+    stub = types.SimpleNamespace(win_rates=[])
+    monkeypatch.setattr(H, "load_trainer", lambda method: (
+        types.SimpleNamespace(make_train=make_train), {}, stub))
+    evaluated = []
+
+    def fake_eval(mod, cfg, p, episodes, eval_key, random_control=False, policy_fn=None):
+        evaluated.append(eval_key)
+        return dict(evals[len(evaluated) - 1])
+
+    monkeypatch.setattr(H, "evaluate_episodes", fake_eval)
+    return H, trained, evaluated
+
+
+GOOD_EVAL = {"win_rate": 0.5, "episodes": 1024, "wins": 512, "losses": 512, "draws": 0,
+             "timeouts": 0, "mean_episode_length": 40.0, "episode_arrays": None,
+             "consistent": True}
+
+
+@pytest.mark.parametrize("why,params,bad_eval,flag", [
+    ("NaN final parameters", [np.array([1.0, float("nan")])], None, "nan"),
+    ("positive infinity in one parameter leaf", [np.zeros(2), np.array([float("inf")])], None,
+     "nan"),
+    ("negative infinity in the final parameters", [np.array([float("-inf"), 0.0])], None, "nan"),
+    ("inconsistent hook count", [np.zeros(2)], dict(GOOD_EVAL, consistent=False), "crash"),
+    ("hook played too few episodes", [np.zeros(2)], dict(GOOD_EVAL, episodes=1000), "crash"),
+    ("NaN evaluation win rate", [np.zeros(2)], dict(GOOD_EVAL, win_rate=float("nan")), "crash"),
+])
+def test_a_completed_run_with_a_bad_outcome_restarts_twice_then_scores_zero(
+        why, params, bad_eval, flag, monkeypatch, tmp_path):
+    H, trained, evaluated = _fake_run_one_env(monkeypatch, tmp_path, params, [bad_eval] * 3)
+    row = H.run_with_restarts(**KW, commit=HEX)
+    assert len(trained) == 3 and trained == [3, 3, 3], why  # restarted twice, same seed
+    assert len(evaluated) == (0 if bad_eval is None else 3)
+    assert row["crash_nan_flag"] == flag and row["restarts"] == L.MAX_RESTARTS == 2
+    assert row["win_rate"] == 0.0 and row["wins"] == 0 and row["episodes"] == 0
+    assert L.validate_row({k: row[k] for k in L.RESULT_COLUMNS}) == []
+    log = (tmp_path / "restart.txt").read_text(encoding="utf-8")
+    assert log.count(f"ippo 3m seed 3 flag {flag}") == 3 and "ABORT" not in log
+    assert L.abort_counts(log, HEX) == {}  # a crash is never counted as an abort
+
+
+def test_a_bad_outcome_that_clears_on_a_restart_is_an_ok_row(monkeypatch, tmp_path):
+    H, trained, evaluated = _fake_run_one_env(
+        monkeypatch, tmp_path, [np.zeros(2)],
+        [dict(GOOD_EVAL, win_rate=float("nan")), dict(GOOD_EVAL)])
+    row = H.run_with_restarts(**KW, commit=HEX)
+    assert row["crash_nan_flag"] == "ok" and row["restarts"] == 1 and row["win_rate"] == 0.5
+    assert L.validate_row({k: row[k] for k in L.RESULT_COLUMNS}) == []
 
 
 # ---------- R7: resource errors abort ----------
@@ -906,14 +991,218 @@ def test_is_resource_error_does_not_match_other_errors(text):
     assert not L.is_resource_error(text)
 
 
-def test_resource_error_aborts_and_other_runtime_errors_restart(monkeypatch, tmp_path):
-    H, calls = _restart_env(monkeypatch, tmp_path,
-                            [RuntimeError("RESOURCE_EXHAUSTED: out of memory"), "ok"])
+UNLISTED = ["INTERNAL: cuBLAS error", "DNN library initialization failed",
+            "Failed to execute XLA Runtime executable", "the GPU has fallen off the bus",
+            "shape mismatch"]
+
+
+@pytest.mark.parametrize("exc,kind", [
+    (RuntimeError("RESOURCE_EXHAUSTED: out of memory"), "resource_error"),
+    (MemoryError("cannot allocate"), "resource_error"),
+    *[(RuntimeError(text), "abort") for text in UNLISTED],
+    (ArithmeticError("overflow in the update"), "abort"),
+    (ValueError("bad shape"), "abort"),
+    (KeyError("NUM_ENVS"), "abort"),
+    (ModuleNotFoundError("No module named 'wandb'"), "missing_dependency"),
+])
+def test_any_exception_from_a_run_aborts_and_writes_no_row(exc, kind, monkeypatch, tmp_path):
+    if kind == "abort":
+        assert not L.is_resource_error(f"{type(exc).__name__}: {exc}")  # not on the list
+    H, calls = _restart_env(monkeypatch, tmp_path, [exc, "ok", "ok"])
+    with pytest.raises(H.EnvironmentAbort) as info:
+        H.run_with_restarts(**KW, commit=HEX)
+    assert len(calls) == 1  # never restarted, so nothing was returned and no row exists
+    assert info.value.__cause__ is exc and info.value.kind == kind
+    assert info.value.run == ("ippo", "3m", "3", "10003")
+    msg = str(info.value)  # names the run, the exception type and its text
+    assert "run ippo 3m seed 3 (evaluation key 10003)" in msg
+    assert f"{type(exc).__name__}: {exc}" in msg
+    log = (tmp_path / "restart.txt").read_text(encoding="utf-8")
+    line = [ln for ln in log.splitlines() if ln.startswith("ABORT ")]
+    assert line == [L.abort_line(HEX, "ippo", "3m", 3, 10003, kind,
+                                 f"{type(exc).__name__}: {exc}")]
+    assert line[0].startswith(f"ABORT freeze={HEX} method=ippo scenario=3m seed=3 key=10003 ")
+    assert "Traceback" in log and L.abort_counts(log, HEX) == {("ippo", "3m", "3", "10003"): 1}
+    assert L.abort_counts(log, "b" * 40) == {}  # counted under its own freeze only
+    assert L.abort_log_problems(log) == []
+
+
+def test_an_abort_line_without_a_freeze_commit_fails_closed(monkeypatch, tmp_path):
+    H, calls = _restart_env(monkeypatch, tmp_path, [RuntimeError("boom")])
     with pytest.raises(H.EnvironmentAbort):
+        H.run_with_restarts(**KW)  # no commit was given: the line cannot name a freeze
+    log = (tmp_path / "restart.txt").read_text(encoding="utf-8")
+    assert "\nABORT freeze=None method=ippo scenario=3m seed=3 key=10003 " in log
+    assert L.abort_counts(log, HEX) == {}
+    bad = L.abort_limit_problems(log, HEX)
+    assert len(bad) == 1 and "restart log line 2 is an ABORT line that cannot be read" in bad[0]
+    assert "freeze commit" in bad[0] and "ABORT freeze=None method=ippo scenario=3m" in bad[0]
+
+
+def test_a_precondition_abort_is_logged_names_the_run_and_is_not_counted(monkeypatch, tmp_path):
+    import b0_smax_ippo_vs_mappo as H
+
+    # The text looks like a resource error on purpose: the type decides, never the message.
+    inner = H.EnvironmentAbort("jax backend is 'cpu', not 'gpu' (CUDA error: out of memory)")
+    H, calls = _restart_env(monkeypatch, tmp_path, [inner, "ok"])
+    with pytest.raises(H.EnvironmentAbort) as info:
+        H.run_with_restarts(method="ippo", scenario="2s3z", seed=-1, eval_key=20001,
+                            episodes=1024, random_control=True)
+    assert len(calls) == 1  # not restarted, so no row
+    assert info.value is inner and inner.kind == "precondition"  # re-raised as it is
+    assert inner.run == ("random", "2s3z", "-1", "20001")
+    assert "run random 2s3z seed -1 (evaluation key 20001) was not executed" in str(inner)
+    assert "jax backend is 'cpu', not 'gpu'" in str(inner)
+    log = (tmp_path / "restart.txt").read_text(encoding="utf-8")
+    lines = [ln for ln in log.splitlines() if ln.startswith("PRECONDITION ")]
+    assert lines == [L.precondition_line("random", "2s3z", -1, 20001,
+                                         "jax backend is 'cpu', not 'gpu' (CUDA error: out of "
+                                         "memory)")]
+    assert not any(ln.startswith("ABORT ") for ln in log.splitlines())
+    assert L.abort_counts(log, HEX) == {} and L.abort_limit_problems(log * 5, HEX) == []
+
+
+@pytest.mark.parametrize("why", ["scenario not registered", "backend is not the GPU",
+                                 "scenario missing from jaxmarl"])
+def test_run_one_precondition_checks_are_not_counted_and_train_nothing(
+        why, monkeypatch, tmp_path):
+    H, trained, evaluated = _fake_run_one_env(monkeypatch, tmp_path, [np.zeros(2)],
+                                              [dict(GOOD_EVAL)])
+    kw = dict(KW)
+    if why == "scenario not registered":
+        kw["scenario"] = "nope"
+    elif why == "backend is not the GPU":
+        def cpu(require_gpu):
+            raise H.EnvironmentAbort("jax backend is 'cpu', not 'gpu'; refusing to run")
+        monkeypatch.setattr(H, "backend_info", cpu)
+    else:
+        def missing(name):
+            raise KeyError(name)
+        monkeypatch.setattr(sys.modules["jaxmarl.environments.smax"], "map_name_to_scenario",
+                            missing)
+    with pytest.raises(H.EnvironmentAbort) as info:
+        H.run_with_restarts(**kw, commit=HEX)
+    assert trained == [] and evaluated == [], why  # nothing ran
+    assert info.value.kind == "precondition"
+    assert f"run ippo {kw['scenario']} seed 3 (evaluation key 10003) was not executed" in str(
+        info.value)
+    log = (tmp_path / "restart.txt").read_text(encoding="utf-8")
+    assert log.count("\nPRECONDITION method=ippo ") == 1 and L.abort_counts(log, HEX) == {}
+
+
+def test_an_operator_stop_is_not_an_abort(monkeypatch, tmp_path):
+    H, calls = _restart_env(monkeypatch, tmp_path, ["ok"])
+
+    def stop(**kw):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(H, "run_one", stop)
+    with pytest.raises(KeyboardInterrupt):
         H.run_with_restarts(**KW)
-    assert len(calls) == 1  # never restarted
-    H, calls = _restart_env(monkeypatch, tmp_path, [RuntimeError("shape mismatch"), "ok"])
-    assert H.run_with_restarts(**KW)["restarts"] == 1
+    assert not (tmp_path / "restart.txt").exists()  # no ABORT line, so it is never counted
+
+
+def test_abort_kind_is_a_label_only():
+    assert L.abort_kind(MemoryError("x")) == "resource_error"
+    assert L.abort_kind(RuntimeError("the GPU has fallen off the bus")) == "abort"
+    carried = RuntimeError("run ippo 3m seed 3 raised ModuleNotFoundError: No module named 'x'")
+    carried.kind = "missing_dependency"
+    assert L.abort_kind(carried) == "missing_dependency"
+
+
+def _abort_log(*idents, noise=True, freeze=HEX):
+    out = []
+    for method, scenario, seed, key in idents:
+        if noise:
+            out.append(f"2026-12-04 10:00:00 attempt 0 {method} {scenario} seed {seed} aborted")
+        out.append(L.abort_line(freeze, method, scenario, seed, key, "abort",
+                                "RuntimeError: a\n  b"))
+        if noise:
+            out += ["Traceback (most recent call last):", '  File "x.py", line 1, in f',
+                    "RuntimeError: a", "  b"]
+    return "\n".join(out) + "\n"
+
+
+def test_abort_line_round_trip_and_counts():
+    line = L.abort_line(HEX, "mappo", "27m_vs_30m", 4, 10214, "resource_error", "X: a\n  b\tc")
+    assert line == (f"ABORT freeze={HEX} method=mappo scenario=27m_vs_30m seed=4 key=10214 "
+                    "kind=resource_error error=X: a b c")
+    run = ("mappo", "27m_vs_30m", 4, 10214)
+    log = _abort_log(run, ("ippo", "3m", 0, 10000), run)
+    assert L.abort_counts(log, HEX) == {("mappo", "27m_vs_30m", "4", "10214"): 2,
+                                        ("ippo", "3m", "0", "10000"): 1}
+    assert L.abort_counts("", HEX) == {}
+    assert L.abort_counts("x ABORT method=a scenario=b\n", HEX) == {}
+    # a failed precondition check is logged under its own prefix and never counted
+    pre = L.precondition_line("mappo", "27m_vs_30m", 4, 10214, "backend is 'cpu'\n not 'gpu'")
+    assert pre.startswith("PRECONDITION method=mappo scenario=27m_vs_30m seed=4 key=10214 ")
+    assert "\n" not in pre and L.abort_counts((pre + "\n") * 5, HEX) == {}
+    # two aborts, five preconditions
+    assert L.abort_limit_problems(log + (pre + "\n") * 5, HEX) == []
+    # a restart line for a crash is not an abort
+    assert L.abort_counts("2026-12-04 10:00:00 attempt 0 ippo 3m seed 3 flag nan\n", HEX) == {}
+
+
+def test_abort_counts_are_scoped_to_the_freeze_commit():
+    a, b = "a" * 40, "b" * 40
+    run = ("random", "3m", -1, 20000)  # the first C1 control: the same identity in every freeze
+    log = _abort_log(run, run, run, freeze=a) + _abort_log(run, freeze=b)
+    assert L.abort_counts(log, a) == {("random", "3m", "-1", "20000"): 3}
+    assert L.abort_counts(log, b) == {("random", "3m", "-1", "20000"): 1}
+    assert L.abort_counts(log, "d" * 40) == {}
+    bad = L.abort_limit_problems(log, a)
+    assert len(bad) == 1 and "3 separate starts of freeze aaaaaaa" in bad[0]
+    assert L.abort_limit_problems(log, b) == []  # freeze A's aborts do not block freeze B
+    assert L.abort_limit_problems(log, "d" * 40) == []
+
+
+@pytest.mark.parametrize("line", [
+    "ABORT method=ippo scenario=3m seed=0 key=10000 kind=abort error=RuntimeError: x",  # none
+    "ABORT freeze=None method=ippo scenario=3m seed=0 key=10000 kind=abort error=X: x",
+    "ABORT freeze=abc1234 method=ippo scenario=3m seed=0 key=10000 kind=abort error=X: x",
+    "ABORT freeze=" + "A" * 40 + " method=ippo scenario=3m seed=0 key=10000 kind=abort error=x",
+    "ABORT freeze=" + "a" * 40 + " method=ippo scenario=3m seed=x key=10000 kind=abort error=x",
+    "ABORT freeze=" + "a" * 40 + " method=ippo scenario=3m seed=0 kind=abort error=x",
+    "ABORT something else",
+])
+def test_an_unreadable_abort_line_makes_full_refuse_and_is_named(line):
+    good = _abort_log(("ippo", "3m", 0, 10000))
+    log = good + "2026-12-04 10:00:00 attempt 0 ippo 3m seed 0 aborted\n" + line + "\n"
+    n = len(log.splitlines())
+    for freeze in (HEX, "b" * 40):  # whatever the current freeze is: it cannot be given to one
+        bad = L.abort_limit_problems(log, freeze)
+        assert len(bad) == 1, line
+        assert f"restart log line {n} is an ABORT line that cannot be read" in bad[0]
+        assert line[:100] in bad[0] and "freeze commit" in bad[0]
+    assert L.abort_log_problems(good) == [] and L.abort_limit_problems(good, HEX) == []
+
+
+def test_three_aborts_of_one_planned_run_refuse_and_name_it():
+    run = ("mappo", "27m_vs_30m", 4, 10000 + 140 + 7 * 10 + 4)
+    assert run[3] == [r["evaluation_key"] for r in L.run_plan() if (
+        r["method"], r["scenario"], r["training_seed"]) == run[:3]][0]
+    assert L.ABORT_LIMIT == 3
+    assert L.abort_limit_problems("", HEX) == []
+    # two starts: may start again
+    assert L.abort_limit_problems(_abort_log(run, run), HEX) == []
+    # two aborts each on two different runs is not three on one
+    assert L.abort_limit_problems(_abort_log(run, run, ("ippo", "3m", 0, 10000),
+                                             ("ippo", "3m", 0, 10000)), HEX) == []
+    bad = L.abort_limit_problems(_abort_log(run, run, run), HEX)
+    assert len(bad) == 1
+    assert "run mappo 27m_vs_30m seed 4 (evaluation key 10214)" in bad[0]
+    assert "aborted on 3 separate starts" in bad[0] and "dated amendment" in bad[0]
+    assert "a run at that limit is not scored or skipped by the harness" in bad[0]
+    control = ("random", "2s3z", -1, 20001)  # a C1 control is a planned run too
+    assert "run random 2s3z seed -1" in L.abort_limit_problems(
+        _abort_log(*[control] * 4), HEX)[0]
+    # pilot and M0 runs are not planned runs: their keys never match, whatever the count
+    pilot = [(r["method"], r["scenario"], r["training_seed"], r["evaluation_key"])
+             for r in L.pilot_plan() + L.m0_plan()]
+    assert L.abort_limit_problems(_abort_log(*(pilot * 3)), HEX) == []
+    # the planned run's identity under a different key is not that run
+    assert L.abort_limit_problems(
+        _abort_log(*[("mappo", "27m_vs_30m", 4, 40001)] * 3), HEX) == []
 
 
 def _mock_full(monkeypatch, tmp_path, commit, real_c4=False):
@@ -963,8 +1252,172 @@ def test_resource_error_stops_full_with_no_row_for_that_run(monkeypatch, tmp_pat
     assert H.full(ARGS) == 4
     assert len(calls) == len(L.SCENARIOS) + 6  # not restarted
     assert len(H.read_rows()) == len(L.SCENARIOS) + 5  # no row for the failed run
-    assert "no row was written" in capsys.readouterr().out
-    assert "RESOURCE ERROR" in (tmp_path / "ev" / "restart.txt").read_text(encoding="utf-8")
+    out = capsys.readouterr().out
+    assert "no row was written" in out and "run ippo 3m seed 5 (evaluation key 10005)" in out
+    assert "RuntimeError: RESOURCE_EXHAUSTED: Out of memory" in out
+    log = (tmp_path / "ev" / "restart.txt").read_text(encoding="utf-8")
+    assert (f"ABORT freeze={commit} method=ippo scenario=3m seed=5 key=10005 "
+            "kind=resource_error") in log
+
+
+def _full_with_one_failing_run(monkeypatch, tmp_path, fails, target=("ippo", "3m", 5)):
+    """Mocked --full through the real run_with_restarts: run `target` raises while `fails` is
+    non-empty (one exception is popped per attempt); every other run is ok. Rows carry the
+    freeze commit the batch passes, so a test may switch freezes."""
+    commit = "c" * 40
+    H = _mock_full(monkeypatch, tmp_path, commit)
+    lookup = _planned_row_lookup(commit)
+    calls = []
+
+    def fake_run_one(**kw):
+        control = kw.get("random_control", False)
+        rid = ("random" if control else kw["method"], kw["scenario"],
+               -1 if control else kw["seed"])
+        calls.append(rid)
+        if rid == target and fails:
+            raise fails.pop(0)
+        return dict(lookup[rid], commit=kw["commit"])
+
+    monkeypatch.setattr(H, "run_one", fake_run_one)
+    return H, calls
+
+
+def test_an_unlisted_exception_stops_full_with_no_row_and_resume_repeats_the_run(
+        monkeypatch, tmp_path, capsys):
+    exc = RuntimeError("INTERNAL: cuSolver internal error")
+    assert not L.is_resource_error(exc)
+    H, calls = _full_with_one_failing_run(monkeypatch, tmp_path, [exc])
+    target = ("ippo", "3m", 5)
+    assert H.full(ARGS) == 4
+    assert calls.count(target) == 1 and calls[-1] == target  # not restarted, nothing after it
+    rows = H.read_rows()
+    assert len(rows) == len(L.SCENARIOS) + 5  # the controls and seeds 0 to 4: no row for seed 5
+    assert target not in {L.row_id(r) for r in rows}
+    assert all(r["crash_nan_flag"] == "ok" for r in rows)  # and no zero row in its place
+    out = capsys.readouterr().out
+    assert "run ippo 3m seed 5 (evaluation key 10005)" in out and "no row was written" in out
+    assert "RuntimeError: INTERNAL: cuSolver internal error" in out
+    assert "aborted on 1 of 3 starts" in out and "dated amendment" in out
+    log = (tmp_path / "ev" / "restart.txt").read_text(encoding="utf-8")
+    assert ("ABORT freeze=" + "c" * 40 + " method=ippo scenario=3m seed=5 key=10005 "
+            "kind=abort") in log
+    # The resume skips the rows already written and repeats the aborted run, same seed.
+    before = len(calls)
+    assert H.full(ARGS) == 0
+    assert calls[before] == target and calls.count(target) == 2
+    assert len(calls) == before + (L.TOTAL_RUNS - 5)
+    rows = H.read_rows()
+    assert len(rows) == L.TOTAL_RUNS + len(L.SCENARIOS)
+    mine = [r for r in rows if L.row_id(r) == target]
+    assert len(mine) == 1 and mine[0]["crash_nan_flag"] == "ok" and mine[0]["restarts"] == "0"
+
+
+def test_a_run_that_aborted_on_three_starts_blocks_every_further_start(
+        monkeypatch, tmp_path, capsys):
+    fails = [RuntimeError("INTERNAL: cuBLAS error"), ValueError("bad shape"),
+             RuntimeError("RESOURCE_EXHAUSTED: Out of memory"), RuntimeError("never raised")]
+    H, calls = _full_with_one_failing_run(monkeypatch, tmp_path, fails)
+    target = ("ippo", "3m", 5)
+    for n in (1, 2, 3):  # three separate starts, each aborting on the same run
+        assert H.full(ARGS) == 4
+        assert calls.count(target) == n
+        assert f"aborted on {n} of 3 starts" in capsys.readouterr().out
+    rows_before, calls_before = H.read_rows(), len(calls)
+    assert len(rows_before) == len(L.SCENARIOS) + 5
+    assert H.full(ARGS) == 2  # the fourth start refuses before any run
+    out = capsys.readouterr().out
+    assert "run ippo 3m seed 5 (evaluation key 10005) has aborted on 3 separate starts" in out
+    assert "dated amendment to the registration before any further run" in out
+    assert "a run at that limit is not scored or skipped by the harness" in out
+    assert "of freeze ccccccc" in out and "Nothing played." in out
+    assert len(calls) == calls_before and H.read_rows() == rows_before  # no run, no row
+    assert len(fails) == 1  # the run was not tried a fourth time
+    assert H.full(ARGS) == 2 and len(calls) == calls_before  # and it keeps refusing
+
+
+def test_three_aborts_under_one_freeze_do_not_block_the_next_freeze(
+        monkeypatch, tmp_path, capsys):
+    """PR 16 review: the plan reuses method, scenario, seed and key, so aborts of the first C1
+    control under freeze A must not stop freeze B before its first control runs."""
+    freeze_a, freeze_b = "c" * 40, "b" * 40
+    target = ("random", "3m", -1)  # the first C1 control: the first run of every batch
+    fails = [RuntimeError("INTERNAL: cuBLAS error") for _ in range(4)]
+    H, calls = _full_with_one_failing_run(monkeypatch, tmp_path, fails, target=target)
+    log_file = tmp_path / "ev" / "restart.txt"
+
+    def use(freeze):
+        monkeypatch.setattr(L, "frozen_value", lambda text, i: freeze)
+        monkeypatch.setattr(L, "pilot_commit", lambda text: freeze)
+
+    for n in (1, 2, 3):
+        assert H.full(ARGS) == 4
+        assert f"aborted on {n} of 3 starts of this freeze" in capsys.readouterr().out
+    assert calls == [target] * 3 and not (tmp_path / "results.csv").exists()
+    assert H.full(ARGS) == 2  # a fourth start under freeze A stays blocked
+    out = capsys.readouterr().out
+    assert "run random 3m seed -1 (evaluation key 20000) has aborted on 3 separate starts" in out
+    assert "of freeze ccccccc" in out and calls == [target] * 3
+    # Freeze B, an empty results file, every other gate passing: the first start runs.
+    use(freeze_b)
+    assert H.full(ARGS) == 4  # it ran the control, which aborted once more
+    out = capsys.readouterr().out
+    assert "aborted on 1 of 3 starts of this freeze" in out  # freeze B's own count, not 4
+    assert calls == [target] * 4 and fails == []
+    log = log_file.read_text(encoding="utf-8")
+    assert L.abort_counts(log, freeze_a) == {("random", "3m", "-1", "20000"): 3}
+    assert L.abort_counts(log, freeze_b) == {("random", "3m", "-1", "20000"): 1}
+    use(freeze_a)
+    assert H.full(ARGS) == 2 and len(calls) == 4  # freeze A is still blocked
+    capsys.readouterr()
+    use(freeze_b)
+    assert H.full(ARGS) == 0  # and freeze B runs to the end
+    rows = H.read_rows()
+    assert len(rows) == L.TOTAL_RUNS + len(L.SCENARIOS)
+    assert {r["commit"] for r in rows} == {freeze_b}
+
+
+def test_full_refuses_on_an_abort_line_without_a_freeze_commit(monkeypatch, tmp_path, capsys):
+    H, calls = _full_with_one_failing_run(monkeypatch, tmp_path, [])
+    log_file = tmp_path / "ev" / "restart.txt"
+    log_file.parent.mkdir(parents=True)
+    old = "ABORT method=random scenario=3m seed=-1 key=20000 kind=abort error=RuntimeError: x"
+    log_file.write_text("2026-12-04 10:00:00 attempt 0 ippo 3m seed -1 aborted\n" + old + "\n",
+                        encoding="utf-8")
+    assert H.full(ARGS) == 2 and calls == []
+    out = capsys.readouterr().out
+    assert "restart log line 2 is an ABORT line that cannot be read" in out and old in out
+    assert "Nothing played." in out and not (tmp_path / "results.csv").exists()
+
+
+def test_three_precondition_aborts_do_not_block_but_a_resource_error_still_counts(
+        monkeypatch, tmp_path, capsys):
+    import b0_smax_ippo_vs_mappo as H0
+
+    fails = [H0.EnvironmentAbort("jax backend is 'cpu', not 'gpu'; refusing to run")
+             for _ in range(4)]
+    fails.append(RuntimeError("RESOURCE_EXHAUSTED: Out of memory"))
+    H, calls = _full_with_one_failing_run(monkeypatch, tmp_path, fails)
+    target = ("ippo", "3m", 5)
+    log_file = tmp_path / "ev" / "restart.txt"
+    for n in (1, 2, 3, 4):  # four mistaken starts on the wrong backend
+        assert H.full(ARGS) == 4
+        out = capsys.readouterr().out
+        assert "run ippo 3m seed 5 (evaluation key 10005) was not executed" in out
+        assert "no row was written" in out and "not counted" in out
+        assert calls.count(target) == n  # the start was not refused: the run was tried again
+        log = log_file.read_text(encoding="utf-8")
+        assert log.count("\nPRECONDITION method=ippo scenario=3m seed=5 key=10005 ") == n
+        assert L.abort_counts(log, "c" * 40) == {}
+        assert L.abort_limit_problems(log, "c" * 40) == []
+        rows = H.read_rows()
+        assert len(rows) == len(L.SCENARIOS) + 5 and target not in {L.row_id(r) for r in rows}
+    assert H.full(ARGS) == 4  # a resource error once the run is executing is counted
+    assert "aborted on 1 of 3 starts" in capsys.readouterr().out
+    log = log_file.read_text(encoding="utf-8")
+    assert L.abort_counts(log, "c" * 40) == {("ippo", "3m", "5", "10005"): 1}
+    assert "kind=resource_error" in log
+    assert H.full(ARGS) == 0 and calls.count(target) == 6  # the resume repeats the run
+    assert len(H.read_rows()) == L.TOTAL_RUNS + len(L.SCENARIOS)
 
 
 # ---------- R7: the M0 memory probe ----------
@@ -1318,6 +1771,45 @@ def test_registration_wording_of_the_fixes():
     for needle in ("b0_pilot_prev_", "DIRTY", "at least as large", "manual, logged step",
                    "ABORT", "never stop it"):
         assert needle in text, needle
+    # 2026-12-04: any exception aborts; a crash is only an outcome of a completed run.
+    span = " ".join(text.split(L.POST_FREEZE_HEADING)[0].split())
+    for needle in (
+            "Any exception raised by a run, whatever its type or message, aborts the batch: it "
+            "writes no row, is never restarted automatically and is never scored",
+            "the run is repeated when the batch is resumed",
+            "they are told apart by where the exception is raised and its type, never by its "
+            "message text",
+            "appends one `PRECONDITION` line to the restart log (method, scenario, seed, "
+            "evaluation key, the message). It is not counted.",
+            "`PRECONDITION` lines are never counted",
+            "appends one `ABORT` line to the restart log",
+            "A crash is an outcome of a run that completed without raising an exception: "
+            "non-finite final parameters (NaN or infinity in any parameter; flag nan), or an "
+            "evaluation whose hook count is inconsistent or whose win rate is NaN (flag crash)",
+            "(non-finite final parameters (NaN or infinity), an inconsistent hook count or a NaN "
+            "evaluation win rate, as defined under \"Stopping rule\") scores 0",
+            "That score of 0 is automatic and needs no amendment",
+            "The count is per freeze: only `ABORT` lines that record the current freeze commit "
+            "are counted",
+            "An `ABORT` line with no 40-hex freeze commit, or that cannot be read, makes `--full` "
+            "refuse before any run, with a message naming the line",
+            "Under the new freeze the count starts from zero by itself",
+            "A run that has reached the three-abort limit is scored 0 or skipped only if such an "
+            "amendment changes its registered treatment under (b)",
+            "a run that returns a crash or nan flag on all three attempts of a start is scored 0 "
+            "automatically",
+            "restarts that run with the same seed, at most twice",
+            "Every row flagged crash or nan is listed in the report with its method, scenario, "
+            "seed and restart-log entry",
+            "When the same run has aborted on three separate starts, every further `--full` "
+            "start refuses before any run, with a message naming the run",
+            "settled by a dated amendment under \"Post-freeze record\" before any further run",
+            "never scores such a run 0 and never skips it",
+            "only sets the kind label"):
+        assert needle in span, needle
+    assert "is not a crash: it aborts" not in span  # the old, narrower rule is gone
+    tail = " ".join(text.split(L.POST_FREEZE_HEADING)[1].split())
+    assert "Done (2026-12-04)" in tail and "pilot evidence is void" in tail
 
 
 # ---------- review round 2: truncated results file (finding 2) ----------
@@ -1467,7 +1959,13 @@ def test_c4_summary_inventory_arguments():
 
 def test_pilot_keeps_its_evidence_when_a_training_dependency_is_missing(
         monkeypatch, tmp_path, capsys):
+    import b0_smax_ippo_vs_mappo as H
+
+    real_run_with_restarts = H.run_with_restarts
     H = _mock_pilot(monkeypatch, tmp_path, c3_crashes=False)
+    # The real run_with_restarts, so the dependency error takes the real abort path.
+    monkeypatch.setattr(H, "run_with_restarts", real_run_with_restarts)
+    monkeypatch.setattr(H, "RESTART_LOG", tmp_path / "restart.txt")
     pilot_file = tmp_path / "b0_pilot.txt"
     pilot_file.write_text(_pilot_text(), encoding="utf-8")
     old = pilot_file.read_bytes()
@@ -1475,8 +1973,11 @@ def test_pilot_keeps_its_evidence_when_a_training_dependency_is_missing(
     def no_wandb(**kw):
         raise ModuleNotFoundError("No module named 'wandb'")
 
-    monkeypatch.setattr(H, "run_with_restarts", no_wandb)
+    monkeypatch.setattr(H, "run_one", no_wandb)
     assert H.pilot(None) == 1
+    out = capsys.readouterr().out
+    assert "PILOT ABORTED in P0 (missing_dependency): run ippo 2s3z seed 100" in out
+    assert "ModuleNotFoundError: No module named 'wandb'" in out
     text = pilot_file.read_text(encoding="utf-8")
     assert "ABORT role=P0 method=ippo scenario=2s3z seed=100 reason=missing_dependency" in text
     assert L.pilot_problems(text) and (tmp_path / "b0_pilot_prev_1.txt").read_bytes() == old
@@ -1489,7 +1990,7 @@ def test_pilot_keeps_its_evidence_when_a_training_dependency_is_missing(
             raise ImportError("cannot import name 'OmegaConf'")
         return _ok_pilot_row(kw)
 
-    monkeypatch.setattr(H, "run_with_restarts", fails_on_c3)
+    monkeypatch.setattr(H, "run_one", fails_on_c3)
     assert H.pilot(None) == 1
     text = pilot_file.read_text(encoding="utf-8")
     assert sum(ln.startswith("P0 ") for ln in text.splitlines()) == 4

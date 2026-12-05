@@ -9,8 +9,11 @@ Spec: experiments/b/b0_smax_ippo_vs_mappo.md (the pre-registration). Modes:
                _evidence/b0_hook_validation.txt passes at the same code.
   --full       C1 (14 random evaluations) first, then the 280 registered runs. Refuses unless
                frozen, vendored trainers verified, pilot and hook-validation evidence ok, git
-               state clean, the results file valid, and the GPU is confirmed free. Prints run
-               index and ok/crash flag only; at the end writes _evidence/b0_summary.json.
+               state clean, the results file valid, no planned run aborted on three starts of
+               this freeze, every ABORT line of the restart log readable, and
+               the GPU is confirmed free. Prints run index and flag only; at the end writes
+               _evidence/b0_summary.json. Any exception a run raises aborts the batch (no row);
+               only a failed precondition check (scenario, backend) is not counted as an abort.
   --registration-hash  print the sha256 of the registered text (for the freeze step) and exit.
   --env-hash   print the environment hash (for the freeze step; run in the WSL venv) and exit.
                --full refuses unless the live hash equals the frozen one.
@@ -176,8 +179,16 @@ def quick() -> int:
 # ---------------------------------------------------------------- one run (jax inside)
 
 class EnvironmentAbort(Exception):
-    """A missing scenario, import or non-GPU backend: aborts the batch (gate 10), never a crash
-    row. Deliberately not a RuntimeError, so run_with_restarts cannot swallow it."""
+    """Aborts the batch (gate 10), never a row. Raised in two places, told apart by where and by
+    type, never by message text. (1) run_one's own precondition checks (a missing scenario, a
+    non-GPU backend): run_with_restarts logs a PRECONDITION line, makes the message name the
+    run, sets `kind` to `precondition` and re-raises the same exception; it is not counted
+    toward L.ABORT_LIMIT. (2) run_with_restarts raises a new one for every other exception a run
+    raises, logged as a counted ABORT line, with `kind` the evidence label (L.abort_kind). `run`
+    is the run it names."""
+
+    kind = None
+    run = None
 
 
 def versions() -> dict:
@@ -329,8 +340,9 @@ def run_one(method: str, scenario: str, seed: int, eval_key: int, episodes: int,
             require_gpu: bool = True, commit: str | None = None,
             budget_updates: int | None = None) -> dict:
     """Train (unless random_control) and evaluate one run. Returns a results row (no crash
-    handling here). Training uses PRNGKey(seed); evaluation PRNGKey(eval_key). Environment
-    problems raise EnvironmentAbort or ImportError (never a crash row). `budget_updates` (the M0
+    handling here). Training uses PRNGKey(seed); evaluation PRNGKey(eval_key). Whatever this
+    raises aborts the batch in run_with_restarts (never a crash row): an EnvironmentAbort from
+    its own precondition checks uncounted, anything else counted. `budget_updates` (the M0
     probe) sets TOTAL_TIMESTEPS to that many updates at the registered NUM_ENVS and NUM_STEPS."""
     import jax
     import jax.numpy as jnp
@@ -359,7 +371,7 @@ def run_one(method: str, scenario: str, seed: int, eval_key: int, episodes: int,
         params = out["final_params"]
         jax.block_until_ready(params)
         if not all(bool(jnp.all(jnp.isfinite(leaf))) for leaf in jax.tree.leaves(params)):
-            flag = "nan"
+            flag = "nan"  # any non-finite leaf, NaN or infinity
     t_eval = time.time()
     res = {"win_rate": 0.0, "episodes": 0, "wins": 0, "losses": 0, "draws": 0, "timeouts": 0,
            "mean_episode_length": 0.0, "episode_arrays": None}
@@ -393,48 +405,71 @@ def _log_restart(kw: dict, attempt: int, what: str) -> None:
                 f"{kw['method']} {kw['scenario']} seed {kw['seed']} {what}\n")
 
 
+def restart_log_text() -> str:
+    return RESTART_LOG.read_text(encoding="utf-8") if RESTART_LOG.is_file() else ""
+
+
+def _run_ident(kw: dict) -> tuple:
+    """(method, scenario, seed, key) as the results row and the restart log name the run."""
+    method = L.CONTROL_METHOD if kw.get("random_control") else kw["method"]
+    return (method, kw["scenario"], str(kw["seed"]), str(kw["eval_key"]))
+
+
+def _precondition(kw: dict, attempt: int, exc: EnvironmentAbort) -> None:
+    """One of run_one's own precondition checks failed (a missing scenario, a backend that is
+    not the GPU), so nothing was trained or evaluated. Log one PRECONDITION line, which
+    L.abort_counts never counts, and make the same exception name the run."""
+    run = _run_ident(kw)
+    text = str(exc)[:300]
+    _log_restart(kw, attempt, f"precondition failed\n{L.precondition_line(*run, text)}")
+    exc.args = (f"run {run[0]} {run[1]} seed {run[2]} (evaluation key {run[3]}) was not "
+                f"executed, a precondition failed: {text}",)
+    exc.kind, exc.run = "precondition", run
+
+
+def _abort(kw: dict, attempt: int, exc: Exception) -> EnvironmentAbort:
+    """Log the exception a run raised as one ABORT line (counted across the starts of its
+    freeze, see L.abort_limit_problems) plus its traceback, and return the EnvironmentAbort that
+    ends the batch. The line records the commit the run was given: the freeze commit in --full,
+    the pilot's commit in --pilot. Without one the line says so and --full refuses on it (fail
+    closed). Call it while the exception is being handled."""
+    run = _run_ident(kw)
+    kind = L.abort_kind(exc)
+    text = f"{type(exc).__name__}: {exc}"[:300]
+    line = L.abort_line(kw.get("commit"), *run, kind, text)
+    _log_restart(kw, attempt, f"aborted\n{line}\n{traceback.format_exc()}")
+    out = EnvironmentAbort(f"run {run[0]} {run[1]} seed {run[2]} (evaluation key {run[3]}) "
+                           f"raised {text}")
+    out.kind, out.run = kind, run
+    return out
+
+
 def run_with_restarts(**kw) -> dict:
-    """A failed attempt restarts the run with the same seed (logged in _evidence/), at most
-    MAX_RESTARTS times; no run is dropped. A failed attempt is a RuntimeError or ArithmeticError,
-    or a returned row whose flag is not ok (NaN parameters, an inconsistent hook count). After
-    the last attempt the last row is kept (flag nan or crash, scored 0, restarts MAX_RESTARTS). A
-    resource error (out of memory, device lost) raises EnvironmentAbort at once: never restarted,
-    never a row. A missing scenario, ImportError or non-GPU backend (EnvironmentAbort) also
-    aborts the batch."""
-    last = None
+    """Any exception a run raises, whatever its type or text, aborts the batch: it is never
+    restarted here, never becomes a row and is never scored; the run is repeated when the batch
+    is resumed. An EnvironmentAbort from run_one's own precondition checks (a missing scenario,
+    a backend that is not the GPU) is logged in _evidence/ as a PRECONDITION line and re-raised
+    as it is, naming the run; it is not counted. Every other exception is logged as an ABORT
+    line naming the run and its freeze commit, counted toward L.ABORT_LIMIT for that freeze,
+    and re-raised as EnvironmentAbort. The two are told apart by where the exception is raised
+    and its type, never by its text.
+    A crash is a run that returned a row whose flag is not ok (non-finite final parameters, NaN
+    or infinity; an inconsistent hook count; a NaN evaluation win rate): it restarts with the
+    same seed (logged in _evidence/), at most MAX_RESTARTS times, and after the last attempt its
+    last row is kept (flag nan or crash, scored 0 automatically, restarts MAX_RESTARTS). No run
+    is dropped."""
     for attempt in range(MAX_RESTARTS + 1):
-        last = None
         try:
             row = {**run_one(**kw), "restarts": attempt}
-        except EnvironmentAbort:
+        except EnvironmentAbort as exc:
+            _precondition(kw, attempt, exc)
             raise
         except Exception as exc:
-            text = f"{type(exc).__name__}: {exc}"
-            if isinstance(exc, MemoryError) or L.is_resource_error(text):
-                _log_restart(kw, attempt, f"RESOURCE ERROR, aborting: {text[:300]}")
-                raise EnvironmentAbort(f"resource error, batch aborted: {text[:300]}") from exc
-            if not isinstance(exc, (RuntimeError, ArithmeticError)):
-                raise
-            _log_restart(kw, attempt, f"\n{traceback.format_exc()}")
-            continue
+            raise _abort(kw, attempt, exc) from exc
         if row["crash_nan_flag"] == "ok":
             return row
         _log_restart(kw, attempt, f"flag {row['crash_nan_flag']}")
-        last = row
-    if last is not None:
-        return {**last, "restarts": MAX_RESTARTS}
-    tsha, csha = L.file_hashes(VENDOR, "ippo" if kw.get("random_control") else kw["method"])
-    return {
-        "method": L.CONTROL_METHOD if kw.get("random_control") else kw["method"],
-        "scenario": kw["scenario"], "training_seed": kw["seed"],
-        "evaluation_key": kw["eval_key"], "win_rate": 0.0, "episodes": 0,
-        "wins": 0, "losses": 0, "draws": 0, "timeouts": 0, "mean_episode_length": 0.0,
-        "crash_nan_flag": "crash", "restarts": MAX_RESTARTS, "wallclock_s": 0,
-        "train_win_rate_last": "",
-        **backend_info(kw.get("require_gpu", True)), **versions(), "trainer_sha256": tsha,
-        "config_sha256": csha, "commit": kw.get("commit") or git_commit(),
-        "head_commit": git_commit(), "_params": None, "_eval_s": 0.0, "_episodes": None,
-    }
+    return row  # the last attempt's row: restarts is MAX_RESTARTS
 
 
 def write_c4(row: dict) -> None:
@@ -538,15 +573,15 @@ def pilot(args) -> int:
             row = run_with_restarts(
                 method=r["method"], scenario=r["scenario"], seed=r["training_seed"],
                 eval_key=r["evaluation_key"], episodes=L.EVAL_EPISODES, commit=head)
-        except (EnvironmentAbort, ImportError) as exc:
-            # A missing training dependency (ImportError) escapes run_with_restarts like an
-            # abort: record it the same way, so the lines collected so far are not lost.
+        except EnvironmentAbort as exc:
+            # Any exception a run raised (a missing dependency and a resource error included):
+            # record it, so the lines collected so far are not lost.
             kind = L.abort_kind(exc)
             lines.append(f"ABORT role={r['role']} method={r['method']} scenario={r['scenario']} "
                          f"seed={r['training_seed']} reason={kind}")
             PILOT_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
             print("\n".join(lines))
-            print(f"PILOT ABORTED in {r['role']} ({kind}): {str(exc)[:300]}. The evidence was "
+            print(f"PILOT ABORTED in {r['role']} ({kind}): {exc}. The evidence was "
                   "written with an ABORT line and fails the freeze gate; the previous pilot "
                   "file, if any, is kept under its prev name.")
             return 1
@@ -588,13 +623,13 @@ def pilot(args) -> int:
                 "method": r["method"], "scenario": r["scenario"], "seed": r["training_seed"],
                 "eval_key": r["evaluation_key"], "episodes": L.M0_EPISODES,
                 "budget_updates": L.M0_UPDATES, "commit": head})
-        except (EnvironmentAbort, ImportError) as exc:
+        except EnvironmentAbort as exc:
             kind = L.abort_kind(exc)
             lines.append(L.pilot_line(
                 "M0", **ident, flag=kind,
                 mem_fraction=os.environ.get("XLA_PYTHON_CLIENT_MEM_FRACTION", "unset"),
                 commit=head))
-            m0_bad.append(f"{r['method']} {r['scenario']}: {kind}: {str(exc)[:200]}")
+            m0_bad.append(f"{r['method']} {r['scenario']}: {kind}: {exc}")
             break
         lines.append(L.pilot_line(
             "M0", **ident, flag=row["crash_nan_flag"], wallclock_s=row["wallclock_s"],
@@ -678,6 +713,9 @@ def full(args) -> int:
         problems += code_problems(L.pilot_commit(pilot_text), check_dirty=False)
         # The batch may not run at a memory budget the M0 probe never covered.
         problems += L.memory_problems(pilot_text, getattr(args, "mem_fraction", None))
+        # A run that aborted on three starts of this freeze is not scored or skipped by the
+        # harness: refuse to start. Aborts recorded under another freeze are not counted.
+        problems += L.abort_limit_problems(restart_log_text(), frozen)
         # The results file bytes first: a truncated last record must stop the batch before any
         # run is scheduled, on a fresh start and on a resume.
         data = RESULTS_CSV.read_bytes() if RESULTS_CSV.exists() else b""
@@ -703,8 +741,18 @@ def full(args) -> int:
     try:
         return full_batch(frozen)
     except EnvironmentAbort as exc:
+        if exc.kind == "precondition":
+            return refuse(f"the batch aborted, no row was written for the run that failed: {exc}. "
+                          "Rows already written are kept and the run is repeated on resume. "
+                          "Nothing was trained or evaluated, so this is not counted toward the "
+                          f"{L.ABORT_LIMIT} aborts; fix the environment and resume.", 4)
+        n = L.abort_counts(restart_log_text(), frozen).get(exc.run, 0)
         return refuse(f"the batch aborted, no row was written for the run that failed: {exc}. "
-                      "Rows already written are kept; fix the environment and resume.", 4)
+                      "It was not restarted and is not scored; rows already written are kept "
+                      "and the run is repeated on resume. This run has now aborted on "
+                      f"{n} of {L.ABORT_LIMIT} starts of this freeze; at {L.ABORT_LIMIT}, every "
+                      "further start of this freeze refuses until a dated amendment to the "
+                      "registration settles it.", 4)
 
 
 def full_batch(frozen: str) -> int:
