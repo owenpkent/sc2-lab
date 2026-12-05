@@ -138,10 +138,11 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
   ([report](experiments/b/_b0_smax_ippo_vs_mappo_preRun_prefreeze_adversary.md), PASS_WITH_FIXES)
   and the abort-rule change it led to (2026-12-04). That change touched code under
   `experiments/b`, so the evidence was voided. The hook-validation, CPU-smoke and quick outputs were
-  regenerated at `3d56770` on 2026-12-04; the pilot evidence is still void pending a GPU run. To do: the pilot (item below), then the
+  regenerated at `3d56770` on 2026-12-04, and the GPU pilot passed at `26eb6b1` the same day (attempt 3). To do: the
   freeze (one commit, which also registers the B0 frame here).
-  - [ ] Regenerate the B0 pilot evidence at the commit that holds the abort-rule change. The CPU
-    checks (`--hook-validate`, `--cpu-smoke`, `--quick`) are done at `3d56770`. The GPU pilot (`--pilot`), which needs Owen's go-ahead on the GPU.
+  - [x] Regenerate the B0 pilot evidence at the commit that holds the abort-rule change. The CPU
+    checks (`--hook-validate`, `--cpu-smoke`, `--quick`) are done at `3d56770`; the GPU pilot
+    passed at `26eb6b1` (2026-12-04, attempt 3, batch estimate 26.6 h).
 - [ ] **B1: does learning when to attack beat the best fixed threshold?** Candidate: the macro
   bot with the attack decision learned; everything else (production, unit control) identical to
   the baseline. Baseline: the same bot with the A2 threshold. Both frozen before evaluation.
@@ -188,7 +189,7 @@ marked "design call" are choices made in the main loop, for Owen to overrule.
 - [x] **B0-R1:** `--hook-validate`, `--cpu-smoke` and `--quick` re-run in the WSL venv on CPU at
   commit `bbba934` (after the review fixes below); each evidence file names its commit. Re-run them if code under
   `experiments/b` changes before the pilot (the gate refuses otherwise). Regenerated at
-  `3d56770` on 2026-12-04 (the pilot evidence is still void, see the B0 item above).
+  `3d56770` on 2026-12-04; the pilot passed at `26eb6b1` the same day.
 - [x] **B0-R2:** hook validation is a gate: `--pilot` and `--full` refuse without a passing file
   recorded at the same code.
 - [x] **B0-R3:** a run that ends in NaN or with an inconsistent hook count is restarted, up to

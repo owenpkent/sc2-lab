@@ -417,7 +417,7 @@ inconsistent hook count, a NaN evaluation win rate); a planned run that has abor
 separate starts blocks further starts until a dated amendment. This changed code under
 experiments/b, so the earlier hook-validation and pilot evidence is void (hook validation, CPU
 smoke and quick output at commit `bbba934`; pilot attempt 2 at commit `c96c182`): the harness
-refuses `--pilot` and `--full` on it. Step 2 was redone at `3d56770` (see below); step 3 is still to be done.
+refuses `--pilot` and `--full` on it. Step 2 was redone at `3d56770` and step 3 at `26eb6b1` (see below).
 A review of the pull request (2026-12-04) then changed three things before any evidence was
 regenerated: the three-abort count is per freeze (each `ABORT` line records its freeze commit),
 the amendment requirement is stated for the three-abort case only, and the crash definition
@@ -430,10 +430,10 @@ To do, in this order:
    `--hook-validate`, `--cpu-smoke` and `--quick`; commit their output under `_evidence/` (each
    names its commit on its first line). Done at `3d56770` (2026-12-04); repeat only if code under
    `experiments/b` changes before the freeze.
-3. Next step. When Owen says the GPU is free: `--pilot` (refuses without the passing hook-validation file;
-   P0, C3, M0); commit the evidence. (Done once on 2026-12-03, attempt 2; void since the code
-   change of 2026-12-04, to be repeated.)
-4. Fill "Frozen values" ("Commit at freeze" is HEAD at that point). In the WSL venv run
+3. [x] When Owen says the GPU is free: `--pilot` (refuses without the passing hook-validation file;
+   P0, C3, M0); commit the evidence. Done at `26eb6b1` (2026-12-04, attempt 3); repeat only if
+   code under `experiments/b` changes before the freeze.
+4. Next step. Fill "Frozen values" ("Commit at freeze" is HEAD at that point). In the WSL venv run
    `python experiments/b/b0_smax_ippo_vs_mappo.py --env-hash` and paste the printed environment
    hash into "Frozen values". Then run
    `uv run python experiments/b/b0_smax_ippo_vs_mappo.py --registration-hash`, paste the printed hash
@@ -461,4 +461,15 @@ To do, in this order:
   rough planning figure, not a bound: it applies the mean of the four 2s3z runs to all 280 runs,
   the other 13 scenarios were not timed at the full budget, and the same IPPO seed took 312 s in
   P0 and 260 s in C3. `pilot_problems` and `memory_problems` return no problems.
+  Evidence (moved aside by attempt 3): [_evidence/b0_pilot_prev_1.txt](_evidence/b0_pilot_prev_1.txt).
+- 2026-12-04, attempt 3, passed, at commit `26eb6b1` (the abort-rule change included). Owen said
+  the GPU was free for one hour; no render, video or ComfyUI process was running, and the GPU
+  sat at about 17 per cent load before the start. Limits: memory fraction 0.5, eight CPU
+  threads, nice 10, a 55-minute timeout. It ran from 17:49 to 18:21 (31.7 minutes); the GPU
+  peaked at about 65 per cent load, 5.9 GB in use (all processes) and 50 C. P0: both methods
+  won 0.999 to 1.000 of 1,024 evaluation episodes on 2s3z, 305 to 359 s per run. C3 repeated
+  exactly (largest parameter difference 0). M0: all four memory probes ok at memory fraction
+  0.5. Estimate for the batch: 341 s per run, 26.6 h for 280 runs and 14 C1 controls, with the
+  same caveats as attempt 2 (2s3z only; the same IPPO seed took 359 s in P0 and 302 s in C3).
+  `pilot_problems` and `memory_problems` return no problems.
   Evidence: [_evidence/b0_pilot.txt](_evidence/b0_pilot.txt).
