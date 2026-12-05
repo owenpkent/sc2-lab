@@ -109,9 +109,13 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
   - E2. A kill criterion of B0 fires (K1 crash rate above 5 per cent, K2 neither method beats
     the random policy on 2s3z): bank the kill, the pipeline failure and its cause; the frame
     closes.
-  - E3. The batch cannot finish under this freeze (a planned run aborts on three separate
-    starts, or code under `experiments/b` has to change): the frame closes unbanked; fix, then
-    register a successor frame for any rerun.
+  - E3. The batch cannot finish under this freeze: a planned run that has aborted on three
+    separate starts gets an amendment choosing option (b) of the pre-registration (a changed
+    registered treatment, which is a code change under `experiments/b`), or code under
+    `experiments/b` has to change for any other reason. The frame closes unbanked; fix, then
+    register a successor frame for any rerun. Three aborts alone do not close the frame: an
+    amendment under option (a) (cause outside the run and fixed, restart log archived) resumes
+    the same batch under this freeze.
   - E4. Owen says no-go on the GPU batch: the frame closes unbanked.
 - Tripwire: three consecutive UNMOVED adversary grades within this frame trigger a frame audit.
 - Expiry: 2026-12-18. With no exit by then the frame closes and Owen decides what follows.
