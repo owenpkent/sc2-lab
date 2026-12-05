@@ -27,7 +27,9 @@ and the summarizer excludes and counts them. The sample-derived columns (stratum
 MMRs) always come from the current sample, also on unverified rows and on held rows that are not
 retried. With --retry-failed, a cached export that passes the reuse test but cannot build a row
 is not reused again: the source replay is extracted once (measured values stay if that fails
-too). --limit N processes only the
+too). A malformed cached export (non-JSON or truncated record, a frame without its timestamp or
+with a field of the wrong type) counts as one that cannot build a row, for that replay only: the
+run does not abort. --limit N processes only the
 first N sample rows; every other checkpoint row is kept, in sample order, and is not counted in
 the failure rules or the summary totals. A sample file that is also an export or the lock file is
 refused before any work. A recorded failure is not retried unless
@@ -137,16 +139,16 @@ def guard_outputs(sample_path, sample, out_dir) -> None:
 
 def is_complete(path: Path) -> bool:
     """True when the export ends with an untruncated end record (extract.py publishes only then)."""
-    if not path.is_file() or path.stat().st_size == 0:
-        return False
-    with path.open("rb") as f:
-        f.seek(max(0, path.stat().st_size - 4096))
-        tail = f.read().decode("utf-8", "replace").strip().splitlines()
     try:
+        if not path.is_file() or path.stat().st_size == 0:
+            return False
+        with path.open("rb") as f:
+            f.seek(max(0, path.stat().st_size - 4096))
+            tail = f.read().decode("utf-8", "replace").strip().splitlines()
         rec = json.loads(tail[-1])
-    except (IndexError, ValueError):
+    except (OSError, IndexError, ValueError):
         return False
-    return rec.get("type") == "end" and not rec.get("truncated", False)
+    return isinstance(rec, dict) and rec.get("type") == "end" and not rec.get("truncated", False)
 
 
 def load_sample(path: Path) -> list[dict]:
@@ -200,15 +202,24 @@ def base_row(s: dict) -> dict:
 
 
 def fill_from_export(row: dict, jsonl: Path) -> None:
-    """Fill the timings columns from a complete export. Raises ReplayFormatError if unusable."""
-    meta, frames, end = render.load_jsonl(jsonl)
-    tim = timings.compute_timings(meta, frames, end)
-    row["observed_race"] = timings._race(meta) or ""
-    result, note = timings.benchmark_result(meta, end)
-    row["end_shortfall_loops"] = timings._fmt(timings.end_shortfall(meta, end))
+    """Fill the timings columns from a complete export. Raises ReplayFormatError (a ValueError) if
+    unusable, also for a malformed record that the parsing and timing code reject with a KeyError
+    (a frame without its timestamp), IndexError, TypeError or AttributeError (a field of the wrong
+    shape): one bad export never aborts the run."""
+    try:
+        meta, frames, end = render.load_jsonl(jsonl)
+        tim = timings.compute_timings(meta, frames, end)
+        race = timings._race(meta) or ""
+        result, note = timings.benchmark_result(meta, end)
+        shortfall = timings._fmt(timings.end_shortfall(meta, end))
+        length = (end or {}).get("t", frames[-1]["t"])
+    except (KeyError, IndexError, TypeError, AttributeError) as e:
+        raise render.ReplayFormatError(f"malformed record: {type(e).__name__}: {e}") from e
+    row["observed_race"] = race
+    row["end_shortfall_loops"] = shortfall
     row["result"], row["result_reason"] = result or "", note or ""
     row["observed_result"] = (end or {}).get("observed_result") or ""
-    row["game_length_s"] = (end or {}).get("t", frames[-1]["t"])
+    row["game_length_s"] = length
     row["jsonl_bytes"] = jsonl.stat().st_size
     for k in TIMING_COLS:
         v = tim[k]["value"]

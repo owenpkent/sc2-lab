@@ -551,3 +551,53 @@ def test_retry_keeps_the_prior_measurements_when_extraction_also_fails(tmp_path)
     r = _rows(tmp_path)[0]
     assert fake.calls == ["id00.SC2Replay"] and r["status"] == "unverified"
     assert "gone" in r["error"] and r["workers_3min"] == good["workers_3min"]
+
+
+def _edit_last_frame(path, drop=(), **set_):
+    lines = path.read_text(encoding="utf-8").splitlines()
+    fr = json.loads(lines[-2])
+    for k in drop:
+        fr.pop(k)
+    fr.update(set_)
+    lines[-2] = json.dumps(fr)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize("edit", [{"drop": ["t"]}, {"t": "late"}])
+def test_malformed_frame_is_an_unusable_cache_not_an_abort(tmp_path, edit):
+    _run(tmp_path, _sample(1), Fake())
+    good = _rows(tmp_path)[0]
+    cache = tmp_path / "out" / "id00.jsonl"
+    _edit_last_frame(cache, **edit)
+    assert rb.usable_cache(cache, 1, "id00")  # header and end record look fine
+    _run(tmp_path, _sample(1), Fake())  # a normal resume must not abort or stay ok
+    r = _rows(tmp_path)[0]
+    assert r["status"] == "unverified" and "malformed record" in r["error"]
+    fake = Fake()
+    _run(tmp_path, _sample(1), fake, retry_failed=True)
+    r = _rows(tmp_path)[0]
+    assert fake.calls == ["id00.SC2Replay"] and r["status"] == "ok"
+    assert {k: v for k, v in r.items() if k != "extract_s"} == {
+        k: v for k, v in good.items() if k != "extract_s"}
+
+
+@pytest.mark.parametrize("bad", ["not json", "[1, 2]", "5", '{"type": "frame", "t": 1'])
+def test_malformed_record_in_the_middle_never_aborts_and_is_never_ok(tmp_path, bad):
+    _run(tmp_path, _sample(1), Fake())
+    cache = tmp_path / "out" / "id00.jsonl"
+    lines = cache.read_text(encoding="utf-8").splitlines()
+    lines.insert(3, bad)
+    cache.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    _run(tmp_path, _sample(1), Fake())
+    assert _rows(tmp_path)[0]["status"] == "unverified"
+    fake = Fake()
+    _run(tmp_path, _sample(1), fake, retry_failed=True)
+    assert fake.calls == ["id00.SC2Replay"] and _rows(tmp_path)[0]["status"] == "ok"
+
+
+def test_end_record_that_is_not_an_object_is_an_incomplete_export(tmp_path):
+    cache = tmp_path / "e.jsonl"
+    _write_export(cache)
+    lines = cache.read_text(encoding="utf-8").splitlines()
+    cache.write_text("\n".join(lines[:-1] + ["[1]"]) + "\n", encoding="utf-8")
+    assert rb.is_complete(cache) is False
