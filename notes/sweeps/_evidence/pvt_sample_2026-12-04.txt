@@ -1,0 +1,16 @@
+Human Protoss vs Terran sample draw, 2026-12-04. Final: not to be redrawn.
+
+Command (run in WSL, from the repo root):
+    python3 scripts/replay_data/draw_pvt_sample.py ~/replays/4.9.2/index.csv notes/sweeps/_evidence/pvt_sample_2026-12-04.csv --seed 20261204
+
+Seed 20261204. Index: ~/replays/4.9.2/index.csv from index_replays.py (full 4.9.2 index of 2026-12-02).
+Population as count_pvt.py: version 4.9.2.74741, one Protoss and one Terran, both MMR >= 4500, split train or none.
+Strata: A = map name exactly "Acropolis LE"; B = every other map name. 100 replays each, sorted by replay id, random.Random(seed).sample.
+
+Output (pvt_sample_2026-12-04.csv): stratum, replay id, map, both MMRs, Protoss player id, Protoss result, duration.
+It holds replay ids (content hashes), map names and numbers only: no player names.
+
+Result:
+stratum A: 100 replays, Protoss wins 50, losses 49, other 1 (one game with result Undecided, duration 126)
+stratum B: 100 replays, Protoss wins 51, losses 49, other 0
+Strata are never pooled without weights. The Undecided game stays in the sample (no swap after the draw).

@@ -1,6 +1,10 @@
 """Extract a top-down record of a replay to JSONL (runs in WSL with the burnysc2 venv).
 
-Usage: extract.py <replay> <out.jsonl> [--every-loops 11] [--player-id 1]
+Usage: extract.py <replay> <out.jsonl> [--every-loops 11] [--player-id 1] [--stats-only]
+
+--stats-only writes frames without unit rows ("units": []) and sets "stats_only": true in meta. It is for
+the opponent pass: extract the same replay with --player-id set to the other player, saved as
+<stem>.opp.jsonl beside <stem>.jsonl, and render.py draws that player's curves next to ours.
 
 Route: raw protocol through python-sc2's SC2Process (start the game process, RequestStartReplay with
 raw and score interfaces, then repeated RequestStep plus RequestObservation). Needs the game, so it is
@@ -103,7 +107,7 @@ def unit_row(u, structure_types: set[int]) -> list:
     ]
 
 
-def frame_record(obs, structure_types: set[int]) -> dict:
+def frame_record(obs, structure_types: set[int], stats_only: bool = False) -> dict:
     pc = obs.player_common
     sc = obs.score.score_details
     loop = obs.game_loop
@@ -111,7 +115,7 @@ def frame_record(obs, structure_types: set[int]) -> dict:
         "type": "frame",
         "loop": loop,
         "t": round(loop / 22.4, 2),
-        "units": [unit_row(u, structure_types) for u in visible_units(obs)],
+        "units": [] if stats_only else [unit_row(u, structure_types) for u in visible_units(obs)],
         "stats": {
             "minerals": pc.minerals,
             "vespene": pc.vespene,
@@ -123,6 +127,7 @@ def frame_record(obs, structure_types: set[int]) -> dict:
             "idle_workers": pc.idle_worker_count,
             "collection_rate_minerals": sc.collection_rate_minerals,
             "collection_rate_vespene": sc.collection_rate_vespene,
+            "lost_army_value": sc.lost_minerals.army + sc.lost_vespene.army,
         },
     }
 
@@ -133,6 +138,31 @@ def result_name(player_result) -> str | None:
     if player_result is None or not player_result.HasField("result"):
         return None
     return RESULT_NAMES.get(int(player_result.result))
+
+
+def _enum_name(msg, field: str, enum_type) -> str | None:
+    """Enum name of a proto2 field, or None when unset (an unset enum reads back as its first value)."""
+    if not msg.HasField(field):
+        return None
+    return enum_type.Name(int(getattr(msg, field)))
+
+
+def player_meta(pi) -> dict:
+    """Meta entry for one PlayerInfoExtra: id, race, result, type, difficulty, ai_build and name.
+    Difficulty and AI build come from the replay header only; a field the header leaves unset is None."""
+    from s2clientprotocol import common_pb2 as common_pb
+    from s2clientprotocol import sc2api_pb2 as sc_pb
+
+    p = pi.player_info
+    return {
+        "id": p.player_id,
+        "race": common_pb.Race.Name(p.race_actual),
+        "result": metadata_result(pi),
+        "type": _enum_name(p, "type", sc_pb.PlayerType),
+        "difficulty": _enum_name(p, "difficulty", sc_pb.Difficulty),
+        "ai_build": _enum_name(p, "ai_build", sc_pb.AIBuild),
+        "name": p.player_name if p.HasField("player_name") else None,
+    }
 
 
 def metadata_result(player_info_extra) -> str | None:
@@ -151,7 +181,7 @@ def observed_result(player_results, player_id: int) -> str | None:
 
 
 async def capture(server, f, every: int, structure_types: set[int], header_loops: int,
-                  player_id: int = 1):
+                  player_id: int = 1, stats_only: bool = False):
     """Step and record until SC2 reports a player result. Returns
     (frames, last_loop, duration_loops, observed_result).
 
@@ -174,7 +204,9 @@ async def capture(server, f, every: int, structure_types: set[int], header_loops
         ended = getattr(obs_resp, "status", None) == STATUS_ENDED
         if not (n and obs.game_loop == last_loop):  # a repeated poll of the same loop is not a new frame
             last_loop = obs.game_loop
-            f.write(json.dumps(frame_record(obs, structure_types), separators=(",", ":")) + "\n")
+            rec = (frame_record(obs, structure_types, stats_only=True) if stats_only
+                   else frame_record(obs, structure_types))
+            f.write(json.dumps(rec, separators=(",", ":")) + "\n")
             n += 1
         if done:
             duration = last_loop
@@ -189,8 +221,7 @@ async def capture(server, f, every: int, structure_types: set[int], header_loops
     return n, last_loop, duration, result
 
 
-async def extract(replay: Path, out: Path, every: int, player_id: int) -> None:
-    from s2clientprotocol import common_pb2 as common_pb
+async def extract(replay: Path, out: Path, every: int, player_id: int, stats_only: bool = False) -> None:
     from s2clientprotocol import sc2api_pb2 as sc_pb
     from sc2.main import get_replay_version
     from sc2.sc2process import SC2Process
@@ -231,11 +262,8 @@ async def extract(replay: Path, out: Path, every: int, player_id: int) -> None:
             "player_id": player_id,
             "every_loops": every,
             "result": result,
-            "players": [
-                {"id": p.player_info.player_id, "race": common_pb.Race.Name(p.player_info.race_actual),
-                 "result": metadata_result(p)}
-                for p in info.player_info
-            ],
+            "stats_only": stats_only,
+            "players": [player_meta(p) for p in info.player_info],
         }
         # write to a sibling temp file and publish only after the protocol confirmed the end
         tmp, fh = staging_file(out)
@@ -243,7 +271,8 @@ async def extract(replay: Path, out: Path, every: int, player_id: int) -> None:
             with fh as f:
                 f.write(json.dumps(meta) + "\n")
                 n, last_loop, duration, observed = await capture(
-                    server, f, every, structure_types, info.game_duration_loops, player_id)
+                    server, f, every, structure_types, info.game_duration_loops, player_id,
+                    stats_only)
                 f.write(json.dumps({"type": "end", "loop": duration, "t": round(duration / 22.4, 2),
                                     "last_frame_loop": last_loop, "observed_result": observed, "frames": n,
                                     "truncated": False}) + "\n")
@@ -262,6 +291,8 @@ def main() -> int:
     ap.add_argument("out", type=Path)
     ap.add_argument("--every-loops", type=int, default=11)
     ap.add_argument("--player-id", type=int, default=1)
+    ap.add_argument("--stats-only", action="store_true",
+                    help="write frames without unit rows (the opponent pass)")
     a = ap.parse_args()
     if not a.replay.is_file():
         print(f"abstain: replay not found: {a.replay}", file=sys.stderr)
@@ -272,7 +303,7 @@ def main() -> int:
     if same_file(a.replay, a.out):
         print(f"abstain: output path {a.out} is the input replay", file=sys.stderr)
         return 2
-    asyncio.run(extract(a.replay.resolve(), a.out, a.every_loops, a.player_id))
+    asyncio.run(extract(a.replay.resolve(), a.out, a.every_loops, a.player_id, a.stats_only))
     return 0
 
 

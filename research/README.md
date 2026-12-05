@@ -124,6 +124,18 @@ all 12 audited first-pass verdicts. 51 claims render. With the brief forbidding 
 neither checker attempted one this run. A JaxMARL speed table was too garbled in the PDF text to
 quote, so its numbers stay out of the claims.
 
+**training-vs-execution (2026-12-04).** 39 documents cached (15 full text). The seeds found most
+method papers only as abstracts, so the key ones were added as arXiv full text by hand, and
+Semantic Scholar answered 429 on the AlphaStar seed. 31 claims; 5 failed entailment on first pass
+(16 per cent), each a subject or setting just outside the quote. The orchestrator sent two
+borderline passes back too (a paradigm described as background, claimed as "defined"). All seven
+were repaired by widening or narrowing; the re-check passed all seven and agreed with three
+audited first-pass verdicts. 31 claims rendered at first. The online-adaptation side is thin: no cached
+source reports in-game learning by a StarCraft bot, and the AlphaStar Nature paper was first cached as
+metadata only.
+
+**training-vs-execution, final state after two review rounds (2026-12-04).** 33 claims, all 33 verified and rendered. Round one (pull request 18) found the AlphaStar full text already in the project (same DOI, same sha256 as the alphastar-league pin), SMAC and JaxMARL tagged preprint where `smac-testbeds` records them as primary, and an adaptation search count given as one paper when the fetcher returned 6 records and stored 1. The Nature text was taken from the project's existing cache (hash checked against the pin) and two AlphaStar claims (c32, c33) were added on its three Battle.net evaluation snapshots and the anonymous, blind match conditions. Five venue seeds (OpenAlex, Crossref, Semantic Scholar) lifted SMAC and JaxMARL from preprint to primary, the tier change the pipeline sets. A separate checker then passed c32 and c33 (`entailed: yes`, fingerprints matching), so the check is complete and none is pending. Round two found the stored venue labels wrong: the pipeline cannot set better ones (no DOI exists for either proceedings version, and the stored venue changes only when a tier is lifted), so the correct details are recorded here and in the page's open questions. SMAC was published at the International Conference on Autonomous Agents and Multiagent Systems (AAMAS 2019), arXiv posting 2019; JaxMARL at NeurIPS 2024 (Datasets and Benchmarks Track), arXiv posting 2023. The page shows the stored labels (Adaptive Agents and Multi-Agents Systems, neural information processing systems) with the arXiv year.
+
 ## Tiers
 
 | Tier | What | May carry a numeric `value` |

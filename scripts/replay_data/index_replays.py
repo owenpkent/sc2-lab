@@ -19,10 +19,14 @@ import importlib.util
 import json
 import os
 import sys
+import tempfile
 import time
 from collections import Counter, defaultdict
 from multiprocessing import Pool
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pathguard import refuse_alias  # noqa: E402
 
 HEADER = ["replay", "pack", "unplugged_split", "version", "map", "duration",
           "race1", "mmr1", "apm1", "result1", "race2", "mmr2", "apm2", "result2"]
@@ -105,17 +109,22 @@ def check_parser():
 
 
 def write_index(out, rows):
-    tmp = out.with_name(out.name + ".tmp")
-    with tmp.open("w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(HEADER)
-        w.writerows(rows)
-    os.replace(tmp, out)
+    fd, name = tempfile.mkstemp(prefix=out.name + ".", suffix=".partial", dir=out.parent)
+    tmp = Path(name)
+    try:
+        with os.fdopen(fd, "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(HEADER)
+            w.writerows(rows)
+        os.replace(tmp, out)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def main():
     root, lists, version, out = (Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3],
                                  Path(sys.argv[4]))
+    refuse_alias(out, lists, what="split lists")
     t0 = time.time()
     pack_of = load_pack_of(root)
     split = load_split(lists, version)

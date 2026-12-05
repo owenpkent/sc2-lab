@@ -1,0 +1,6 @@
+Vendored from https://github.com/owenpkent/okstudio-style
+Commit: 6fc4df7379dfc86e2e6894d6746844ef5955a873
+Files: web/tokens.css (unchanged, copied as tokens.css), LICENSE (MIT).
+Fonts (Roboto, OFL) are not vendored: the page uses the system font fallbacks in tokens.css.
+page.py inlines tokens.css into each generated page and drops its comments (one comment holds a
+Google Fonts link, and the page makes no network requests).

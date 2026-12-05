@@ -34,10 +34,16 @@ for i in zipfile.ZipFile(sys.argv[1]).infolist():
 if bad:
     sys.exit(1)
 # the legacy member list may be incomplete: rebuild it from the same central directory
-tmp = sys.argv[3] + ".tmp"
-with open(tmp, "w", encoding="utf-8", newline=chr(10)) as f:
-    f.writelines(i.filename + chr(10) for i in zipfile.ZipFile(sys.argv[1]).infolist())
-os.replace(tmp, sys.argv[3])
+import tempfile
+fd, tmp = tempfile.mkstemp(prefix=os.path.basename(sys.argv[3]) + ".", suffix=".partial",
+                           dir=os.path.dirname(os.path.abspath(sys.argv[3])))
+try:
+    with os.fdopen(fd, "w", encoding="utf-8", newline=chr(10)) as f:
+        f.writelines(i.filename + chr(10) for i in zipfile.ZipFile(sys.argv[1]).infolist())
+    os.replace(tmp, sys.argv[3])
+finally:
+    if os.path.exists(tmp):
+        os.unlink(tmp)
 '
 one() {
   z="$1"; b="${z%.zip}"; st="$ROOT/staging/$b"

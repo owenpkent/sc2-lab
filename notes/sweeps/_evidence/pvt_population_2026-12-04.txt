@@ -1,0 +1,169 @@
+Command (WSL, run from the repo root): python3 scripts/replay_data/count_pvt.py ~/replays/4.9.2/index.csv
+Date: 2026-12-04
+Script: scripts/replay_data/count_pvt.py as first committed (written 2026-12-04)
+Input: ~/replays/4.9.2/index.csv (index_replays.py output, 2026-12-02)
+
+rows read 928207
+rows on version 4.9.2.74741 924995
+Protoss vs Terran rows (one of each) 221439
+MMR missing means absent, empty or zero.
+all P v T: games 221439 | both MMR present 158581 | MMR missing 62858 | both >= 4500 10063 | both >= 5000 4088
+split train: games 37110 | both MMR present 37110 | MMR missing 0 | both >= 4500 9005 | both >= 5000 3696
+split test: games 481 | both MMR present 481 | MMR missing 0 | both >= 4500 130 | both >= 5000 50
+split none: games 183848 | both MMR present 120990 | MMR missing 62858 | both >= 4500 928 | both >= 5000 342
+
+benchmark population, both MMR >= 4500, split train or none: 9933 games
+map (raw name as in index) | games | Protoss wins | Protoss losses | other
+Kairos Junction LE | 798 | 434 | 363 | 1
+Acropolis LE | 741 | 402 | 335 | 4
+King's Cove LE | 707 | 364 | 339 | 4
+New Repugnancy LE | 703 | 368 | 330 | 5
+Cyber Forest LE | 610 | 338 | 268 | 4
+Thunderbird LE | 522 | 280 | 242 | 0
+凯罗斯中转站-天梯版 | 437 | 226 | 211 | 0
+카이로스 정션 - 래더 | 429 | 212 | 217 | 0
+아크로폴리스 - 래더 | 388 | 204 | 182 | 2
+킹스 코브 - 래더 | 359 | 175 | 183 | 1
+사이버 포레스트 - 래더 | 340 | 179 | 159 | 2
+뉴 리퍼그넌시 - 래더 | 337 | 175 | 160 | 2
+滨海卫城-天梯版 | 323 | 180 | 142 | 1
+Turbo Cruise '84 LE | 315 | 167 | 147 | 1
+宿怨战场-天梯版 | 295 | 139 | 154 | 2
+赛博森林-天梯版 | 291 | 148 | 143 | 0
+썬더버드 - 래더 | 273 | 152 | 121 | 0
+国王藏宝地-天梯版 | 242 | 128 | 113 | 1
+雷鸟-天梯版 | 189 | 92 | 97 | 0
+터보 크루즈 '84 - 래더 | 127 | 63 | 64 | 0
+涡轮巡飞城-天梯版 | 116 | 60 | 56 | 0
+Станция Кайрос РВ | 96 | 48 | 48 | 0
+Acropolis EC | 85 | 55 | 30 | 0
+Croisement de Kairos EC | 82 | 47 | 35 | 0
+Королевская бухта РВ | 75 | 37 | 37 | 1
+Discordance EC | 71 | 42 | 29 | 0
+Baie du Roi EC | 69 | 39 | 30 | 0
+Акрополь РВ | 68 | 46 | 22 | 0
+Forêt cybernétique EC | 65 | 44 | 21 | 0
+Киберлес РВ | 65 | 29 | 35 | 1
+Новое противостояние РВ | 63 | 38 | 25 | 0
+Akropolis LE | 51 | 31 | 20 | 0
+Oiseau de foudre EC | 50 | 28 | 22 | 0
+Cyberwald LE | 42 | 18 | 24 | 0
+Kairoskreuz LE | 41 | 20 | 21 | 0
+Königsstrand LE | 41 | 20 | 21 | 0
+Буревестник РВ | 40 | 23 | 16 | 1
+Turbodrome ’84 EC | 33 | 22 | 11 | 0
+Erneuter Aufruhr LE | 32 | 11 | 21 | 0
+Nowa Repugnacja ER | 26 | 9 | 17 | 0
+Królewska Zatoka ER | 22 | 9 | 13 | 0
+Rozdroże Kairosa ER | 21 | 10 | 11 | 0
+Donnervogel LE | 17 | 4 | 13 | 0
+Acropoli LE | 15 | 7 | 8 | 0
+Acrópolis EJ | 15 | 10 | 5 | 0
+Cruce de Kairos EE | 15 | 10 | 5 | 0
+Cyberlas ER | 13 | 6 | 6 | 1
+Cala del Rey EE | 12 | 5 | 6 | 1
+Nueva Incongruencia EJ | 12 | 8 | 4 | 0
+Турбокруиз-84 РВ | 12 | 8 | 4 | 0
+Akropol ER | 11 | 3 | 8 | 0
+凱羅斯交會點 - 天梯版 | 11 | 6 | 5 | 0
+Cruce de Kairos EJ | 9 | 3 | 5 | 1
+Uccello del tuono LE | 8 | 7 | 1 | 0
+電子叢林 - 天梯版 | 8 | 7 | 1 | 0
+Acrópolis EE | 7 | 5 | 2 | 0
+Ciberbosque EJ | 7 | 5 | 2 | 0
+Pájaro de trueno EJ | 7 | 1 | 6 | 0
+Ciberbosque EE | 6 | 3 | 3 | 0
+Nueva Repugnancia EE | 6 | 4 | 2 | 0
+Ptak Gromu ER | 6 | 2 | 4 | 0
+Stazione Kairos LE | 6 | 6 | 0 | 0
+Super turbo 84 LE | 5 | 4 | 1 | 0
+Thunderbird EE | 5 | 3 | 2 | 0
+新生衝突點 - 天梯版 | 5 | 2 | 3 | 0
+雷鳥 - 天梯版 | 5 | 5 | 0 | 0
+Covo del Re LE | 4 | 3 | 1 | 0
+國王海灣 - 天梯版 | 4 | 1 | 3 | 0
+Cala real EJ | 3 | 0 | 3 | 0
+Foresta cibernetica LE | 3 | 1 | 2 | 0
+Turbojazda 84 ER | 3 | 1 | 2 | 0
+衛城 - 天梯版 | 3 | 2 | 1 | 0
+Acrópole LE | 2 | 2 | 0 | 0
+Crucero turbo '84 EJ | 2 | 1 | 1 | 0
+Nuova avversione LE | 2 | 0 | 1 | 1
+動力巡航 '84 - 天梯版 | 2 | 1 | 1 | 0
+Junção Kairos LE | 1 | 0 | 1 | 0
+Turbo Cruise '84 EE | 1 | 0 | 1 | 0
+total | 9933 | 5248 | 4648 | 37
+
+benchmark population, both MMR >= 5000, split train or none: 4038 games
+map (raw name as in index) | games | Protoss wins | Protoss losses | other
+Kairos Junction LE | 362 | 191 | 171 | 0
+King's Cove LE | 333 | 162 | 169 | 2
+Acropolis LE | 330 | 179 | 150 | 1
+New Repugnancy LE | 317 | 160 | 156 | 1
+Cyber Forest LE | 256 | 150 | 103 | 3
+Thunderbird LE | 245 | 136 | 109 | 0
+카이로스 정션 - 래더 | 197 | 102 | 95 | 0
+킹스 코브 - 래더 | 193 | 97 | 95 | 1
+사이버 포레스트 - 래더 | 174 | 93 | 81 | 0
+아크로폴리스 - 래더 | 172 | 88 | 84 | 0
+썬더버드 - 래더 | 159 | 89 | 70 | 0
+뉴 리퍼그넌시 - 래더 | 157 | 89 | 67 | 1
+Turbo Cruise '84 LE | 143 | 65 | 78 | 0
+凯罗斯中转站-天梯版 | 85 | 42 | 43 | 0
+赛博森林-天梯版 | 79 | 41 | 38 | 0
+宿怨战场-天梯版 | 65 | 32 | 31 | 2
+国王藏宝地-天梯版 | 63 | 32 | 31 | 0
+滨海卫城-天梯版 | 61 | 36 | 24 | 1
+터보 크루즈 '84 - 래더 | 54 | 23 | 31 | 0
+Станция Кайрос РВ | 41 | 24 | 17 | 0
+雷鸟-天梯版 | 41 | 23 | 18 | 0
+涡轮巡飞城-天梯版 | 33 | 18 | 15 | 0
+Королевская бухта РВ | 30 | 15 | 14 | 1
+Киберлес РВ | 28 | 14 | 13 | 1
+Acropolis EC | 27 | 18 | 9 | 0
+Croisement de Kairos EC | 24 | 14 | 10 | 0
+Forêt cybernétique EC | 24 | 16 | 8 | 0
+Акрополь РВ | 24 | 16 | 8 | 0
+Новое противостояние РВ | 23 | 17 | 6 | 0
+Akropolis LE | 21 | 15 | 6 | 0
+Cyberwald LE | 20 | 10 | 10 | 0
+Königsstrand LE | 19 | 11 | 8 | 0
+Буревестник РВ | 19 | 9 | 9 | 1
+Baie du Roi EC | 18 | 7 | 11 | 0
+Kairoskreuz LE | 18 | 9 | 9 | 0
+Discordance EC | 17 | 11 | 6 | 0
+Erneuter Aufruhr LE | 16 | 8 | 8 | 0
+Nowa Repugnacja ER | 13 | 3 | 10 | 0
+Oiseau de foudre EC | 13 | 5 | 8 | 0
+Turbodrome ’84 EC | 11 | 7 | 4 | 0
+Królewska Zatoka ER | 10 | 6 | 4 | 0
+Rozdroże Kairosa ER | 10 | 5 | 5 | 0
+Acropoli LE | 6 | 3 | 3 | 0
+Cyberlas ER | 6 | 2 | 4 | 0
+Uccello del tuono LE | 6 | 5 | 1 | 0
+凱羅斯交會點 - 天梯版 | 6 | 4 | 2 | 0
+Cala del Rey EE | 5 | 1 | 4 | 0
+Cruce de Kairos EE | 5 | 3 | 2 | 0
+Donnervogel LE | 5 | 0 | 5 | 0
+Турбокруиз-84 РВ | 5 | 3 | 2 | 0
+Super turbo 84 LE | 4 | 3 | 1 | 0
+電子叢林 - 天梯版 | 4 | 4 | 0 | 0
+Akropol ER | 3 | 1 | 2 | 0
+Ciberbosque EE | 3 | 1 | 2 | 0
+Covo del Re LE | 3 | 2 | 1 | 0
+Nueva Incongruencia EJ | 3 | 2 | 1 | 0
+Nueva Repugnancia EE | 3 | 1 | 2 | 0
+Pájaro de trueno EJ | 3 | 0 | 3 | 0
+Stazione Kairos LE | 3 | 3 | 0 | 0
+Thunderbird EE | 3 | 2 | 1 | 0
+雷鳥 - 天梯版 | 3 | 3 | 0 | 0
+Acrópolis EE | 2 | 1 | 1 | 0
+Acrópolis EJ | 2 | 2 | 0 | 0
+Nuova avversione LE | 2 | 0 | 1 | 1
+國王海灣 - 天梯版 | 2 | 0 | 2 | 0
+新生衝突點 - 天梯版 | 2 | 1 | 1 | 0
+Ciberbosque EJ | 1 | 0 | 1 | 0
+Cruce de Kairos EJ | 1 | 0 | 1 | 0
+Crucero turbo '84 EJ | 1 | 1 | 0 | 0
+Turbo Cruise '84 EE | 1 | 0 | 1 | 0
+total | 4038 | 2136 | 1886 | 16

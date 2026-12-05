@@ -415,7 +415,7 @@ Core came at 1:51 to 1:53 (1:30 to 1:36 without) and the first Zealot or Stalker
 63, 69, 72), main at 6:47, 6:47 and 5:58, and the games ended at 7:32, 7:32 and 7:24: the first enemy
 army unit reached a Nexus at 3:33, and these were the three shortest games of the batch. Games 63 and
 69 are identical in every column: no third Nexus was started in game 69 (Probes peaked at 39 at
-4:07 with the natural complete, then fell to 21 by 5:00 while the natural was attacked and lost at
+4:08.9 with the natural complete, then fell to 21 by 5:00 while the natural was attacked and lost at
 4:19; see below). `third` placed a third Nexus in 5 of the 9 games that used it (games 65, 68, 70, 71
 and 73), at 5:50 without `natural` and at 4:26 to 4:46 with it. Four of them completed it (5:36 to
 7:00), and Probes passed 44 in games 65, 68, 70 and 71 (peaks 60, 60, 55 and 60). In game 73 the
@@ -426,10 +426,12 @@ was within 18 units of a Nexus from then until 7:28, and 17 samples between 5:47
 or more minerals with 38 or more Probes. In game 67 the only visible enemy near a Nexus before
 7:28 was a Banshee (3 supply) during 6:05 to 6:26 and 7:01 to 7:28, which a minor-threat block in
 the bot code (one harasser stopping the third; fixed after the review) would explain only for
-those spans: 400 minerals were banked at 6:22 with the Banshee in range, but 16 further samples at
-8:00 to 9:22 had 400 or more minerals with nothing in range. So that defect is consistent with game
-67 for about 20 seconds and not with game 66, and the cause stays undetermined (the replay holds
-no orders). In game 69 Probes reached 38 at 4:07 (peak 39) with the natural built (complete at
+those spans: 400 minerals were banked at 6:22 with the Banshee in range (and no Stalker, so the
+old defense rule would not have blocked on that observation), but 16 further samples at 8:00 to
+9:22 had 400 or more minerals with nothing in range. The overlap with affordability is observable
+and its duration is not: the extracts do not show how long any expansion was delayed, and the
+cause stays undetermined (the replay holds no orders). In game 69 Probes reached 38 at 4:07 and
+peaked at 39 at 4:08.9 with the natural built (complete at
 2:41) but the natural was being attacked by 12 supply of Marines and Marauders (27 at most, in
 range from 4:07 to 6:47), minerals were 5 (never above 190 afterwards), and the natural fell at
 4:19, so no third was possible under either rule. Game 72 peaked at 37 Probes. On Acropolis seed 321 the games lasted 13:32, 17:26, 18:31 and 20:43 against
@@ -453,7 +455,7 @@ Amendment 2026-12-04, after review: fixed-time values taken after a game ended a
 the end; those cells are `n/a` in the first table. Games 37 to 60 all lasted 10:28 or longer and
 were unchanged. The game 69 Probe peak (39) contradicted the earlier sentence that it never
 reached 38 Probes; the third-base paragraph now states what the extracts show for games 66, 67 and
-69, and leaves the cause of the missing third Nexus in games 66 and 67 undetermined. Three review
+69, and leaves the cause of the missing third Nexus in games 66 and 67 undetermined. A later review removed the estimate that the harasser defect explains about 20 seconds of game 67 (the delay is not measured) and corrected the game 69 times: 38 Probes at 4:07.1, peak 39 at 4:08.9. Three review
 findings on the bot code changed it after these games were played (a minor harasser could block a
 due third Nexus, a second Gateway could be built while the first was finishing, and the Probe cap
 counted a Nexus order before the Nexus existed); the games above were not rerun.
