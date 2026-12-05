@@ -66,12 +66,13 @@ The A1 registration and exploratory history are in
   CPU-smoke and quick outputs were regenerated at `3d56770`, and the GPU pilot passed at
   `26eb6b1` on 2026-12-04 (attempt 3; [evidence](experiments/b/_evidence/b0_pilot.txt)): about
   5.7 minutes per run on 2s3z, a rough batch estimate of 26.6 h from those runs only. Frozen on
-  2026-12-04 at `e26fa8d` (frame B0-calibration in [TODO.md](TODO.md)). Next: Owen's go or no-go
-  on the batch.
+  2026-12-04 at `e26fa8d` (frame B0-calibration in [TODO.md](TODO.md)). Batch piece 1 ran the
+  same day: the 14 C1 controls and 31 of 280 planned runs, no aborts. Next: more pieces when Owen
+  says the GPU is free (about 18 to 28 h left).
 
 **Frame B0-calibration open** (registered 2026-12-04 at the B0 freeze; the frameless-window guard, reworded 2026-12-03, applies again when it closes).
-Next: A1 is banked (LEARNINGS #1); B0 is frozen (2026-12-04, at `e26fa8d`) and waits for
-Owen's go or no-go on the B0 batch (roughly 26.6 h of GPU from 2s3z timings, shared with Unreal renders). The adversary re-check
+Next: A1 is banked (LEARNINGS #1); B0 is frozen (2026-12-04, at `e26fa8d`), its batch is 31 of
+280 runs in, and further pieces wait for Owen's go-ahead on the GPU (roughly 18 to 28 h left, shared with Unreal renders). The adversary re-check
 ran on 2026-12-01 (CPU only): [A1](experiments/a/_a1_macro_vs_builtin_preRun_recheck_adversary.md) and
 [B0](experiments/b/_b0_smax_ippo_vs_mappo_preRun_recheck_adversary.md) are both PASS_WITH_FIXES,
 grade MOVED. All twelve blocking fixes are applied (four for A1; one blocking the B0 pilot and

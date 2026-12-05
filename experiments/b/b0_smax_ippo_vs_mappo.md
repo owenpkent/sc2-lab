@@ -476,3 +476,21 @@ To do, in this order:
   same caveats as attempt 2 (2s3z only; the same IPPO seed took 359 s in P0 and 302 s in C3).
   `pilot_problems` and `memory_problems` return no problems.
   Evidence: [_evidence/b0_pilot.txt](_evidence/b0_pilot.txt).
+
+### Batch log
+
+Each piece of the batch (`--full`) is listed here: date, window, rows written, how it ended. Win
+rates are not discussed here before the batch is complete; they are in the results file.
+
+- 2026-12-04, piece 1, at freeze commit `e26fa8d` (HEAD `809dc33`, code under `experiments/b`
+  unchanged). Owen said the GPU was free for 3 hours; no render, video or ComfyUI process was
+  running. Limits as in the pilot: memory fraction 0.5, eight CPU threads, nice 10, and a
+  170-minute timeout that sends SIGTERM (not SIGINT, see "Stopping rule"). Ran 18:45 to 21:10.
+  Stopped early by the operator (SIGTERM to the recorded PID) so the PC could shut down. Rows:
+  the 14 C1 controls and 31 planned runs (IPPO on 3m, 2s3z and 25m, seeds 0 to 9, and 3s5z
+  seed 0). Every row is complete, no `ABORT` line and no restart log; the 3s5z seed 1 run that
+  was in progress wrote nothing and is repeated on resume. Wall-clock per run: 3m 206 s,
+  2s3z 225 s, 25m 410 s (means; the first run of the batch carried about 50 s of compilation).
+  GPU at most about 12 GB in use (all processes), 55 per cent load and 53 C. Remaining: 249
+  planned runs; from these timings about 18 to 28 h of GPU, the upper end assuming the larger
+  scenarios run at about twice the small ones.

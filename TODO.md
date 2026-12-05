@@ -120,7 +120,9 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
 - Tripwire: three consecutive UNMOVED adversary grades within this frame trigger a frame audit.
 - Expiry: 2026-12-18. With no exit by then the frame closes and Owen decides what follows.
 - [ ] Owen's go-ahead on the GPU (about 27 h, can be split and resumed), then the batch
-  (`--full`), then the adversary pass, then E1, E2, E3 or E4.
+  (`--full`), then the adversary pass, then E1, E2, E3 or E4. Piece 1 done 2026-12-04: the 14
+  C1 controls and 31 of 280 planned runs, no aborts (see the batch log in the
+  pre-registration). Next: further pieces when Owen says the GPU is free.
 
 ## Candidate frames (not registered)
 
