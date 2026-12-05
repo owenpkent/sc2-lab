@@ -94,7 +94,7 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
 - [ ] Optional, exploratory and post hoc (adversary fix 6): audit level 4 wins on AcropolisLE and
   level 4 losses on Simple64 frame by frame; only 1 of 35 level 4 wins was audited.
 
-## Frame: B0-calibration (registered 2026-12-04, at the B0 freeze)
+## Frame: B0-calibration (registered 2026-12-04, at the B0 freeze; CLOSED 2026-12-05, E4, unbanked)
 
 - Question: on all 14 SMAX scenarios against the heuristic enemy, at 10 million environment steps
   and with each method's JaxMARL reference config unchanged, does MAPPO reach a different final
@@ -119,10 +119,10 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
   - E4. Owen says no-go on the GPU batch: the frame closes unbanked.
 - Tripwire: three consecutive UNMOVED adversary grades within this frame trigger a frame audit.
 - Expiry: 2026-12-18. With no exit by then the frame closes and Owen decides what follows.
-- [ ] Owen's go-ahead on the GPU (about 27 h, can be split and resumed), then the batch
-  (`--full`), then the adversary pass, then E1, E2, E3 or E4. Piece 1 done 2026-12-04: the 14
-  C1 controls and 31 of 280 planned runs, no aborts (see the batch log in the
-  pre-registration). Next: further pieces when Owen says the GPU is free.
+- [x] Closed 2026-12-05 under E4: Owen said no-go on the rest of the batch after the GPU load
+  broke up his live audio (NVIDIA driver DPCs, see the batch log and "Closure" in the
+  pre-registration). 45 rows written (14 C1, 31 of 280 runs), not analysed; nothing banked.
+  The frameless-window guard applies again.
 
 ## Candidate frames (not registered)
 
@@ -195,7 +195,7 @@ Drafts and the decision on each:
   trainer is chosen at all. If it is fit: the sign of D picks the trainer for a meaningful
   difference, and IPPO is the fallback for a practically equivalent or uncertain result.
 - [x] **A2 and B1 direction** (approved): the two candidate frames above are reworded.
-- [ ] **B0 batch go or no-go (Owen):** after the pilot, accept or refuse its wall-clock estimate.
+- [x] **B0 batch go or no-go (Owen):** go for piece 1 (2026-12-04); no-go on the rest (2026-12-05), frame closed under E4.
 
 ## Adversary re-check (2026-12-01): blocking fixes applied
 

@@ -494,3 +494,24 @@ rates are not discussed here before the batch is complete; they are in the resul
   GPU at most about 12 GB in use (all processes), 55 per cent load and 53 C. Remaining: 249
   planned runs; from these timings about 18 to 28 h of GPU, the upper end assuming the larger
   scenarios run at about twice the small ones.
+- 2026-12-05, piece 2, at freeze commit `e26fa8d` (HEAD `5cb4ca1`, code under `experiments/b`
+  unchanged). Owen said the GPU was free for 3 hours; no render, video or ComfyUI process was
+  running and the GPU sat at about 5 per cent load. Four starts, each stopped by the operator
+  (SIGTERM to the recorded PID) within about 15 minutes, before any run finished: no rows, no
+  `ABORT` line, no restart log. Cause: the batch broke up Owen's live audio (Voicemeeter, USB
+  interface on an ASIO buffer of 256 samples). Start 1 used the piece 1 limits; start 2 used four
+  CPU threads at nice 19 and still broke the audio. LatencyMon during start 3 named the DPC
+  routines of `nvlddmkm.sys` (highest 4.19 ms) and `dxgkrnl.sys` (3.76 ms), every other driver
+  below 1 ms, so the load reaches the host through the GPU driver path and CPU limits inside WSL
+  cannot help. Start 4 ran after the NVIDIA power mode was set to "Prefer maximum performance"
+  and still broke the audio. Still 45 rows: the 14 C1 controls and 31 planned runs.
+
+### Closure (2026-12-05)
+
+Owen said no-go on the rest of the GPU batch (2026-12-05): B0 is dropped so the work can go to the
+scripted bot. Frame B0-calibration closes unbanked under exit E4. Nothing is banked and nothing
+enters LEARNINGS. The 45 rows in the results file stay as written, at this freeze, and are not
+analysed: a partial batch (IPPO on four scenarios, no MAPPO run) cannot answer the registered
+question, and looking at it now would be an unregistered analysis. A rerun of B0 needs a successor
+frame and, if any code or the driver changes, a new pilot and freeze; the remaining 249 runs need
+about 18 to 28 h of GPU at times when no one is listening to audio on this PC.

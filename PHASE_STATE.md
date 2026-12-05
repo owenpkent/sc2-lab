@@ -4,7 +4,7 @@ Navigation only; [experiments/LEARNINGS.md](experiments/LEARNINGS.md) is the can
 KEEP TO ROUGHLY ONE SCREEN. Amend "Current state" in place; rotate superseded paragraphs verbatim to
 `PHASE_STATE_ARCHIVE.md` (create it on first rotation).
 
-## Current state (2026-12-03)
+## Current state (2026-12-05)
 
 **First banked result (2026-12-03): LEARNINGS #1.** A1 is done: the scripted macro bot (version 4)
 reaches L* = 4 (MediumHard) against the Terran built-in AI on the Linux build 4.9.2, 35/50 at level
@@ -67,12 +67,14 @@ The A1 registration and exploratory history are in
   `26eb6b1` on 2026-12-04 (attempt 3; [evidence](experiments/b/_evidence/b0_pilot.txt)): about
   5.7 minutes per run on 2s3z, a rough batch estimate of 26.6 h from those runs only. Frozen on
   2026-12-04 at `e26fa8d` (frame B0-calibration in [TODO.md](TODO.md)). Batch piece 1 ran the
-  same day: the 14 C1 controls and 31 of 280 planned runs, no aborts. Next: more pieces when Owen
-  says the GPU is free (about 18 to 28 h left).
+  same day: the 14 C1 controls and 31 of 280 planned runs, no aborts. **Dropped 2026-12-05
+  (E4, unbanked):** the GPU load broke up Owen's live audio (LatencyMon: NVIDIA driver DPCs up to
+  4.2 ms), and Owen chose the scripted bot over the rest of the batch.
 
-**Frame B0-calibration open** (registered 2026-12-04 at the B0 freeze; the frameless-window guard, reworded 2026-12-03, applies again when it closes).
-Next: A1 is banked (LEARNINGS #1); B0 is frozen (2026-12-04, at `e26fa8d`), its batch is 31 of
-280 runs in, and further pieces wait for Owen's go-ahead on the GPU (roughly 18 to 28 h left, shared with Unreal renders). The adversary re-check
+**No frame open** since B0-calibration closed under E4 on 2026-12-05; the frameless-window guard
+applies (development seeds only, no evaluation games). Next: the scripted v5 bot toward level 7,
+starting with attacks from different paths (Owen, 2026-12-05). A1 is banked (LEARNINGS #1).
+The adversary re-check
 ran on 2026-12-01 (CPU only): [A1](experiments/a/_a1_macro_vs_builtin_preRun_recheck_adversary.md) and
 [B0](experiments/b/_b0_smax_ippo_vs_mappo_preRun_recheck_adversary.md) are both PASS_WITH_FIXES,
 grade MOVED. All twelve blocking fixes are applied (four for A1; one blocking the B0 pilot and
