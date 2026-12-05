@@ -1,4 +1,4 @@
-"""Bot version 5 (change 1) decision helpers and import checks: no StarCraft II needed."""
+"""Offline decision tests for bot version 5."""
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -76,11 +76,16 @@ def v5_bot():
     bot.race = Race.Protoss
     bot.game_data = SimpleNamespace(units={})
     bot._distances_override_functions(0)
+    bot.enemy_units = Units([], bot)
     return bot
 
 
-def _unit(bot, unit_type, tag, *, progress=1):
-    return Unit(raw_pb2.Unit(tag=tag, unit_type=unit_type.value, build_progress=progress), bot)
+def _unit(bot, unit_type, tag, *, progress=1, snapshot=False):
+    display = raw_pb2.Snapshot if snapshot else raw_pb2.Visible
+    proto = raw_pb2.Unit(
+        tag=tag, unit_type=unit_type.value, build_progress=progress, display_type=display
+    )
+    return Unit(proto, bot, base_build=90000)
 
 
 @pytest.fixture
@@ -190,6 +195,34 @@ def test_replaces_assimilator_when_all_gateways_have_morphed(v5_bot):
     probe.stop.assert_called_once_with(queue=True)
 
 
+def test_second_assimilator_waits_for_a_ready_natural(v5_bot):
+    bot = v5_bot
+    main = _unit(bot, UnitTypeId.NEXUS, 1)
+    natural = _unit(bot, UnitTypeId.NEXUS, 2, progress=0.5)
+    natural._proto.pos.x = 25
+    gateway = _unit(bot, UnitTypeId.GATEWAY, 3)
+    assimilator = _unit(bot, UnitTypeId.ASSIMILATOR, 4)
+    free_geyser = _unit(bot, UnitTypeId.VESPENEGEYSER, 5)
+    free_geyser._proto.pos.x = 5
+    probe = SimpleNamespace(build_gas=Mock(), stop=Mock())
+    bot.townhalls = Units([main, natural], bot)
+    bot.structures = Units([main, natural, gateway, assimilator], bot)
+    bot.gas_buildings = Units([assimilator], bot)
+    bot.vespene_geyser = Units([free_geyser], bot)
+    bot.already_pending = Mock(return_value=0)
+    bot.can_afford = Mock(return_value=True)
+    bot._pick_builder = Mock(return_value=probe)
+
+    asyncio.run(bot.build_gas())
+
+    bot._pick_builder.assert_not_called()
+    natural._proto.build_progress = 1
+
+    asyncio.run(bot.build_gas())
+
+    probe.build_gas.assert_called_once_with(free_geyser)
+
+
 @pytest.mark.parametrize("pending", [0, 1])
 def test_rebuilds_cybernetics_core_at_warpgate_cap(v5_bot, pending):
     bot = v5_bot
@@ -269,3 +302,543 @@ def test_unfinished_warp_in_does_not_release_a_wave(v5_bot):
     assert bot._wave_tags == bot.units.tags
     for unit in bot.units:
         unit.attack.assert_called_once_with(target)
+
+
+def test_ready_units_defend_natural_while_nexus_is_under_construction(v5_bot):
+    bot = v5_bot
+    bot.DEFENSE_FILTER = False  # this test pins the unfiltered behaviour
+    bot.game_info = SimpleNamespace(
+        player_start_location=Point2((0, 0)),
+        map_center=Point2((50, 0)),
+        start_locations=[Point2((100, 0))],
+    )
+    main = _unit(bot, UnitTypeId.NEXUS, 1)
+    natural = _unit(bot, UnitTypeId.NEXUS, 2, progress=0.5)
+    natural._proto.pos.x = 25
+    bot.townhalls = Units([main, natural], bot)
+    marine = _unit(bot, UnitTypeId.MARINE, 3)
+    marine._proto.pos.x = 35
+    marine.can_attack_ground = True
+    scv = _unit(bot, UnitTypeId.SCV, 4)
+    scv._proto.pos.x = 5
+    scv.can_attack_ground = True
+    bot.enemy_units = Units([marine, scv], bot)
+
+    ready = _unit(bot, UnitTypeId.ZEALOT, 5)
+    warping = _unit(bot, UnitTypeId.STALKER, 6, progress=0.5)
+    bot.units = Units([ready, warping], bot)
+    for unit in bot.units:
+        unit.attack = Mock()
+    bot._wave_tags = {ready.tag}
+    bot.expand = AsyncMock(return_value=True)
+    for action in (
+        "train_workers", "build_pylons", "build_gas", "build_infrastructure",
+        "research_warpgate", "train_army",
+    ):
+        setattr(bot, action, AsyncMock())
+
+    asyncio.run(bot.on_step(1))
+
+    assert bot._defense_base is natural
+    bot.expand.assert_not_awaited()
+    bot.train_army.assert_awaited_once()
+    ready.attack.assert_called_once_with(Point2((19, 0)))
+    warping.attack.assert_not_called()
+    assert not bot._wave_tags
+
+
+@pytest.mark.parametrize("losses,retreat", [(3, False), (4, True)])
+def test_attack_wave_retreats_after_losing_quarter_of_deployed_units(v5_bot, losses, retreat):
+    bot = v5_bot
+    rally = Point2((0, 0))
+    target = Point2((100, 100))
+    wave = [_unit(bot, UnitTypeId.ZEALOT, tag) for tag in range(1, 17)]
+    bot.units = Units(wave, bot)
+    bot.rally_point = lambda: rally
+    bot.attack_target = Mock(return_value=target)
+    for unit in wave:
+        unit.attack = Mock()
+        unit.move = Mock()
+
+    asyncio.run(bot.attack())
+
+    assert bot._wave_tags == bot.units.tags
+    assert bot._wave_peak == 16
+    for unit in wave:
+        unit.attack.assert_called_once_with(target)
+        unit.attack.reset_mock()
+
+    survivors = wave[losses:]
+    bot.units = Units(survivors, bot)
+    asyncio.run(bot.attack())
+
+    if retreat:
+        assert not bot._wave_tags
+        assert bot._wave_peak == 0
+        for unit in survivors:
+            unit.move.assert_called_once_with(rally)
+            unit.attack.assert_not_called()
+    else:
+        assert bot._wave_tags == bot.units.tags
+        assert bot._wave_peak == 16
+        for unit in survivors:
+            unit.move.assert_not_called()
+            unit.attack.assert_called_once_with(target)
+
+
+# Combat fixes: DEFENSE_FILTER, GAS_BY_NEED, WAVE_GATE and the runner's --v5-flags.
+
+
+@pytest.fixture
+def combat_bot(v5_bot):
+    """Two Nexuses; enemy units are added per test. Unit supply: Banshee 3, Marine 1, others 2."""
+    bot = v5_bot
+    bot.game_info = SimpleNamespace(
+        player_start_location=Point2((0, 0)),
+        map_center=Point2((50, 0)),
+        start_locations=[Point2((100, 0))],
+    )
+    main = _unit(bot, UnitTypeId.NEXUS, 1)
+    natural = _unit(bot, UnitTypeId.NEXUS, 2)
+    natural._proto.pos.x = 25
+    bot.townhalls = Units([main, natural], bot)
+    supply = {UnitTypeId.BANSHEE: 3, UnitTypeId.MARINE: 1}
+    bot._unit_supply = lambda unit: supply.get(unit.type_id, 2)
+    return bot
+
+
+def _enemy(bot, unit_type, tag, x=30, *, flying=False, cloaked=False):
+    unit = _unit(bot, unit_type, tag)
+    unit._proto.pos.x = x
+    unit._proto.is_flying = flying
+    if cloaked:
+        unit._proto.cloak = raw_pb2.Cloaked
+    unit.can_attack_ground = True
+    return unit
+
+
+def _army(bot, kinds):
+    units = [_unit(bot, kind, tag) for tag, kind in enumerate(kinds, start=10)]
+    for unit in units:
+        unit.attack = Mock()
+        unit.move = Mock()
+    bot.units = Units(units, bot)
+    return units
+
+
+def _run_attack(bot):
+    bot._defense_base = bot._find_defense_base()
+    bot.rally_point = lambda: Point2((19, 0)) if bot._defense_base is not None else Point2((50, 0))
+    bot._rally_for = lambda base: Point2((50, 0))
+    bot.attack_target = Mock(return_value=Point2((100, 0)))
+    asyncio.run(bot.attack())
+
+
+def test_air_threat_without_stalkers_is_ignored(combat_bot):
+    bot = combat_bot
+    bot.enemy_units = Units([_enemy(bot, UnitTypeId.BANSHEE, 5, flying=True)], bot)
+    zealots = _army(bot, [UnitTypeId.ZEALOT] * 3)
+    bot._wave_tags = {zealots[0].tag}
+    bot._wave_peak = 1
+
+    _run_attack(bot)
+
+    assert bot._defense_base is None
+    assert bot._wave_tags == {zealots[0].tag}
+    assert bot._wave_peak == 1
+    for unit in zealots:
+        assert Point2((19, 0)) not in [c.args[0] for c in unit.attack.call_args_list]
+
+
+def test_air_threat_with_stalkers_only_stalkers_defend(combat_bot):
+    bot = combat_bot
+    bot.enemy_units = Units([_enemy(bot, UnitTypeId.BANSHEE, 5, flying=True)], bot)
+    zealot, stalker = _army(bot, [UnitTypeId.ZEALOT, UnitTypeId.STALKER])
+
+    _run_attack(bot)
+
+    assert bot._defense_base is not None
+    stalker.attack.assert_called_once_with(Point2((19, 0)))
+    zealot.attack.assert_not_called()
+    zealot.move.assert_called_once_with(Point2((50, 0)))  # carries on to the normal rally
+
+
+def test_cloaked_threat_is_ignored(combat_bot):
+    bot = combat_bot
+    bot.enemy_units = Units([_enemy(bot, UnitTypeId.BANSHEE, 5, cloaked=True)], bot)
+    _army(bot, [UnitTypeId.ZEALOT])
+
+    assert bot._find_defense_base() is None
+
+
+def test_small_ground_threat_leaves_deployed_wave_alone(combat_bot):
+    bot = combat_bot
+    bot.enemy_units = Units([_enemy(bot, UnitTypeId.MARINE, 5)], bot)  # 1 supply
+    wave, home = _army(bot, [UnitTypeId.ZEALOT, UnitTypeId.ZEALOT])
+    bot._wave_tags = {wave.tag}
+    bot._wave_peak = 1
+
+    _run_attack(bot)
+
+    home.attack.assert_called_once_with(Point2((19, 0)))
+    assert bot._wave_tags == {wave.tag}
+    assert bot._wave_peak == 1
+    assert Point2((19, 0)) not in [c.args[0] for c in wave.attack.call_args_list]
+
+
+def test_major_ground_threat_recalls_the_wave(combat_bot):
+    bot = combat_bot
+    bot.enemy_units = Units([_enemy(bot, UnitTypeId.STALKER, tag) for tag in range(5, 9)], bot)  # 8
+    wave, home = _army(bot, [UnitTypeId.ZEALOT, UnitTypeId.ZEALOT])
+    bot._wave_tags = {wave.tag}
+    bot._wave_peak = 1
+
+    _run_attack(bot)
+
+    wave.attack.assert_called_once_with(Point2((19, 0)))
+    home.attack.assert_called_once_with(Point2((19, 0)))
+    assert not bot._wave_tags
+    assert bot._wave_peak == 0
+
+
+def test_major_threat_at_the_natural_beats_a_harasser_at_the_main(combat_bot):
+    bot = combat_bot
+    harasser = _enemy(bot, UnitTypeId.MARINE, 5, x=5)  # main: 1 supply
+    pack = [_enemy(bot, UnitTypeId.MARINE, tag, x=35) for tag in range(6, 14)]  # natural: 8
+    bot.enemy_units = Units([harasser, *pack], bot)
+    zealots = _army(bot, [UnitTypeId.ZEALOT] * 15)
+    bot._wave_tags = {unit.tag for unit in zealots}
+    bot._wave_peak = 15
+
+    _run_attack(bot)
+
+    assert bot._defense_base.tag == 2
+    assert not bot._wave_tags
+    for unit in zealots:
+        unit.attack.assert_called_once_with(Point2((19, 0)))
+
+
+def test_defense_filter_off_keeps_the_base_closest_to_the_start(combat_bot):
+    bot = combat_bot
+    bot.DEFENSE_FILTER = False
+    harasser = _enemy(bot, UnitTypeId.MARINE, 5, x=5)
+    pack = [_enemy(bot, UnitTypeId.MARINE, tag, x=35) for tag in range(6, 14)]
+    bot.enemy_units = Units([harasser, *pack], bot)
+
+    assert bot._find_defense_base().tag == 1
+
+
+def test_air_defense_keeps_the_wave_peak_so_casualties_still_retreat(combat_bot):
+    bot = combat_bot
+    banshees = [_enemy(bot, UnitTypeId.BANSHEE, tag, flying=True) for tag in (5, 6, 7)]  # 9 supply
+    bot.enemy_units = Units(banshees, bot)
+    stalker = _unit(bot, UnitTypeId.STALKER, 99)
+    zealots = [_unit(bot, UnitTypeId.ZEALOT, tag) for tag in range(100, 120)]
+    for unit in (stalker, *zealots):
+        unit.attack = Mock()
+        unit.move = Mock()
+    bot._wave_tags = {unit.tag for unit in zealots}
+    bot._wave_peak = 20
+
+    for alive in (20, 17, 14):
+        bot.units = Units([stalker, *zealots[:alive]], bot)
+        _run_attack(bot)
+
+    assert bot._wave_peak == 0  # the retreat reset it
+    assert bot._retreat_tags == {unit.tag for unit in zealots[:14]}
+    for unit in zealots[:14]:
+        unit.move.assert_called_with(Point2((50, 0)))
+    assert not bot._wave_tags
+
+
+def test_defense_filter_off_reproduces_old_behaviour(combat_bot):
+    bot = combat_bot
+    bot.DEFENSE_FILTER = False
+    bot.enemy_units = Units([_enemy(bot, UnitTypeId.BANSHEE, 5, flying=True)], bot)
+    wave, home = _army(bot, [UnitTypeId.ZEALOT, UnitTypeId.ZEALOT])
+    bot._wave_tags = {wave.tag}
+    bot._wave_peak = 1
+
+    _run_attack(bot)
+
+    assert bot._defense_base is not None
+    wave.attack.assert_called_once_with(Point2((19, 0)))
+    home.attack.assert_called_once_with(Point2((19, 0)))
+    assert not bot._wave_tags
+
+
+def test_major_threat_arithmetic():
+    assert not helpers.is_major_threat([2, 2, 3])
+    assert helpers.is_major_threat([2, 2, 2, 2])
+    assert not helpers.is_major_threat([])
+
+
+@pytest.mark.parametrize(
+    "townhalls,buildings,gas,minerals,want",
+    [
+        (1, 0, 0, 0, 2),  # one base: gas_target (build_gas applies its opening cap of 1)
+        (2, 2, 500, 0, 2),  # two bases, not short
+        (2, 2, 50, 300, 2),  # low gas but minerals are low too
+        (2, 2, 50, 500, 3),  # short of gas: one more
+        (2, 4, 50, 500, 4),  # never above gas_target
+        (2, 4, 500, 500, 2),  # not short: back to the base target
+    ],
+)
+def test_gas_by_need_target(townhalls, buildings, gas, minerals, want):
+    assert helpers.gas_by_need_target(townhalls, buildings, gas, minerals) == want
+
+
+@pytest.mark.parametrize("by_need,want_build", [(True, False), (False, True)])
+def test_build_gas_uses_need_rule_on_two_bases(v5_bot, by_need, want_build):
+    bot = v5_bot
+    bot.GAS_BY_NEED = by_need
+    main = _unit(bot, UnitTypeId.NEXUS, 1)
+    natural = _unit(bot, UnitTypeId.NEXUS, 2)
+    natural._proto.pos.x = 25
+    gateway = _unit(bot, UnitTypeId.GATEWAY, 3)
+    assimilators = [_unit(bot, UnitTypeId.ASSIMILATOR, tag) for tag in (4, 5)]
+    geyser = _unit(bot, UnitTypeId.VESPENEGEYSER, 6)
+    geyser._proto.pos.x = 5
+    probe = SimpleNamespace(build_gas=Mock(), stop=Mock())
+    bot.townhalls = Units([main, natural], bot)
+    bot.structures = Units([main, natural, gateway, *assimilators], bot)
+    bot.gas_buildings = Units(assimilators, bot)
+    bot.vespene_geyser = Units([geyser], bot)
+    bot.vespene = 500
+    bot.minerals = 300
+    bot.already_pending = Mock(return_value=0)
+    bot.can_afford = Mock(return_value=True)
+    bot._pick_builder = Mock(return_value=probe)
+
+    asyncio.run(bot.build_gas())
+
+    assert probe.build_gas.called == want_build
+
+
+def test_wave_threshold_rises_with_remembered_enemy_and_is_capped():
+    assert helpers.wave_threshold(30, 0) == 30
+    assert helpers.wave_threshold(30, 20) == 30  # 24 is below the base threshold
+    assert helpers.wave_threshold(30, 40) == pytest.approx(48)
+    assert helpers.wave_threshold(30, 100) == 70
+
+
+def test_remembered_enemy_supply_ages_out_after_120_seconds():
+    sightings = [(0.0, 40), (100.0, 10)]
+    assert helpers.remembered_enemy_supply(sightings, 120.0) == 40
+    assert helpers.remembered_enemy_supply(sightings, 120.1) == 10
+    assert helpers.remembered_enemy_supply(sightings, 220.1) == 0
+
+
+@pytest.mark.parametrize("gate,launches", [(True, False), (False, True)])
+def test_remembered_enemy_delays_the_wave(v5_bot, gate, launches):
+    bot = v5_bot
+    bot.WAVE_GATE = gate
+    zealots = [_unit(bot, UnitTypeId.ZEALOT, tag) for tag in range(1, 17)]  # 32 supply
+    for unit in zealots:
+        unit.attack = Mock()
+    bot.units = Units(zealots, bot)
+    bot.rally_point = lambda: Point2((0, 0))
+    bot.attack_target = Mock(return_value=Point2((100, 100)))
+    bot._enemy_sightings = [(0.0, 40)]  # wants 48 supply; the game clock is at 0 seconds
+
+    asyncio.run(bot.attack())
+
+    assert bool(bot._wave_tags) == launches
+
+
+def test_enemy_memory_records_peak_and_forgets(v5_bot):
+    bot = v5_bot
+    bot._unit_supply = lambda unit: 2
+    marines = [_unit(bot, UnitTypeId.MARINE, tag) for tag in (1, 2, 3)]
+    scv = _unit(bot, UnitTypeId.SCV, 4)
+    bot.enemy_units = Units([*marines, scv], bot)
+    bot._observe_enemy_army()
+    assert bot._enemy_sightings == [(0.0, 6)]
+
+    bot.enemy_units = Units([], bot)
+    bot.state.game_loop = int(121 * 22.4)
+    bot._observe_enemy_army()
+    assert bot._enemy_sightings == []
+
+
+def test_fog_snapshots_do_not_refresh_the_enemy_sighting(v5_bot):
+    bot = v5_bot
+    bot._unit_supply = lambda unit: 2
+    bot._enemy_sightings = [(0.0, 40)]
+    bot.state.game_loop = int(121 * 22.4)  # the real sighting is just past 120 seconds
+    bot.enemy_units = Units(
+        [_unit(bot, UnitTypeId.STALKER, tag, snapshot=True) for tag in range(1, 21)], bot
+    )
+
+    bot._observe_enemy_army()
+
+    assert bot._enemy_sightings == []
+    remembered = helpers.remembered_enemy_supply(bot._enemy_sightings, bot.time)
+    assert helpers.wave_threshold(48 - 18, remembered) == 48 - 18
+
+
+def test_v5_flags_parsing_and_refusal():
+    from scripts import run_local
+
+    assert run_local.parse_v5_flags("defense,gas,waves") == {
+        "DEFENSE_FILTER": True, "GAS_BY_NEED": True, "WAVE_GATE": True,
+    }
+    assert run_local.parse_v5_flags("gas") == {
+        "DEFENSE_FILTER": False, "GAS_BY_NEED": True, "WAVE_GATE": False,
+    }
+    assert not any(run_local.parse_v5_flags("none").values())
+    for bad in ("defence", "defense,none", "", "gas,bogus"):
+        with pytest.raises(ValueError):
+            run_local.parse_v5_flags(bad)
+
+
+def test_runner_flags_set_attributes_and_seed_everything(monkeypatch):
+    import random
+
+    import numpy
+
+    from scripts import run_local
+
+    monkeypatch.setattr(run_local, "run_game", Mock(return_value="Victory"))
+    monkeypatch.setattr(run_local.maps, "get", Mock(return_value="map"))
+
+    run_local.main(["--bot", "v5", "--v5-flags", "gas", "--seed", "7"])
+
+    bot = run_local.run_game.call_args.args[1][0].ai
+    assert (bot.DEFENSE_FILTER, bot.GAS_BY_NEED, bot.WAVE_GATE) == (False, True, False)
+    assert (ProtossV5.DEFENSE_FILTER, ProtossV5.GAS_BY_NEED, ProtossV5.WAVE_GATE) == (True,) * 3
+    first = (random.random(), numpy.random.random())
+    run_local.seed_everything(7)
+    assert (random.random(), numpy.random.random()) == first
+    with pytest.raises(SystemExit):
+        run_local.main(["--bot", "v5", "--v5-flags", "bogus"])
+    with pytest.raises(SystemExit):
+        run_local.main(["--bot", "v4", "--v5-flags", "gas"])
+
+
+def test_runner_flags_do_not_leak_between_games_in_one_process(monkeypatch):
+    from scripts import run_local
+
+    monkeypatch.setattr(run_local, "run_game", Mock(return_value="Victory"))
+    monkeypatch.setattr(run_local.maps, "get", Mock(return_value="map"))
+
+    run_local.main(["--bot", "v5", "--v5-flags", "none"])
+    first = run_local.run_game.call_args.args[1][0].ai
+    run_local.main(["--bot", "v5"])
+    second = run_local.run_game.call_args.args[1][0].ai
+
+    assert (first.DEFENSE_FILTER, first.GAS_BY_NEED, first.WAVE_GATE) == (False,) * 3
+    assert (second.DEFENSE_FILTER, second.GAS_BY_NEED, second.WAVE_GATE) == (True,) * 3
+
+
+def _retreated_survivors(bot, rally, target, count=15):
+    """A 20-Zealot wave loses five units and retreats; return the survivors, all near the rally."""
+    wave = [_unit(bot, UnitTypeId.ZEALOT, tag) for tag in range(1, 21)]
+    for unit in wave:
+        unit.attack = Mock()
+        unit.move = Mock()
+    bot.units = Units(wave, bot)
+    bot.rally_point = lambda: rally
+    bot.attack_target = Mock(return_value=target)
+    asyncio.run(bot.attack())
+    assert bot._wave_peak == 20
+    survivors = wave[20 - count:]
+    for unit in survivors:
+        unit.attack.reset_mock()
+        unit.move.reset_mock()
+        unit._proto.pos.x = 8  # within HOME_RADIUS (20) but beyond RALLY_SLACK (5)
+        unit._proto.orders.add(ability_id=AbilityId.MOVE_MOVE.value)  # still moving: not idle
+    bot.units = Units(survivors, bot)
+    asyncio.run(bot.attack())
+    assert not bot._wave_tags
+    assert bot._retreat_tags == {unit.tag for unit in survivors}
+    for unit in survivors:
+        unit.move.assert_called_once_with(rally)
+        unit.attack.reset_mock()
+        unit.move.reset_mock()
+    return survivors
+
+
+def test_retreating_units_do_not_relaunch_until_regrouped(v5_bot):
+    bot = v5_bot
+    rally = Point2((0, 0))
+    target = Point2((100, 100))
+    survivors = _retreated_survivors(bot, rally, target)  # 30 supply, inside HOME_RADIUS
+
+    asyncio.run(bot.attack())  # still moving, 8 from the rally
+    assert not bot._wave_tags
+    for unit in survivors:
+        unit.attack.assert_not_called()
+
+    for unit in survivors:
+        unit._proto.pos.x = 3  # within RALLY_SLACK
+    asyncio.run(bot.attack())
+    assert not bot._retreat_tags
+    assert bot._wave_tags == {unit.tag for unit in survivors}
+    for unit in survivors:
+        unit.attack.assert_called_once_with(target)
+
+
+def test_idle_retreating_units_within_home_radius_count_again(v5_bot):
+    bot = v5_bot
+    rally = Point2((0, 0))
+    target = Point2((100, 100))
+    survivors = _retreated_survivors(bot, rally, target)
+
+    for unit in survivors:
+        del unit._proto.orders[:]  # idle at 8, e.g. blocked from a crowded rally point
+    asyncio.run(bot.attack())
+
+    assert not bot._retreat_tags
+    for unit in survivors:
+        unit.attack.assert_called_once_with(target)
+
+
+def test_idle_retreating_units_beyond_home_radius_are_sent_back(v5_bot):
+    bot = v5_bot
+    rally = Point2((0, 0))
+    survivors = _retreated_survivors(bot, rally, Point2((100, 100)))
+
+    for unit in survivors:
+        unit._proto.pos.x = 30
+        del unit._proto.orders[:]
+    asyncio.run(bot.attack())
+
+    assert bot._retreat_tags == {unit.tag for unit in survivors}
+    for unit in survivors:
+        unit.move.assert_called_once_with(rally)
+        unit.attack.assert_not_called()
+
+
+def test_defense_clears_the_retreat_set(v5_bot):
+    bot = v5_bot
+    survivors = _retreated_survivors(bot, Point2((0, 0)), Point2((100, 100)))
+    bot.DEFENSE_FILTER = False
+    bot._defense_base = object()
+
+    asyncio.run(bot.attack())
+
+    assert not bot._retreat_tags
+    for unit in survivors:
+        unit.attack.assert_called_once_with(Point2((0, 0)))
+
+
+def test_retreating_unit_is_not_counted_while_stalkers_handle_an_air_threat(combat_bot):
+    bot = combat_bot
+    bot.enemy_units = Units([_enemy(bot, UnitTypeId.BANSHEE, 5, flying=True)], bot)
+    stalker, *zealots = _army(bot, [UnitTypeId.STALKER] + [UnitTypeId.ZEALOT] * 15)
+    for unit in zealots:
+        unit._proto.pos.x = 45  # at the normal rally (50, 0): 14 of them wait, 28 supply
+    retreating = zealots[0]
+    retreating._proto.pos.x = 35  # 15 from the rally and still moving
+    retreating._proto.orders.add(ability_id=AbilityId.MOVE_MOVE.value)
+    bot._retreat_tags = {retreating.tag}
+
+    _run_attack(bot)
+
+    # Only the Stalker defends. The retreating Zealot would make 30 supply, but is not counted.
+    stalker.attack.assert_called_once_with(Point2((19, 0)))
+    assert bot._retreat_tags == {retreating.tag}
+    assert not bot._wave_tags
+    for unit in zealots:
+        unit.attack.assert_not_called()

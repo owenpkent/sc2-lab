@@ -107,12 +107,22 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
   the registration under "Bots under test". The revision has had no adversary pass; it has played
   one smoke game (a win, see Setup above).
 - [ ] **Bot version 5 toward level 7.** [Development plan](notes/plans/bot_v5_toward_level7_2026-12-03.md).
-  - [x] Economy changes and Probe cap verified in the
-    [development log](notes/plans/bot_v5_devgames.md). Nine seeded games covered both A1 maps and
-    levels 5 to 7. Four of the six follow-up games won, including both VeryHard games.
-  - [ ] Implement and test the attack and defense change. Review the Harder loss on AcropolisLE
-    and the Hard loss on Simple64, then check retreat, regrouping and defense on development seeds.
-  - [ ] Test army upgrades and tech after the attack change.
+  - [x] Merge the economy changes and verify the Probe cap and Warpgate behavior in the
+    [development log](notes/plans/bot_v5_devgames.md). The merged economy won four of six
+    development games across both A1 maps, with both losses at VeryHard.
+  - [x] Test base defense, a 25% wave retreat rule, and a one-Assimilator opening on development
+    seeds. Keep these changes and the 30-ready-supply launch threshold after the 44-supply trial.
+  - [x] Test Forge +1 after the natural. Both schedules lost on both development seeds and the
+    upgrade was unavailable for the first engagements.
+  - [ ] Review the later VeryHard fights for opportunities to improve combat control or add tech.
+    Test the next change on development seeds across both maps.
+  - [ ] Check in replays whether base defense pins the army (PR 14 review, unconfirmed). Any
+    armed non-worker within 18 of a Nexus recalls a deployed wave and holds every unit at home
+    while it stays visible. That includes air units, and a cloaked Banshee with no detection
+    could hold the army indefinitely. Seed 643 opens with a Banshee.
+  - [ ] Check whether defenders engage threats on the far side of a Nexus (PR 14 review,
+    unconfirmed). They attack-move to the rally point 6 behind the Nexus, not to the threat.
+    Game 20 lost the natural 1:25 earlier with defense on, which is one game.
   - [ ] Draft candidate A3 with paired v4 and v5 games on fresh seeds at levels 5 to 7. Report
     paired win-rate differences per level. Decide how A2 fits before registration. Measure a new
     L* in a separate consecutive-level ladder evaluation for the frozen v5 bot.

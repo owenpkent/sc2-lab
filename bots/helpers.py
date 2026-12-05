@@ -73,3 +73,49 @@ def should_expand(game_seconds: float, minerals: int, townhalls: int, pending: i
 def gas_target(townhalls: int, per_base: int = 2) -> int:
     """Assimilators to hold: two per base."""
     return max(0, per_base * townhalls)
+
+
+# Bot version 5 combat fixes. Every number here is a first guess for development games, not a
+# tuned result.
+MAJOR_THREAT_SUPPLY = 8  # visible hittable enemy supply near a base that recalls a deployed wave
+GAS_SHORT_BELOW = 100  # banked gas under this counts as short of gas
+GAS_SHORT_MINERALS_ABOVE = 400  # banked minerals over this mean the shortage is gas, not minerals
+GAS_BASE_TARGET = 2  # Assimilators held on two bases while gas is not short
+ENEMY_MEMORY_SECONDS = 120  # how long a sighting of the enemy army raises the wave threshold
+WAVE_ENEMY_FACTOR = 1.2  # waiting supply wanted per unit of remembered enemy army supply
+WAVE_SUPPLY_CAP = 70  # the wave threshold never rises above this, so the bot cannot wait forever
+
+
+def is_major_threat(supplies, major: float = MAJOR_THREAT_SUPPLY) -> bool:
+    """True when the visible hittable threats near a base total at least `major` supply."""
+    return sum(supplies) >= major
+
+
+def gas_by_need_target(
+    townhalls: int, gas_buildings: int, gas: int, minerals: int, base: int = GAS_BASE_TARGET
+) -> int:
+    """Assimilators to hold. One base: gas_target. Two or more: `base`, plus one at a time
+    (up to gas_target) while gas is short and minerals are not."""
+    full = gas_target(townhalls)
+    if townhalls < 2:
+        return full
+    if gas < GAS_SHORT_BELOW and minerals > GAS_SHORT_MINERALS_ABOVE:
+        return max(base, min(full, gas_buildings + 1))
+    return min(base, full)
+
+
+def remembered_enemy_supply(sightings, now: float, window: float = ENEMY_MEMORY_SECONDS) -> float:
+    """Largest enemy army supply seen at one moment within the last `window` seconds.
+
+    `sightings` is an iterable of (game_seconds, supply); older ones have aged out."""
+    return max((supply for seen, supply in sightings if now - seen <= window), default=0)
+
+
+def wave_threshold(
+    base: float,
+    remembered: float,
+    factor: float = WAVE_ENEMY_FACTOR,
+    cap: float = WAVE_SUPPLY_CAP,
+) -> float:
+    """Waiting supply that launches a wave: max(base, factor * remembered enemy), at most cap."""
+    return min(cap, max(base, factor * remembered))
