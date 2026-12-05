@@ -164,6 +164,7 @@ Sources and queries:
 
 ## Open questions
 
+- Venue labels for SMAC and JaxMARL: the pipeline stores the venue strings its APIs returned (Adaptive Agents and Multi-Agents Systems for SMAC, neural information processing systems for JaxMARL) and cannot set better ones, because neither paper has a DOI for its proceedings version and the venue is overwritten only when a tier is lifted. The published details are: SMAC, the International Conference on Autonomous Agents and Multiagent Systems (AAMAS 2019), arXiv posting 2019; JaxMARL, NeurIPS 2024 Datasets and Benchmarks Track, arXiv posting 2023. Read the venue and year printed after those two papers on the page as the stored labels, not the conference name and year.
 - Whether AlphaStar (Vinyals 2019) updated its parameters within a game or between its Battle.net games: the cached Nature text (doi:10.1038/s41586-019-1724-z) states the three evaluation snapshots and the blind, anonymous conditions (claims c32 and c33), but no passage read states that the weights were frozen during those games.
 - Whether TStarBot-X (Han 2020) kept its parameters fixed in its matches against Master and Grandmaster players: the cached text says league training had run for a stated number of days when each human played, but no cached passage states that the agent stopped learning during those games.
 - No cached source reports a StarCraft or StarCraft II bot that updates network weights during a game (in-game online learning), or an in-context or test-time adaptation method for StarCraft II agents. The arXiv seed for online learning in StarCraft returned nothing and the arXiv seed for in-context StarCraft returned only off-topic papers.
@@ -175,4 +176,4 @@ Sources and queries:
 - Gehring 2018's evaluation included two held-out bot versions (stated in the sentence before the quoted passage, so not carried in claim c28).
 
 <!-- claims sha256: 53d8dfa88069bb5ff39952118e470a10af85ca5d53b858d9a19fe944e71210ef -->
-<!-- page sha256: c64e59431c8a27773292dd89bb51387b557d6946a9c8e68be9686b4e69ab7ba2 -->
+<!-- page sha256: 6fa86e52282ba1a8949021d32c2a8ee0dcadeff0dfc978681cf9955cf7df1892 -->

@@ -1,5 +1,12 @@
 slug: training-vs-execution
 open_questions:
+- 'Venue labels for SMAC and JaxMARL: the pipeline stores the venue strings its APIs returned (Adaptive
+  Agents and Multi-Agents Systems for SMAC, neural information processing systems for JaxMARL) and cannot
+  set better ones, because neither paper has a DOI for its proceedings version and the venue is overwritten
+  only when a tier is lifted. The published details are: SMAC, the International Conference on Autonomous
+  Agents and Multiagent Systems (AAMAS 2019), arXiv posting 2019; JaxMARL, NeurIPS 2024 Datasets and Benchmarks
+  Track, arXiv posting 2023. Read the venue and year printed after those two papers on the page as the
+  stored labels, not the conference name and year.'
 - 'Whether AlphaStar (Vinyals 2019) updated its parameters within a game or between its Battle.net games:
   the cached Nature text (doi:10.1038/s41586-019-1724-z) states the three evaluation snapshots and the
   blind, anonymous conditions (claims c32 and c33), but no passage read states that the weights were frozen
