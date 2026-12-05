@@ -94,6 +94,36 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
 - [ ] Optional, exploratory and post hoc (adversary fix 6): audit level 4 wins on AcropolisLE and
   level 4 losses on Simple64 frame by frame; only 1 of 35 level 4 wins was audited.
 
+## Frame: B0-calibration (registered 2026-12-04, at the B0 freeze)
+
+- Question: on all 14 SMAX scenarios against the heuristic enemy, at 10 million environment steps
+  and with each method's JaxMARL reference config unchanged, does MAPPO reach a different final
+  win rate from IPPO? It also decides whether our SMAX pipeline is fit to judge a new method and
+  which reference trainer later SMAX work starts from, as defined in
+  [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md) ("What the result decides").
+- Experiments: B0 only.
+- Exits:
+  - E1. The B0 batch is done and its adversary pass returns PASS or PASS_WITH_FIXES (fixes
+    applied): bank the result in LEARNINGS as "What the result decides" and "Null result plan"
+    set out; the frame closes.
+  - E2. A kill criterion of B0 fires (K1 crash rate above 5 per cent, K2 neither method beats
+    the random policy on 2s3z): bank the kill, the pipeline failure and its cause; the frame
+    closes.
+  - E3. The batch cannot finish under this freeze: a planned run that has aborted on three
+    separate starts gets an amendment choosing option (b) of the pre-registration (a changed
+    registered treatment, which is a code change under `experiments/b`), or code under
+    `experiments/b` has to change for any other reason. The frame closes unbanked; fix, then
+    register a successor frame for any rerun. Three aborts alone do not close the frame: an
+    amendment under option (a) (cause outside the run and fixed, restart log archived) resumes
+    the same batch under this freeze.
+  - E4. Owen says no-go on the GPU batch: the frame closes unbanked.
+- Tripwire: three consecutive UNMOVED adversary grades within this frame trigger a frame audit.
+- Expiry: 2026-12-18. With no exit by then the frame closes and Owen decides what follows.
+- [ ] Owen's go-ahead on the GPU (about 27 h, can be split and resumed), then the batch
+  (`--full`), then the adversary pass, then E1, E2, E3 or E4. Piece 1 done 2026-12-04: the 14
+  C1 controls and 31 of 280 planned runs, no aborts (see the batch log in the
+  pre-registration). Next: further pieces when Owen says the GPU is free.
+
 ## Candidate frames (not registered)
 
 - [x] **A1: macro bot vs built-in difficulties.** Banked as LEARNINGS #1 (2026-12-03).
@@ -130,7 +160,7 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
   which fixed army-supply threshold wins most? A fixed grid of thresholds named in advance,
   multiple-comparison correction across them. Output: one tuned threshold, frozen. Exit: no
   threshold beats 30 beyond noise (a result: the default stands).
-- [ ] **B0: SMAX calibration.**
+- [x] **B0: SMAX calibration.** Registered as a frame (2026-12-04).
   [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md) (JaxMARL reference IPPO vs MAPPO,
   all 14 SMAX scenarios, 10 seeds). Done: draft, vendored trainers, harness, hook validation, pre-run
   adversary pass with fixes, re-check (PASS_WITH_FIXES), its eight blocking fixes, CPU evidence
@@ -138,10 +168,11 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
   ([report](experiments/b/_b0_smax_ippo_vs_mappo_preRun_prefreeze_adversary.md), PASS_WITH_FIXES)
   and the abort-rule change it led to (2026-12-04). That change touched code under
   `experiments/b`, so the evidence was voided. The hook-validation, CPU-smoke and quick outputs were
-  regenerated at `3d56770` on 2026-12-04; the pilot evidence is still void pending a GPU run. To do: the pilot (item below), then the
-  freeze (one commit, which also registers the B0 frame here).
-  - [ ] Regenerate the B0 pilot evidence at the commit that holds the abort-rule change. The CPU
-    checks (`--hook-validate`, `--cpu-smoke`, `--quick`) are done at `3d56770`. The GPU pilot (`--pilot`), which needs Owen's go-ahead on the GPU.
+  regenerated at `3d56770` on 2026-12-04, and the GPU pilot passed at `26eb6b1` the same day
+  (attempt 3). Frozen 2026-12-04 at `e26fa8d`; registered as the B0-calibration frame above.
+  - [x] Regenerate the B0 pilot evidence at the commit that holds the abort-rule change. The CPU
+    checks (`--hook-validate`, `--cpu-smoke`, `--quick`) are done at `3d56770`; the GPU pilot
+    passed at `26eb6b1` (2026-12-04, attempt 3, batch estimate 26.6 h).
 - [ ] **B1: does learning when to attack beat the best fixed threshold?** Candidate: the macro
   bot with the attack decision learned; everything else (production, unit control) identical to
   the baseline. Baseline: the same bot with the A2 threshold. Both frozen before evaluation.
@@ -188,7 +219,7 @@ marked "design call" are choices made in the main loop, for Owen to overrule.
 - [x] **B0-R1:** `--hook-validate`, `--cpu-smoke` and `--quick` re-run in the WSL venv on CPU at
   commit `bbba934` (after the review fixes below); each evidence file names its commit. Re-run them if code under
   `experiments/b` changes before the pilot (the gate refuses otherwise). Regenerated at
-  `3d56770` on 2026-12-04 (the pilot evidence is still void, see the B0 item above).
+  `3d56770` on 2026-12-04; the pilot passed at `26eb6b1` the same day.
 - [x] **B0-R2:** hook validation is a gate: `--pilot` and `--full` refuse without a passing file
   recorded at the same code.
 - [x] **B0-R3:** a run that ends in NaN or with an inconsistent hook count is restarted, up to

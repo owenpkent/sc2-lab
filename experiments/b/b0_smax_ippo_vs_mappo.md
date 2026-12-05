@@ -1,19 +1,19 @@
-# B0: smax_ippo_vs_mappo. PRE-REGISTRATION (DRAFT, NOT FROZEN)
+# B0: smax_ippo_vs_mappo. PRE-REGISTRATION (FROZEN 2026-12-04)
 
-Status: PLANNED. Drafted 2026-12-01; revised 2026-12-01 after the pre-run adversary pass
+Status: FROZEN 2026-12-04, at commit `e26fa8d`. Drafted 2026-12-01; revised 2026-12-01 after the pre-run adversary pass
 ([_b0_smax_ippo_vs_mappo_preRun_adversary.md](_b0_smax_ippo_vs_mappo_preRun_adversary.md)); revised 2026-12-04 after the pre-freeze adversary pass
 ([_b0_smax_ippo_vs_mappo_preRun_prefreeze_adversary.md](_b0_smax_ippo_vs_mappo_preRun_prefreeze_adversary.md)):
 the crash and abort rule was tightened. A calibration experiment for track B: it checks that our SMAX
 pipeline trains, evaluates and reports learned policies to the registered standard before any new
-method is tried. Not frozen: fill every placeholder under "Frozen values", set the title to
-`(FROZEN YYYY-MM-DD)`, paste the registration hash on the line below and commit before the first
-evaluation-seed training run. Afterwards, dated amendments under "Post-freeze record" only.
+method is tried. Frozen before any evaluation-seed training run: changes from here on are dated
+amendments under "Post-freeze record" only. The batch (`--full`) runs only after Owen's go-ahead
+on the GPU.
 
-Registration sha256: TBD-AT-FREEZE
+Registration sha256: f00f8b295fef8e9642a2b65dd3f20eeaaf088e6ac2c883b17af5992a6757d3c5
 
 ## Frozen values
 
-- Commit at freeze: TBD-AT-FREEZE
+- Commit at freeze: e26fa8de0ca0e32c4ad80b535210bf4742ce2921
 - JaxMARL baselines source: github.com/FLAIROx/JaxMARL at commit
   3f4f3d3fc5de08cf179b6dae7db68d40abe85b5f (`baselines/IPPO/ippo_rnn_smax.py` with
   `config/ippo_rnn_smax.yaml`; `baselines/MAPPO/mappo_rnn_smax.py` with
@@ -21,9 +21,9 @@ Registration sha256: TBD-AT-FREEZE
 - Python packages (WSL venv `~/venvs/marl`): jax and jaxlib 0.12.1, jaxmarl 0.2.0, flax 0.12.12;
   plus rliable, distrax, hydra-core, omegaconf, wandb, and pandas pinned at 2.3.3 (rliable's
   dependency arch does not import on pandas 3); environment hash (printed by `--env-hash`: sha256
-  of the sorted `name==version` list of every installed distribution) TBD-AT-FREEZE
-- GPU and driver: NVIDIA GeForce RTX 5090, driver 621.14 (WSL 2); confirmed TBD-AT-FREEZE
-- Pilot wall-clock per run (from P0): TBD-AT-FREEZE
+  of the sorted `name==version` list of every installed distribution) 6b7cf9e6ccc41cbf3bc36e26943d76e902783ae8b29c34233ef38470edd96a59
+- GPU and driver: NVIDIA GeForce RTX 5090, driver 621.14 (WSL 2); confirmed 2026-12-04
+- Pilot wall-clock per run (from P0): 341.2s
 
 ## Question
 
@@ -417,7 +417,7 @@ inconsistent hook count, a NaN evaluation win rate); a planned run that has abor
 separate starts blocks further starts until a dated amendment. This changed code under
 experiments/b, so the earlier hook-validation and pilot evidence is void (hook validation, CPU
 smoke and quick output at commit `bbba934`; pilot attempt 2 at commit `c96c182`): the harness
-refuses `--pilot` and `--full` on it. Step 2 was redone at `3d56770` (see below); step 3 is still to be done.
+refuses `--pilot` and `--full` on it. Step 2 was redone at `3d56770` and step 3 at `26eb6b1` (see below).
 A review of the pull request (2026-12-04) then changed three things before any evidence was
 regenerated: the three-abort count is per freeze (each `ABORT` line records its freeze commit),
 the amendment requirement is stated for the three-abort case only, and the crash definition
@@ -430,10 +430,10 @@ To do, in this order:
    `--hook-validate`, `--cpu-smoke` and `--quick`; commit their output under `_evidence/` (each
    names its commit on its first line). Done at `3d56770` (2026-12-04); repeat only if code under
    `experiments/b` changes before the freeze.
-3. Next step. When Owen says the GPU is free: `--pilot` (refuses without the passing hook-validation file;
-   P0, C3, M0); commit the evidence. (Done once on 2026-12-03, attempt 2; void since the code
-   change of 2026-12-04, to be repeated.)
-4. Fill "Frozen values" ("Commit at freeze" is HEAD at that point). In the WSL venv run
+3. [x] When Owen says the GPU is free: `--pilot` (refuses without the passing hook-validation file;
+   P0, C3, M0); commit the evidence. Done at `26eb6b1` (2026-12-04, attempt 3); repeat only if
+   code under `experiments/b` changes before the freeze.
+4. [x] Fill "Frozen values" ("Commit at freeze" is HEAD at that point). In the WSL venv run
    `python experiments/b/b0_smax_ippo_vs_mappo.py --env-hash` and paste the printed environment
    hash into "Frozen values". Then run
    `uv run python experiments/b/b0_smax_ippo_vs_mappo.py --registration-hash`, paste the printed hash
@@ -443,7 +443,10 @@ To do, in this order:
    Owen's go-ahead on the GPU, run `--full`,
    which refuses if the registered text (from the first section heading down to "Post-freeze
    record") no longer matches that hash. Tick these steps off here; this checklist is outside the
-   hash.
+   hash. Done 2026-12-04: frozen at commit `e26fa8d` (the pilot evidence commit; the code under
+   `experiments/b` is that of `26eb6b1`), environment hash `6b7cf9e6ccc4`, pilot wall-clock 341.2 s.
+   The B0 frame is registered in [TODO.md](../../TODO.md). Next: `--full`, after Owen's go-ahead
+   on the GPU for about 27 hours (it can be split; the harness resumes).
 
 ### Pilot attempts
 
@@ -461,4 +464,33 @@ To do, in this order:
   rough planning figure, not a bound: it applies the mean of the four 2s3z runs to all 280 runs,
   the other 13 scenarios were not timed at the full budget, and the same IPPO seed took 312 s in
   P0 and 260 s in C3. `pilot_problems` and `memory_problems` return no problems.
+  Evidence (moved aside by attempt 3): [_evidence/b0_pilot_prev_1.txt](_evidence/b0_pilot_prev_1.txt).
+- 2026-12-04, attempt 3, passed, at commit `26eb6b1` (the abort-rule change included). Owen said
+  the GPU was free for one hour; no render, video or ComfyUI process was running, and the GPU
+  sat at about 17 per cent load before the start. Limits: memory fraction 0.5, eight CPU
+  threads, nice 10, a 55-minute timeout. It ran from 17:49 to 18:21 (31.7 minutes); the GPU
+  peaked at about 65 per cent load, 5.9 GB in use (all processes) and 50 C. P0: both methods
+  won 0.999 to 1.000 of 1,024 evaluation episodes on 2s3z, 305 to 359 s per run. C3 repeated
+  exactly (largest parameter difference 0). M0: all four memory probes ok at memory fraction
+  0.5. Estimate for the batch: 341 s per run, 26.6 h for 280 runs and 14 C1 controls, with the
+  same caveats as attempt 2 (2s3z only; the same IPPO seed took 359 s in P0 and 302 s in C3).
+  `pilot_problems` and `memory_problems` return no problems.
   Evidence: [_evidence/b0_pilot.txt](_evidence/b0_pilot.txt).
+
+### Batch log
+
+Each piece of the batch (`--full`) is listed here: date, window, rows written, how it ended. Win
+rates are not discussed here before the batch is complete; they are in the results file.
+
+- 2026-12-04, piece 1, at freeze commit `e26fa8d` (HEAD `809dc33`, code under `experiments/b`
+  unchanged). Owen said the GPU was free for 3 hours; no render, video or ComfyUI process was
+  running. Limits as in the pilot: memory fraction 0.5, eight CPU threads, nice 10, and a
+  170-minute timeout that sends SIGTERM (not SIGINT, see "Stopping rule"). Ran 18:45 to 21:10.
+  Stopped early by the operator (SIGTERM to the recorded PID) so the PC could shut down. Rows:
+  the 14 C1 controls and 31 planned runs (IPPO on 3m, 2s3z and 25m, seeds 0 to 9, and 3s5z
+  seed 0). Every row is complete, no `ABORT` line and no restart log; the 3s5z seed 1 run that
+  was in progress wrote nothing and is repeated on resume. Wall-clock per run: 3m 206 s,
+  2s3z 225 s, 25m 410 s (means; the first run of the batch carried about 50 s of compilation).
+  GPU at most about 12 GB in use (all processes), 55 per cent load and 53 C. Remaining: 249
+  planned runs; from these timings about 18 to 28 h of GPU, the upper end assuming the larger
+  scenarios run at about twice the small ones.
