@@ -119,3 +119,47 @@ def wave_threshold(
 ) -> float:
     """Waiting supply that launches a wave: max(base, factor * remembered enemy), at most cap."""
     return min(cap, max(base, factor * remembered))
+
+
+# Bot version 5 economy switches (EARLY_NATURAL, THIRD_BASE). First guesses, not tuned results.
+EARLY_NATURAL_DEADLINE = 180  # game seconds after which the early Nexus reservation ends
+THIRD_BASE_PROBES = 38  # Probes wanted before a third Nexus is started
+THIRD_BASE_WORKER_CAP = 60  # Probe cap once a third Nexus exists
+V5_MAX_BASES_THIRD = 3
+
+
+def natural_reserved(
+    game_seconds: float,
+    gateway_placed: bool,
+    townhalls: int,
+    major_threat: bool,
+    deadline: float = EARLY_NATURAL_DEADLINE,
+) -> bool:
+    """Hold minerals for the natural: first Gateway placed, no second townhall (started or
+    ordered) yet, before the deadline, and no major threat at home."""
+    return gateway_placed and townhalls < 2 and game_seconds < deadline and not major_threat
+
+
+def should_take_third(
+    ready_townhalls: int,
+    townhalls: int,
+    probes: int,
+    major_threat: bool,
+    min_probes: int = THIRD_BASE_PROBES,
+) -> bool:
+    """Start a third Nexus once the natural is complete, with enough Probes and no major threat.
+
+    `townhalls` counts ones under construction and pending orders; only one third base is taken."""
+    return (
+        ready_townhalls >= 2
+        and townhalls < V5_MAX_BASES_THIRD
+        and probes >= min_probes
+        and not major_threat
+    )
+
+
+def worker_cap(townhalls: int, third_base: bool) -> int:
+    """Probe cap: 60 with a third townhall (started or complete) when THIRD_BASE is on, else 44."""
+    if third_base and townhalls >= V5_MAX_BASES_THIRD:
+        return THIRD_BASE_WORKER_CAP
+    return V5_WORKER_CAP
