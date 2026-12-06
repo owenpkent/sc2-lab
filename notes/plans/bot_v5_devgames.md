@@ -518,3 +518,32 @@ Not measured: why game 81 had no raid (no condition was logged; the replay holds
 flank or raid route was the cause of a length or army-value difference, which wave in the extracts was
 launched in which mode (waves here are inferred episodes, not launches), the opponent's build in each
 game, and any win rate (no game was won).
+
+## Attack paths against Harder, and combat micro (commits c2ef558 and cae5c56)
+
+Same setup as games 74 to 81 (AcropolisLE, Terran RandomBuild, class-default flags). Games 82 to 89
+ran the four attack modes against Harder at commit `c2ef558` (the batch log printed no commit,
+because git does not resolve the Windows worktree from WSL; the worktree was checked out at
+`c2ef558` from Windows before the batch). Games 90 to 93 ran `direct` with the new `MICRO` switch on
+(`--v5-flags defense,gas,waves,micro`) at `cae5c56`, on the seeds of games 74, 78 and 82 to 89.
+Results only; the replays are not yet extracted.
+
+| # | Date | Level | Seed | Mode | Micro | Result | Wall-clock (s) |
+|---|---|---|---|---|---|---|---|
+| 82 | 2026-12-05 | Harder | 214 | direct | off | Defeat | 76 |
+| 83 | 2026-12-05 | Harder | 214 | rotate | off | Defeat | 55 |
+| 84 | 2026-12-05 | Harder | 214 | pincer | off | Defeat | 56 |
+| 85 | 2026-12-05 | Harder | 214 | raid | off | Defeat | 47 |
+| 86 | 2026-12-05 | Harder | 751 | direct | off | Defeat | 52 |
+| 87 | 2026-12-05 | Harder | 751 | rotate | off | Defeat | 46 |
+| 88 | 2026-12-05 | Harder | 751 | pincer | off | Defeat | 40 |
+| 89 | 2026-12-05 | Harder | 751 | raid | off | Defeat | 59 |
+| 90 | 2026-12-05 | VeryHard | 321 | direct | on | Defeat | 51 |
+| 91 | 2026-12-05 | VeryHard | 750 | direct | on | Defeat | 50 |
+| 92 | 2026-12-05 | Harder | 214 | direct | on | Defeat | 68 |
+| 93 | 2026-12-05 | Harder | 751 | direct | on | Defeat | 72 |
+
+Seen, not explained: game 12 (change 1, AcropolisLE Harder seed 214) was a Victory and game 82 on
+the same map, level and seed is a Defeat, so a change since then may have weakened the bot against
+Harder; the engine seed does not fix the opponent's build or play, so one game each is no evidence
+either way.
