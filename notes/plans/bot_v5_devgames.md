@@ -545,10 +545,10 @@ Results only; the replays are not yet extracted.
 
 Seen, not explained: game 12 (change 1, AcropolisLE Harder seed 214) was a Victory and game 82 on
 the same map, level and seed is a Defeat, so a change since then may have weakened the bot against
-Harder. Games 78 and 81 (same seed, and the raid never launched) are identical in every column, so
-with the same bot behaviour a seed replays the same game; the change from game 12 therefore comes
-from the bot changes since then, though one game does not show whether they made the bot weaker
-in general.
+Harder. Correction (2026-12-05, after games 102 to 129): an earlier version of this note read games 78
+and 81 (identical in every column) as showing that a seed replays the same game. That is wrong: the
+same code and seed won and lost in repeats (games 124 to 129), so one game per configuration says
+nothing about a regression.
 
 ## BALL, CAUTION and TECH (commit 9039152)
 
@@ -568,3 +568,45 @@ is not yet checked.
 | 99 | 2026-12-05 | VeryHard | 750 | tech | Defeat | 47 |
 | 100 | 2026-12-05 | Harder | 214 | tech | Defeat | 60 |
 | 101 | 2026-12-05 | Harder | 751 | tech | Defeat | 55 |
+
+## Regression search, and a determinism check (2026-12-05)
+
+Development games on AcropolisLE against Terran RandomBuild, run from a detached worktree at each
+commit, class-default flags of that commit, `direct` attack. "Patched" means the mineral
+reservation for a Nexus was removed for the test (`not await self.expand()` replaced by
+`not (await self.expand() and False)`, so production runs every step), not committed.
+
+| # | Commit | Patched | Level | Seed | Result |
+|---|---|---|---|---|---|
+| 102 | 4fe7b65 | no | Harder | 214 | Defeat |
+| 103 | 4fe7b65 | no | VeryHard | 303 | Victory |
+| 104 | 0385fb8 | no | Harder | 214 | Victory |
+| 105 | 0385fb8 | no | VeryHard | 303 | Victory |
+| 106 | ef123fa | no | Harder | 214 | Defeat |
+| 107 | ef123fa | no | VeryHard | 303 | Defeat |
+| 108 | d86b6af | no | Harder | 214 | Defeat |
+| 109 | ef123fa | yes | Harder | 214 | Victory |
+| 110 | ef123fa | yes | VeryHard | 303 | Victory |
+| 111 | 5bd9e66 | yes | Harder | 214 | Defeat |
+| 112 | 5bd9e66 | yes | VeryHard | 303 | Defeat |
+| 113 | 5bd9e66 | yes | Harder | 751 | Defeat |
+| 114 | 5bd9e66 | yes | VeryHard | 321 | Defeat |
+| 115 | 5bd9e66 | yes | VeryHard | 750 | Defeat |
+| 116 | d86b6af | yes | Harder | 214 | Defeat |
+| 117 | d86b6af | yes | VeryHard | 303 | Defeat |
+| 124 | ef123fa | yes | Harder | 214 | Defeat |
+| 125 | ef123fa | yes | Harder | 214 | Defeat |
+| 126 | ef123fa | yes | Harder | 214 | Victory |
+| 127 | ef123fa | yes | VeryHard | 303 | Defeat |
+| 128 | ef123fa | yes | VeryHard | 303 | Victory |
+| 129 | ef123fa | yes | VeryHard | 303 | Victory |
+
+(Numbers 118 to 123 are unused.) Games 116 and 117 run code that behaves exactly like games 109
+and 110 (`d86b6af` changes only the value `expand()` returns, which the patch ignores), yet lost
+both; games 124 to 129 repeat one configuration and split 3 wins to 3 losses. So a game is not
+reproducible from its seed here, and this search cannot locate a regression one game at a time.
+Every count above is one or two games per cell and is no evidence that any commit is weaker. What
+the day's games do show: since `ef123fa`, at the code of the day, 0 of 21 Harder and VeryHard games
+on AcropolisLE were won (games 74 to 101, 111 to 115), against 6 of 8 at `4fe7b65` and `0385fb8`
+earlier this week and today (games 1 to 4, 103 to 105; game 102 lost). A paired comparison with
+enough games per arm is the next step.
