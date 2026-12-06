@@ -1,0 +1,16 @@
+diff --git a/bots/protoss_v5.py b/bots/protoss_v5.py
+index 44f1876..84b83fd 100644
+--- a/bots/protoss_v5.py
++++ b/bots/protoss_v5.py
+@@ -147,8 +147,9 @@ class ProtossV5(BotAI):
+         if self._gateway_total() < cap and self.can_afford(UnitTypeId.GATEWAY):
+             await self._build_with_free_worker(UnitTypeId.GATEWAY, pylon)
+         elif (
+-            self.structures(UnitTypeId.GATEWAY).ready
+-            and not self.structures(UnitTypeId.CYBERNETICSCORE)
++            not self.structures(UnitTypeId.CYBERNETICSCORE)
++            and not self.already_pending(UnitTypeId.CYBERNETICSCORE)
++            and self.tech_requirement_progress(UnitTypeId.CYBERNETICSCORE) == 1
+             and self.can_afford(UnitTypeId.CYBERNETICSCORE)
+         ):
+             await self._build_with_free_worker(UnitTypeId.CYBERNETICSCORE, pylon)

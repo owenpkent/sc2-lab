@@ -1,0 +1,33 @@
+diff --git a/bots/protoss_v5.py b/bots/protoss_v5.py
+index 44f1876..45808b5 100644
+--- a/bots/protoss_v5.py
++++ b/bots/protoss_v5.py
+@@ -182,20 +182,16 @@ class ProtossV5(BotAI):
+     async def warp_in_army(self) -> None:
+         warpgates = self.structures(UnitTypeId.WARPGATE).ready
+         pylons = self.structures(UnitTypeId.PYLON).ready
+-        if not warpgates or not pylons:
++        if not warpgates or not pylons or not self.can_afford(UnitTypeId.ZEALOT):
+             return
+         pylon = pylons.closest_to(self.rally_point())
+-        for warpgate in warpgates:
+-            unit = UnitTypeId.STALKER if self.can_afford(UnitTypeId.STALKER) else UnitTypeId.ZEALOT
+-            if not self.can_afford(unit):
+-                return
+-            abilities = await self.get_available_abilities([warpgate])
+-            ability = (
+-                AbilityId.WARPGATETRAIN_STALKER
+-                if unit == UnitTypeId.STALKER
+-                else AbilityId.WARPGATETRAIN_ZEALOT
+-            )
+-            if ability not in abilities[0]:
++        abilities_by_gate = await self.get_available_abilities(warpgates)
++        for warpgate, abilities in zip(warpgates, abilities_by_gate):
++            if AbilityId.WARPGATETRAIN_STALKER in abilities and self.can_afford(UnitTypeId.STALKER):
++                unit, ability = UnitTypeId.STALKER, AbilityId.WARPGATETRAIN_STALKER
++            elif AbilityId.WARPGATETRAIN_ZEALOT in abilities and self.can_afford(UnitTypeId.ZEALOT):
++                unit, ability = UnitTypeId.ZEALOT, AbilityId.WARPGATETRAIN_ZEALOT
++            else:
+                 continue
+             pos = pylon.position.to2.random_on_distance(4)
+             placement = await self.find_placement(ability, pos, placement_step=1)

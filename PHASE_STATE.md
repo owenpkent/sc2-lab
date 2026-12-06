@@ -4,12 +4,22 @@ Navigation only; [experiments/LEARNINGS.md](experiments/LEARNINGS.md) is the can
 KEEP TO ROUGHLY ONE SCREEN. Amend "Current state" in place; rotate superseded paragraphs verbatim to
 `PHASE_STATE_ARCHIVE.md` (create it on first rotation).
 
-## Current state (2026-12-03)
+## Current state (2026-12-05)
 
 **First banked result (2026-12-03): LEARNINGS #1.** A1 is done: the scripted macro bot (version 4)
 reaches L* = 4 (MediumHard) against the Terran built-in AI on the Linux build 4.9.2, 35/50 at level
 4 [0.562, 0.809], three wins above the bar and map-dependent; levels 6 and 7 are won 6/50 and 5/50.
 Frame A1-baseline closed by E1; staircase step 1 done. Next staircase step: level 7 on both maps.
+
+**V5 regression found (2026-12-05).** Development games (not a registered evaluation) show v5 lost
+its Harder wins at commit `ef123fa`: `0385fb8` wins 8 of 20 against Harder on AcropolisLE, today's
+code 0 of 20 (Fisher p = 0.003), and no commit since recovers. The Nexus mineral reservation is
+the main suspect, the warp-in rewrite a weaker one. Games do not replay from their seed, so every
+configuration now gets 10 or more games. New switches built on branch `bot-v5-attack-paths` (attack
+paths, micro, ball, caution, tech; all off by default) are untested beyond a few games. Next: rebuild
+from `0385fb8` and add the later changes back one at a time ([TODO.md](TODO.md),
+[development log](notes/plans/bot_v5_devgames.md)). B0 was dropped the same day (frame closed
+under E4 on branch `b0-gpu-pilot`, PR 21): the GPU load broke up Owen's live audio.
 
 **V5 in development (2026-12-03).** The economy changes merged in PR 13. The follow-up adds base
 defense, wave retreat after 25% losses, and one Assimilator until the natural is ready. The

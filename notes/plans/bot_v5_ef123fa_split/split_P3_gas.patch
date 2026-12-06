@@ -1,0 +1,13 @@
+diff --git a/bots/protoss_v5.py b/bots/protoss_v5.py
+index 44f1876..700beaf 100644
+--- a/bots/protoss_v5.py
++++ b/bots/protoss_v5.py
+@@ -113,7 +113,7 @@ class ProtossV5(BotAI):
+ 
+     async def build_gas(self) -> None:
+         """One assimilator at a time, up to two per base, once a gateway exists (v4 timing)."""
+-        if self.structures(UnitTypeId.GATEWAY).amount <= 0:
++        if not self.structures({UnitTypeId.GATEWAY, UnitTypeId.WARPGATE}):
+             return
+         want = helpers.gas_target(self.townhalls.ready.amount)
+         if self.gas_buildings.amount >= want or self.already_pending(UnitTypeId.ASSIMILATOR):
