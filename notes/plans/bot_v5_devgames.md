@@ -549,3 +549,22 @@ Harder. Games 78 and 81 (same seed, and the raid never launched) are identical i
 with the same bot behaviour a seed replays the same game; the change from game 12 therefore comes
 from the bot changes since then, though one game does not show whether they made the bot weaker
 in general.
+
+## BALL, CAUTION and TECH (commit 9039152)
+
+Same map and opponent as games 74 to 93, `direct` attack mode, on the seeds of games 74, 78, 82 and
+86. Games 94 to 97 ran `--v5-flags defense,gas,waves,ball,caution,tech`; games 98 to 101 ran
+`--v5-flags defense,gas,waves,tech`. Results only; the replays are not yet extracted, so whether
+the Forge, Twilight Council, Robotics Facility, Immortals and the ball movement actually appeared
+is not yet checked.
+
+| # | Date | Level | Seed | Flags added to the defaults | Result | Wall-clock (s) |
+|---|---|---|---|---|---|---|
+| 94 | 2026-12-05 | VeryHard | 321 | ball, caution, tech | Defeat | 52 |
+| 95 | 2026-12-05 | VeryHard | 750 | ball, caution, tech | Defeat | 59 |
+| 96 | 2026-12-05 | Harder | 214 | ball, caution, tech | Defeat | 76 |
+| 97 | 2026-12-05 | Harder | 751 | ball, caution, tech | Defeat | 45 |
+| 98 | 2026-12-05 | VeryHard | 321 | tech | Defeat | 50 |
+| 99 | 2026-12-05 | VeryHard | 750 | tech | Defeat | 47 |
+| 100 | 2026-12-05 | Harder | 214 | tech | Defeat | 60 |
+| 101 | 2026-12-05 | Harder | 751 | tech | Defeat | 55 |
