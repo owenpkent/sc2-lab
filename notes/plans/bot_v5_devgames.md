@@ -610,3 +610,41 @@ the day's games do show: at the code of the day (with or without the patch), 0 o
 VeryHard games on AcropolisLE were won (games 74 to 101, 111 to 115), against 4 of 5 at `4fe7b65`
 and `0385fb8` (games 4 and 102 to 105). That gap is large but the arms differ in seeds and levels;
 a comparison with enough games per arm on the same seeds and levels is the next step.
+
+## Win counts per commit and per part of ef123fa (2026-12-05)
+
+Because a game does not replay from its seed (games 124 to 129), each configuration below got 10
+development games against Terran Harder (RandomBuild) on AcropolisLE, seeds 801 to 810, class
+defaults, `direct` attack, one game at a time from a detached worktree. 210 games in all; win
+counts only, no replay extraction. "No reservation" removes the Nexus mineral reservation as in
+games 109 to 129. The P parts are `ef123fa` split into six patches, each applied alone to
+`0385fb8`.
+
+| Configuration | Wins / games |
+|---|---|
+| `0385fb8` (seeds 801 to 810) | 4 / 10 |
+| `0385fb8` (seeds 811 to 820) | 4 / 10 |
+| `ef123fa` | 0 / 10 |
+| `d86b6af` | 1 / 10 |
+| `96bdf94` | 0 / 10 |
+| `f0028bd` | 0 / 10 |
+| `914ea63` | 0 / 10 |
+| `5be84e9` (main) | 0 / 10 |
+| `7de6df9` (this branch, seeds 801 to 810) | 0 / 10 |
+| `7de6df9` (seeds 811 to 820) | 0 / 10 |
+| `ef123fa`, no reservation | 1 / 10 |
+| `7de6df9`, no reservation | 0 / 10 |
+| `0385fb8` + P1 new `expand()` without reservation | 4 / 10 |
+| `0385fb8` + P2 new `expand()` with reservation | 1 / 10 |
+| `0385fb8` + P3 gas counts Warpgates | 4 / 10 |
+| `0385fb8` + P4 Cybernetics Core condition | 4 / 10 |
+| `0385fb8` + P5 `warp_in_army` rewrite | 2 / 10 |
+| `0385fb8` + P6 `.ready` army in `attack()` | 4 / 10 |
+
+On seeds 801 to 820, `0385fb8` won 8 of 20 (Wilson 95 per cent interval 0.22 to 0.61) and
+`7de6df9` won 0 of 20 (0.00 to 0.16); two-sided Fisher exact p = 0.003. That is a development
+comparison, not a registered evaluation, but it is enough to treat the drop as real: it appears at
+`ef123fa` and no later commit recovers it. Within `ef123fa`, the reservation (P2, 1 of 10) is the
+clearest suspect; the warp-in rewrite (P5, 2 of 10) is weaker evidence, and with 10 games per cell
+neither is separated from the others beyond noise. `ef123fa` without the reservation still won 1 of
+10, so the reservation is unlikely to be the whole cause.
