@@ -459,3 +459,62 @@ reached 38 Probes; the third-base paragraph now states what the extracts show fo
 findings on the bot code changed it after these games were played (a minor harasser could block a
 due third Nexus, a second Gateway could be built while the first was finishing, and the Probe cap
 counted a Nexus order before the Nexus existed); the games above were not rerun.
+
+## Attack paths (commit 56df5da)
+
+Eight CPU-only WSL games tested the four `ATTACK_PATHS` modes of branch `bot-v5-attack-paths` at commit
+`56df5da`, one game per mode and seed, class-default flags (`--v5-attack <mode>` only), AcropolisLE,
+VeryHard Terran with AI build RandomBuild, one at a time, seeds 321 and 750:
+
+```
+python scripts/run_local.py --bot v5 --race terran --difficulty veryhard --build randombuild --map AcropolisLE --seed <seed> --v5-attack <mode>
+```
+
+The modes: `direct` (the default and the previous behaviour) sends each wave straight at the attack
+target. `rotate` sends every third wave direct and the others via a flank waypoint, alternating sides.
+`pincer` sends the third of the wave nearest one side via a flank waypoint and holds the rest until a
+delay computed from the path lengths has passed, then sends them direct. `raid` sends 4 Stalkers to the
+enemy townhall farthest from the target (at least 15 units away) while the rest attack the target, and
+falls back to a direct wave when fewer than 4 Stalkers wait or no such townhall has been seen.
+
+Columns follow the earlier tables (replay viewer extract of both sides at every 11 loops, with units for
+ours and stats only for the opponent). Waves use the inferred measure defined under games 37 to 60 (at
+least 8 Zealots and Stalkers more than 20 units from every Nexus, an episode ends 10 s after fewer than
+4 remain), with the supply of the first wave. First / last Nexus fell: the natural at (144.5, 58.5) and
+the main at (142.5, 33.5). Opponent army supply is the opponent's own `food_army`.
+
+| # | Mode | Seed | Result / length | Waves (first) | Peak army supply / Probes | Army value lost (ours / theirs) | Nexus fell (first / last) | Army supply 6:00, 8:00 (ours / theirs) |
+|---|---|---|---|---|---|---|---|---|
+| 74 | direct | 321 | Defeat / 11:55 | 4 (5:02@16) | 88 / 44 | 11050 / 1700 | 10:53 / 11:36 | 42/37, 64/58 |
+| 75 | rotate | 321 | Defeat / 13:11 | 6 (5:02@16) | 106 / 44 | 12875 / 1580 | 12:25 / 13:06 | 42/37, 76/65 |
+| 76 | pincer | 321 | Defeat / 11:15 | 4 (5:12@18) | 88 / 44 | 10700 / 1050 | 10:17 / 11:09 | 38/36, 74/64 |
+| 77 | raid | 321 | Defeat / 12:25 | 4 (5:02@16) | 88 / 44 | 11475 / 2250 | 11:16 / 12:19 | 42/37, 64/58 |
+| 78 | direct | 750 | Defeat / 13:10 | 7 (5:02@20) | 88 / 44 | 13825 / 2000 | 12:20 / 13:02 | 44/34, 64/60 |
+| 79 | rotate | 750 | Defeat / 11:40 | 3 (5:02@20) | 80 / 44 | 10500 / 1500 | 10:07 / 11:00 | 44/34, 74/66 |
+| 80 | pincer | 750 | Defeat / 11:56 | 3 (5:11@16) | 88 / 44 | 10775 / 2050 | 10:31 / 11:24 | 40/34, 74/64 |
+| 81 | raid | 750 | Defeat / 13:10 | 7 (5:02@20) | 88 / 44 | 13825 / 2000 | 12:20 / 13:02 | 44/34, 64/60 |
+
+Result: 0 Victories, 8 Defeats, 0 crashes (every game has a replay and an extract). These are exploratory
+single games on development seeds, each a counted try (8 tries here, 81 in the log); with two games per
+mode they do not rank the modes.
+
+Routes, from positions in the extracts (the replay holds no orders, so this infers the route from where
+our units were). The measure is the largest distance of the centroid of the Zealots and Stalkers outside
+20 units from our Nexuses from the line between its first and its farthest sample: it was 1 to 4 units
+in every one of the 11 `direct` waves, which is the straight route (the same holds for the game 81
+waves). In `rotate` games, waves 2, 3 and 5 of game 75 deviated 15, 27 and 27 units and wave 2 of game
+79 deviated 57 units (the centroid passed (63, 62)), so flank routes occurred in both rotate games.
+In `pincer` games, waves deviated 7 to 30 units in game 76 (30, 10 and 15 for waves 2 to 4) and 9 to 22
+in game 80, and wave 2 of game 76 started from (136, 102), north of the usual rally; the delayed
+release of the main group was not checked. Raid: game 81 is identical to game 78 in every column above and in
+the wave list, and no separate small group appears in it, so no raid group left (no raid started). In
+game 77 the first three waves are identical to game 74's; between 9:43 and 9:54 a group of 3 to 4
+Stalkers was seen north of the main group (at (110, 108), (109, 122) and (89, 105)) while the main group
+was at about (100 to 117, 76 to 84). That fits one raid group but the replay shows no orders, and the
+group was not seen reaching the enemy townhall at (58.5, 111.5). The extracts do not show how many
+Stalkers were in it or when it was launched.
+
+Not measured: why game 81 had no raid (no condition was logged; the replay holds no orders), whether any
+flank or raid route was the cause of a length or army-value difference, which wave in the extracts was
+launched in which mode (waves here are inferred episodes, not launches), the opponent's build in each
+game, and any win rate (no game was won).
