@@ -683,16 +683,17 @@ def test_v5_flags_parsing_and_refusal():
 
     assert run_local.parse_v5_flags("defense,gas,waves") == {
         "DEFENSE_FILTER": True, "GAS_BY_NEED": True, "WAVE_GATE": True,
-        "EARLY_NATURAL": False, "THIRD_BASE": False,
+        "EARLY_NATURAL": False, "THIRD_BASE": False, "MICRO": False,
     }
     assert run_local.parse_v5_flags("gas") == {
         "DEFENSE_FILTER": False, "GAS_BY_NEED": True, "WAVE_GATE": False,
-        "EARLY_NATURAL": False, "THIRD_BASE": False,
+        "EARLY_NATURAL": False, "THIRD_BASE": False, "MICRO": False,
     }
     assert run_local.parse_v5_flags("natural,third") == {
         "DEFENSE_FILTER": False, "GAS_BY_NEED": False, "WAVE_GATE": False,
-        "EARLY_NATURAL": True, "THIRD_BASE": True,
+        "EARLY_NATURAL": True, "THIRD_BASE": True, "MICRO": False,
     }
+    assert run_local.parse_v5_flags("micro")["MICRO"] is True
     assert not any(run_local.parse_v5_flags("none").values())
     for bad in ("defence", "defense,none", "", "gas,bogus", "natural,thirds", "none,third"):
         with pytest.raises(ValueError):
@@ -713,11 +714,11 @@ def test_runner_flags_set_attributes_and_seed_everything(monkeypatch):
 
     bot = run_local.run_game.call_args.args[1][0].ai
     flags = (bot.DEFENSE_FILTER, bot.GAS_BY_NEED, bot.WAVE_GATE, bot.EARLY_NATURAL,
-             bot.THIRD_BASE)
-    assert flags == (False, True, False, True, False)
+             bot.THIRD_BASE, bot.MICRO)
+    assert flags == (False, True, False, True, False, False)
     defaults = (ProtossV5.DEFENSE_FILTER, ProtossV5.GAS_BY_NEED, ProtossV5.WAVE_GATE,
-                ProtossV5.EARLY_NATURAL, ProtossV5.THIRD_BASE)
-    assert defaults == (True, True, True, False, False)
+                ProtossV5.EARLY_NATURAL, ProtossV5.THIRD_BASE, ProtossV5.MICRO)
+    assert defaults == (True, True, True, False, False, False)
     first = (random.random(), numpy.random.random())
     run_local.seed_everything(7)
     assert (random.random(), numpy.random.random()) == first
@@ -1471,3 +1472,193 @@ def test_v5_attack_flag_parses_and_refuses_other_bots(monkeypatch):
         run_local.main(["--bot", "v4", "--v5-attack", "rotate"])
     with pytest.raises(SystemExit):
         run_local.main(["--bot", "v5", "--v5-attack", "bogus"])
+
+
+# Combat micro: MICRO.
+
+def _fighter(bot, kind, tag, x, *, rng=0, air_rng=None, health=100, shield=0, shield_max=0,
+             cooldown=0, flying=False, attacks=True, radius=0):
+    """A unit with weapon ranges set directly, since the fake game data has no weapons."""
+    unit = _unit(bot, kind, tag)
+    unit._proto.pos.x = x
+    unit._proto.health = health
+    unit._proto.health_max = 100
+    unit._proto.shield = shield
+    unit._proto.shield_max = shield_max
+    unit._proto.weapon_cooldown = cooldown
+    unit._proto.is_flying = flying
+    unit._proto.radius = radius
+    unit.can_attack = attacks
+    unit.can_attack_ground = attacks
+    unit.ground_range = rng
+    unit.can_attack_air = air_rng is not None
+    unit.air_range = air_rng or 0
+    unit.attack = Mock()
+    unit.move = Mock()
+    return unit
+
+
+def _refresh(*units):
+    """Drop cached properties so edits to the proto show up on the next step."""
+    for unit in units:
+        for name in ("position", "orders", "order_target", "shield_percentage",
+                     "health_percentage"):
+            unit.__dict__.pop(name, None)
+
+
+def _stalker(bot, tag, x=0, **kwargs):
+    return _fighter(bot, UnitTypeId.STALKER, tag, x, rng=6, air_rng=6, **kwargs)
+
+
+def _zealot(bot, tag, x=0, **kwargs):
+    return _fighter(bot, UnitTypeId.ZEALOT, tag, x, rng=0.1, **kwargs)
+
+
+@pytest.fixture
+def micro_bot(v5_bot):
+    bot = v5_bot
+    bot.MICRO = True
+    bot.rally_point = lambda: Point2((-50, 0))
+    bot.in_pathing_grid = lambda _p: True
+    return bot
+
+
+def _micro_run(bot, own, enemies):
+    bot.units = Units(own, bot)
+    bot.enemy_units = Units(enemies, bot)
+    bot._micro()
+
+
+def test_micro_defaults_off_and_on_step_skips_it(expanding_bot):
+    assert ProtossV5.MICRO is False
+    bot = expanding_bot
+    for name in ["train_workers", "build_pylons", "build_gas", "build_infrastructure",
+                 "research_warpgate", "train_army", "attack"]:
+        setattr(bot, name, AsyncMock())
+    bot._micro = Mock()
+    bot.minerals = 0
+    asyncio.run(bot.on_step(1))
+    bot._micro.assert_not_called()
+    bot.MICRO = True
+    asyncio.run(bot.on_step(2))
+    bot._micro.assert_called_once_with()
+
+
+def test_micro_focus_fires_the_weakest_attacker_in_range(micro_bot):
+    bot = micro_bot
+    stalker = _stalker(bot, 1)
+    tough = _fighter(bot, UnitTypeId.MARINE, 2, 5, rng=5, air_rng=5, health=50, shield=0)
+    weak = _fighter(bot, UnitTypeId.MARINE, 3, 5, rng=5, air_rng=5, health=20)
+    worker = _fighter(bot, UnitTypeId.SCV, 4, 4, rng=0.1, health=5)
+    _micro_run(bot, [stalker], [tough, weak, worker])
+    stalker.attack.assert_called_once_with(weak)
+
+    stalker.attack.reset_mock()
+    stalker._proto.orders.add(ability_id=AbilityId.ATTACK_ATTACK.value, target_unit_tag=weak.tag)
+    bot.game_data.abilities = {AbilityId.ATTACK_ATTACK.value: None}
+    _refresh(stalker)
+    bot._micro()
+    stalker.attack.assert_not_called()  # same target already: do not cancel the attack
+
+
+def test_micro_prefers_units_that_can_attack(micro_bot):
+    bot = micro_bot
+    zealot = _zealot(bot, 1)
+    harmless = _fighter(bot, UnitTypeId.OVERLORD, 2, 0.05, flying=True, attacks=False, health=1)
+    harmless._proto.is_flying = False  # a ground unit that cannot attack
+    armed = _fighter(bot, UnitTypeId.MARINE, 3, 0.05, rng=5, air_rng=5, health=90)
+    _micro_run(bot, [zealot], [harmless, armed])
+    zealot.attack.assert_called_once_with(armed)
+
+
+def test_micro_stalker_kites_a_shorter_range_enemy_on_cooldown(micro_bot):
+    bot = micro_bot
+    stalker = _stalker(bot, 1, cooldown=20)
+    marine = _fighter(bot, UnitTypeId.MARINE, 2, 5, rng=5, air_rng=5)  # 5 away: within 5 + 1
+    _micro_run(bot, [stalker], [marine])
+    (spot,), _ = stalker.move.call_args
+    assert spot.x == pytest.approx(-2) and spot.y == pytest.approx(0)
+    stalker.attack.assert_not_called()
+
+    stalker.move.reset_mock()
+    stalker._proto.weapon_cooldown = 0  # ready to fire: stand and shoot
+    bot._micro()
+    stalker.move.assert_not_called()
+    stalker.attack.assert_called_once_with(marine)
+
+    stalker.attack.reset_mock()
+    stalker._proto.weapon_cooldown = 20
+    bot.in_pathing_grid = lambda _p: False  # nowhere to step: shoot instead
+    bot._micro()
+    stalker.move.assert_not_called()
+    stalker.attack.assert_called_once_with(marine)
+
+
+def test_micro_stalker_does_not_kite_an_equal_range_enemy(micro_bot):
+    bot = micro_bot
+    stalker = _stalker(bot, 1, cooldown=20)
+    marauder = _fighter(bot, UnitTypeId.MARAUDER, 2, 5, rng=6)
+    _micro_run(bot, [stalker], [marauder])
+    stalker.move.assert_not_called()
+    stalker.attack.assert_called_once_with(marauder)
+
+
+def test_micro_hurt_stalker_retreats_until_shield_recovers(micro_bot):
+    bot = micro_bot
+    hurt = _stalker(bot, 1, health=30, shield=0, shield_max=80)
+    healthy = _stalker(bot, 2, health=100, shield=80, shield_max=80)
+    marine = _fighter(bot, UnitTypeId.MARINE, 3, 5, rng=5, air_rng=5)
+    _micro_run(bot, [hurt, healthy], [marine])
+    assert bot._hurt_tags == {1}
+    hurt.move.assert_called_once_with(Point2((-50, 0)))
+    hurt.attack.assert_not_called()
+    healthy.attack.assert_called_once_with(marine)
+
+    hurt.move.reset_mock()
+    hurt._proto.pos.x = -10  # far from the enemy now, but still hurt: keeps going
+    _refresh(hurt)
+    bot._micro()
+    hurt.move.assert_called_once_with(Point2((-50, 0)))
+
+    hurt.move.reset_mock()
+    hurt._proto.shield = 50  # 0.625 of 80
+    _refresh(hurt)
+    bot._micro()
+    assert bot._hurt_tags == set()
+    hurt.move.assert_not_called()
+
+    hurt._proto.shield = 0
+    hurt._proto.pos.x = -47  # inside RALLY_SLACK of the rally: released, not re-sent
+    bot._hurt_tags = {1}
+    _refresh(hurt)
+    bot._micro()
+    assert bot._hurt_tags == set()
+    hurt.move.assert_not_called()
+
+    bot._hurt_tags = {1, 99}  # 99 is dead
+    bot.units = Units([], bot)
+    bot._micro()
+    assert bot._hurt_tags == set()
+
+
+def test_micro_leaves_units_that_are_not_engaged(micro_bot):
+    bot = micro_bot
+    stalker = _stalker(bot, 1, health=10)
+    zealot = _zealot(bot, 2)
+    far = _fighter(bot, UnitTypeId.MARINE, 3, 20, rng=5, air_rng=5)  # 20 > 6 + 3
+    stealthy = _fighter(bot, UnitTypeId.BANSHEE, 4, 2, rng=6, flying=True)
+    stealthy._proto.cloak = raw_pb2.Cloaked
+    ghost = _fighter(bot, UnitTypeId.MARINE, 5, 2, rng=5)
+    ghost._proto.display_type = raw_pb2.Snapshot
+    worker_only = _fighter(bot, UnitTypeId.SCV, 6, 100, rng=0.1)
+    held = _zealot(bot, 7)
+    bot._hold_until = {7: 999.0}
+    air = _fighter(bot, UnitTypeId.BANSHEE, 8, 0.2, rng=6, flying=True)  # Zealot cannot hit it
+    _micro_run(bot, [stalker, zealot, held], [far, stealthy, ghost, worker_only])
+    for unit in (stalker, zealot, held):
+        unit.attack.assert_not_called()
+        unit.move.assert_not_called()
+    assert bot._hurt_tags == set()
+
+    _micro_run(bot, [zealot], [air])
+    zealot.attack.assert_not_called()

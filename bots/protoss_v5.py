@@ -18,6 +18,14 @@ previous behaviour):
   120 seconds), capped at 70 supply.
 The new numbers are first guesses for development games, not tuned results.
 
+Combat micro (MICRO, default False; off issues no extra orders): a pass at the end of on_step,
+after attack(), that overrides orders only for engaged units (a visible, attackable enemy unit
+within weapon range + ENGAGE_MARGIN; workers count only when nothing else is near). Engaged
+units focus fire (can-attack first, then lowest health + shield, then tag) without re-issuing an
+identical order. A Stalker on weapon cooldown steps 2 cells away from a closer shorter-range
+enemy ground unit. A Stalker with no shield and low health retreats to the rally point until
+its shield recovers or it is there. All micro numbers are first guesses for development games.
+
 Economy switches (default False; both off reproduces the previous behaviour):
 - EARLY_NATURAL: once the first Gateway is placed, minerals are reserved for the natural Nexus
   (Probes and Pylons continue, everything else waits) until it is placed, a major threat is at
@@ -50,6 +58,13 @@ PINCER_SPEED = 2.8  # ground speed (cells per second) for the pincer delay; a fi
 RAID_SIZE = 4  # Stalkers in a raid group
 RAID_MIN_DISTANCE = 15  # a raid townhall must be at least this far from the main target
 ATTACK_MODES = ("direct", "rotate", "pincer", "raid")
+# Micro numbers are first guesses for development games, not tuned results.
+ENGAGE_MARGIN = 3  # a unit is engaged with an enemy within its weapon range plus this
+KITE_COOLDOWN = 5  # weapon_cooldown (game loops) above which a Stalker may step back
+KITE_BUFFER = 1  # kite when the enemy is within its own range plus this
+KITE_STEP = 2  # cells a kiting Stalker moves directly away from the enemy
+HURT_FRACTION = 0.35  # a Stalker without shield below this health fraction pulls back
+HURT_RELEASE_SHIELD = 0.5  # a hurt Stalker rejoins at this shield fraction
 TOWNHALL_TYPES = {
     UnitTypeId.COMMANDCENTER, UnitTypeId.COMMANDCENTERFLYING, UnitTypeId.ORBITALCOMMAND,
     UnitTypeId.ORBITALCOMMANDFLYING, UnitTypeId.PLANETARYFORTRESS, UnitTypeId.NEXUS,
@@ -81,6 +96,8 @@ class ProtossV5(BotAI):
     WAVE_GATE = True
     EARLY_NATURAL = False
     THIRD_BASE = False
+    MICRO = False
+    _hurt_tags: set[int] = frozenset()  # type: ignore[assignment]
     ATTACK_PATHS = "direct"
 
     def _check_attack_mode(self) -> None:
@@ -216,6 +233,105 @@ class ProtossV5(BotAI):
             # which only a major threat at any threatened base holds back.
             await self._spend()
         await self.attack()
+        if self.MICRO:
+            self._micro()
+
+    @staticmethod
+    def _in_reach(unit, enemy, bonus: float = 0) -> bool:
+        """Whether `unit` can hit `enemy` at its weapon range plus `bonus` (radii included)."""
+        if enemy.is_flying:
+            if not unit.can_attack_air:
+                return False
+            reach = unit.air_range
+        else:
+            if not unit.can_attack_ground:
+                return False
+            reach = unit.ground_range
+        gap = unit.position.distance_to(enemy.position)
+        return gap <= reach + unit.radius + enemy.radius + bonus
+
+    def _kite_spot(self, unit, enemies):
+        """A pathable point KITE_STEP cells directly away from the closest enemy ground unit with
+        a shorter range that is within its range + KITE_BUFFER, or None when not to kite."""
+        close = []
+        for enemy in enemies:
+            if enemy.is_flying or not enemy.can_attack_ground:
+                continue
+            if enemy.ground_range >= unit.ground_range:
+                continue
+            gap = unit.position.distance_to(enemy.position)
+            if gap <= enemy.ground_range + enemy.radius + unit.radius + KITE_BUFFER:
+                close.append((gap, enemy.tag, enemy))
+        if not close:
+            return None
+        gap, _, enemy = min(close, key=lambda item: item[:2])
+        if gap <= 0:
+            return None
+        dx = (unit.position.x - enemy.position.x) / gap
+        dy = (unit.position.y - enemy.position.y) / gap
+        for step in (KITE_STEP, KITE_STEP / 2):
+            spot = Point2((unit.position.x + dx * step, unit.position.y + dy * step))
+            if self.in_pathing_grid(spot):
+                return spot
+        return None
+
+    def _micro(self) -> None:
+        """Focus fire, Stalker kiting and hurt Stalker pull-back for engaged units (MICRO)."""
+        army = self.units.of_type(ARMY_TYPES).ready
+        live = {unit.tag for unit in army}
+        self._hurt_tags = {tag for tag in self._hurt_tags if tag in live}
+        if not army:
+            return
+        rally = self.rally_point()
+        enemies = [
+            enemy
+            for enemy in self.enemy_units
+            if enemy.is_visible and not (enemy.is_cloaked and not enemy.can_be_attacked)
+        ]
+        for unit in army:
+            if unit.tag in self._hurt_tags:
+                if (
+                    unit.shield_percentage >= HURT_RELEASE_SHIELD
+                    or unit.position.distance_to(rally) <= RALLY_SLACK
+                ):
+                    self._hurt_tags = set(self._hurt_tags) - {unit.tag}
+                else:
+                    unit.move(rally)
+                    continue
+            if unit.tag in self._retreat_tags:
+                continue
+            near = [enemy for enemy in enemies if self._in_reach(unit, enemy, ENGAGE_MARGIN)]
+            near = [enemy for enemy in near if enemy.type_id not in WORKER_TYPES] or near
+            if not near:
+                continue
+            stalker = unit.type_id == UnitTypeId.STALKER
+            if (
+                stalker
+                and unit.shield == 0
+                and unit.health_percentage < HURT_FRACTION
+                and unit.position.distance_to(rally) > RALLY_SLACK
+            ):
+                self._hurt_tags = set(self._hurt_tags) | {unit.tag}
+                unit.move(rally)
+                continue
+            if stalker and unit.weapon_cooldown > KITE_COOLDOWN:
+                spot = self._kite_spot(unit, near)
+                if spot is not None:
+                    unit.move(spot)
+                    continue
+            in_range = [enemy for enemy in near if self._in_reach(unit, enemy)]
+            if not in_range:
+                continue
+            best = min(
+                in_range,
+                key=lambda enemy: (
+                    not (enemy.can_attack if stalker else enemy.can_attack_ground),
+                    enemy.health + enemy.shield,
+                    enemy.tag,
+                ),
+            )
+            if unit.order_target != best.tag:
+                unit.attack(best)
 
     async def _spend(self) -> None:
         await self.train_workers()
