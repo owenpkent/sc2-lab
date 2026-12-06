@@ -545,5 +545,7 @@ Results only; the replays are not yet extracted.
 
 Seen, not explained: game 12 (change 1, AcropolisLE Harder seed 214) was a Victory and game 82 on
 the same map, level and seed is a Defeat, so a change since then may have weakened the bot against
-Harder; the engine seed does not fix the opponent's build or play, so one game each is no evidence
-either way.
+Harder. Games 78 and 81 (same seed, and the raid never launched) are identical in every column, so
+with the same bot behaviour a seed replays the same game; the change from game 12 therefore comes
+from the bot changes since then, though one game does not show whether they made the bot weaker
+in general.
