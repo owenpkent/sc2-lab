@@ -606,7 +606,7 @@ and 110 (`d86b6af` changes only the value `expand()` returns, which the patch ig
 both; games 124 to 129 repeat one configuration and split 3 wins to 3 losses. So a game is not
 reproducible from its seed here, and this search cannot locate a regression one game at a time.
 Every count above is one or two games per cell and is no evidence that any commit is weaker. What
-the day's games do show: since `ef123fa`, at the code of the day, 0 of 21 Harder and VeryHard games
-on AcropolisLE were won (games 74 to 101, 111 to 115), against 6 of 8 at `4fe7b65` and `0385fb8`
-earlier this week and today (games 1 to 4, 103 to 105; game 102 lost). A paired comparison with
-enough games per arm is the next step.
+the day's games do show: at the code of the day (with or without the patch), 0 of 33 Harder and
+VeryHard games on AcropolisLE were won (games 74 to 101, 111 to 115), against 4 of 5 at `4fe7b65`
+and `0385fb8` (games 4 and 102 to 105). That gap is large but the arms differ in seeds and levels;
+a comparison with enough games per arm on the same seeds and levels is the next step.
