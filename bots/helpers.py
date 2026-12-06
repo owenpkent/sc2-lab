@@ -28,9 +28,9 @@ def should_attack(army_supply: int, threshold: int) -> bool:
     return army_supply >= threshold
 
 
-def army_supply(zealots: int, stalkers: int) -> int:
-    """Supply used by the army (zealot 2, stalker 2)."""
-    return 2 * zealots + 2 * stalkers
+def army_supply(zealots: int, stalkers: int, immortals: int = 0) -> int:
+    """Supply used by the army (zealot 2, stalker 2, immortal 4)."""
+    return 2 * zealots + 2 * stalkers + 4 * immortals
 
 
 def wilson_interval(wins: int, games: int, z: float = 1.96) -> tuple[float, float]:
@@ -223,3 +223,59 @@ def pincer_delay(start, waypoint, target, speed: float) -> float:
     """Seconds the direct group waits so it meets the flank group: path difference over speed."""
     flank = math.dist(start, waypoint) + math.dist(waypoint, target)
     return max(0.0, (flank - math.dist(start, target)) / speed)
+
+
+# Bot version 5 BALL, CAUTION and TECH switches. Every number is a first guess for development
+# games, not a tuned result.
+BALL_EVERY = 4  # BALL runs every this many attack steps
+BALL_BASE_RADIUS = 4  # a wave of n units is a ball within BALL_BASE_RADIUS + sqrt(n) cells
+BALL_STEP = 6  # cells the ball advances per order toward its goal
+BALL_ENGAGE = 12  # an enemy this close to the wave centroid makes the wave fight as one
+BALL_GOAL_REACHED = 5  # the centroid is at a goal (waypoint or target) within this distance
+CAUTION_RADIUS = 16  # a sieged tank and the enemy army are counted this close to the wave centroid
+CAUTION_RATIO = 0.8  # retreat when visible enemy supply is at least this times the wave supply
+CAUTION_MEMORY = 30  # game seconds a last-seen sieged tank position is remembered
+TECH_MIN_TOWNHALLS = 2  # townhalls (placed or ready) before any tech building is started
+IMMORTAL_SUPPLY = 4
+
+
+def ball_radius(count: int) -> float:
+    """Distance from the centroid within which a wave of `count` units counts as grouped."""
+    return BALL_BASE_RADIUS + math.sqrt(max(0, count))
+
+
+def is_straggler(distance: float, count: int) -> bool:
+    """True when a unit is farther from the wave centroid than the ball radius."""
+    return distance > ball_radius(count)
+
+
+def ball_step_point(centroid, goal, step: float = BALL_STEP):
+    """The point `step` cells from `centroid` toward `goal`, or `goal` itself when it is closer."""
+    dx, dy = goal[0] - centroid[0], goal[1] - centroid[1]
+    distance = math.hypot(dx, dy)
+    if distance <= step:
+        return (goal[0], goal[1])
+    return (centroid[0] + dx / distance * step, centroid[1] + dy / distance * step)
+
+
+def caution_retreat(
+    tank_distances,
+    enemy_supply: float,
+    wave_supply: float,
+    at_home: bool,
+    radius: float = CAUTION_RADIUS,
+    ratio: float = CAUTION_RATIO,
+) -> bool:
+    """Retreat a wave when a (remembered) sieged tank is within `radius` of its centroid and the
+    enemy army supply near it is at least `ratio` times the wave's own. Never while defending
+    at home. `tank_distances` are the tanks' distances from the wave centroid."""
+    if at_home or wave_supply <= 0:
+        return False
+    if not any(distance <= radius for distance in tank_distances):
+        return False
+    return enemy_supply >= ratio * wave_supply
+
+
+def tech_unlocked(core_ready: bool, townhalls: int, minimum: int = TECH_MIN_TOWNHALLS) -> bool:
+    """Tech buildings start once the Cybernetics Core is ready and `minimum` townhalls exist."""
+    return core_ready and townhalls >= minimum

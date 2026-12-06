@@ -684,16 +684,22 @@ def test_v5_flags_parsing_and_refusal():
     assert run_local.parse_v5_flags("defense,gas,waves") == {
         "DEFENSE_FILTER": True, "GAS_BY_NEED": True, "WAVE_GATE": True,
         "EARLY_NATURAL": False, "THIRD_BASE": False, "MICRO": False,
+        "BALL": False, "CAUTION": False, "TECH": False,
     }
     assert run_local.parse_v5_flags("gas") == {
         "DEFENSE_FILTER": False, "GAS_BY_NEED": True, "WAVE_GATE": False,
         "EARLY_NATURAL": False, "THIRD_BASE": False, "MICRO": False,
+        "BALL": False, "CAUTION": False, "TECH": False,
     }
     assert run_local.parse_v5_flags("natural,third") == {
         "DEFENSE_FILTER": False, "GAS_BY_NEED": False, "WAVE_GATE": False,
         "EARLY_NATURAL": True, "THIRD_BASE": True, "MICRO": False,
+        "BALL": False, "CAUTION": False, "TECH": False,
     }
     assert run_local.parse_v5_flags("micro")["MICRO"] is True
+    wave_flags = run_local.parse_v5_flags("ball,caution,tech")
+    assert (wave_flags["BALL"], wave_flags["CAUTION"], wave_flags["TECH"]) == (True,) * 3
+    assert not wave_flags["DEFENSE_FILTER"]
     assert not any(run_local.parse_v5_flags("none").values())
     for bad in ("defence", "defense,none", "", "gas,bogus", "natural,thirds", "none,third"):
         with pytest.raises(ValueError):
@@ -714,11 +720,12 @@ def test_runner_flags_set_attributes_and_seed_everything(monkeypatch):
 
     bot = run_local.run_game.call_args.args[1][0].ai
     flags = (bot.DEFENSE_FILTER, bot.GAS_BY_NEED, bot.WAVE_GATE, bot.EARLY_NATURAL,
-             bot.THIRD_BASE, bot.MICRO)
-    assert flags == (False, True, False, True, False, False)
+             bot.THIRD_BASE, bot.MICRO, bot.BALL, bot.CAUTION, bot.TECH)
+    assert flags == (False, True, False, True, False, False, False, False, False)
     defaults = (ProtossV5.DEFENSE_FILTER, ProtossV5.GAS_BY_NEED, ProtossV5.WAVE_GATE,
-                ProtossV5.EARLY_NATURAL, ProtossV5.THIRD_BASE, ProtossV5.MICRO)
-    assert defaults == (True, True, True, False, False, False)
+                ProtossV5.EARLY_NATURAL, ProtossV5.THIRD_BASE, ProtossV5.MICRO,
+                ProtossV5.BALL, ProtossV5.CAUTION, ProtossV5.TECH)
+    assert defaults == (True, True, True, False, False, False, False, False, False)
     first = (random.random(), numpy.random.random())
     run_local.seed_everything(7)
     assert (random.random(), numpy.random.random()) == first
@@ -1662,3 +1669,485 @@ def test_micro_leaves_units_that_are_not_engaged(micro_bot):
 
     _micro_run(bot, [zealot], [air])
     zealot.attack.assert_not_called()
+
+
+# Wave and tech switches: BALL, CAUTION, TECH.
+
+def test_wave_switches_default_off():
+    assert (ProtossV5.BALL, ProtossV5.CAUTION, ProtossV5.TECH) == (False, False, False)
+    assert UnitTypeId.IMMORTAL in __import__("bots.protoss_v5", fromlist=["x"]).ARMY_TYPES
+
+
+def test_ball_and_caution_helpers():
+    assert helpers.ball_radius(16) == 8
+    assert helpers.is_straggler(8.1, 16) and not helpers.is_straggler(8, 16)
+    assert helpers.ball_step_point((0, 0), (100, 0)) == (6, 0)
+    assert helpers.ball_step_point((0, 0), (3, 4)) == (3, 4)
+    assert helpers.ball_step_point((10, 10), (10, 40), 6) == (10, 16)
+    assert helpers.army_supply(1, 1) == 4
+    assert helpers.army_supply(1, 1, immortals=2) == 12
+    assert helpers.caution_retreat([10], 24, 30, False)
+    assert not helpers.caution_retreat([10], 23.9, 30, False)
+    assert not helpers.caution_retreat([16.1], 99, 30, False)
+    assert not helpers.caution_retreat([], 99, 30, False)
+    assert not helpers.caution_retreat([10], 99, 30, True)
+    assert helpers.tech_unlocked(True, 2) and not helpers.tech_unlocked(True, 1)
+    assert not helpers.tech_unlocked(False, 3)
+
+
+def _ball_wave(bot, xs, mode="direct"):
+    units = _wave(bot, [UnitTypeId.ZEALOT] * len(xs))
+    for unit, x in zip(units, xs):
+        unit._proto.pos.x = x
+    bot.BALL = True
+    bot.ATTACK_PATHS = mode
+    bot._wave_tags = bot.units.tags
+    bot._wave_peak = len(units)
+    bot._wave_target = MAIN_TARGET
+    bot._ball_tick = helpers.BALL_EVERY - 1
+    return units
+
+
+def test_ball_moves_stragglers_to_the_centroid_and_steps_the_rest(path_bot):
+    bot = path_bot
+    units = _ball_wave(bot, [0] * 14 + [30])
+    asyncio.run(bot.attack())
+    for unit in units[:14]:
+        unit.attack.assert_called_once_with(Point2((8, 0)))
+        unit.move.assert_not_called()
+    units[14].move.assert_called_once_with(Point2((2, 0)))
+    units[14].attack.assert_not_called()
+
+
+def test_ball_acts_only_every_fourth_step_and_not_with_idle_reattack(path_bot):
+    bot = path_bot
+    units = _ball_wave(bot, [0] * 15)
+    bot._ball_tick = 0
+    asyncio.run(bot.attack())  # idle wave units are not re-sent to the target either
+    for unit in units:
+        unit.attack.assert_not_called()
+        unit.move.assert_not_called()
+    for _ in range(helpers.BALL_EVERY - 1):
+        asyncio.run(bot.attack())
+    for unit in units:
+        unit.attack.assert_called_once()
+
+
+def test_ball_rotate_goes_to_the_waypoint_then_the_target(path_bot):
+    bot = path_bot
+    units = _ball_wave(bot, [0] * 15, mode="rotate")
+    waypoint = Point2((0, 40))
+    bot._wave_waypoint = waypoint
+    asyncio.run(bot.attack())
+    for unit in units:
+        unit.attack.assert_called_once_with(Point2((0, 6)))
+    for unit in units:
+        unit._proto.pos.y = 38
+        unit.__dict__.pop("position", None)
+        unit.attack.reset_mock()
+    bot._ball_tick = helpers.BALL_EVERY - 1
+    asyncio.run(bot.attack())
+    assert bot._wave_waypoint is None
+    for unit in units:
+        unit.attack.assert_called_once()
+        assert unit.attack.call_args.args[0].x > 0  # now heads for the target at x = 100
+
+
+def test_ball_attacks_the_target_once_the_goal_is_reached(path_bot):
+    bot = path_bot
+    units = _ball_wave(bot, [97] * 15)
+    asyncio.run(bot.attack())
+    for unit in units:
+        unit.attack.assert_called_once_with(MAIN_TARGET)
+
+
+def test_ball_engages_the_closest_enemy_as_one(path_bot):
+    bot = path_bot
+    units = _ball_wave(bot, [0] * 14 + [30])
+    near = _enemy(bot, UnitTypeId.MARINE, 90, x=-8)
+    far = _enemy(bot, UnitTypeId.MARINE, 91, x=-10)
+    bot.enemy_units = Units([far, near], bot)
+    asyncio.run(bot.attack())
+    centroid_x = 2
+    assert abs(near.position.x - centroid_x) < abs(far.position.x - centroid_x)
+    for unit in units:
+        unit.attack.assert_called_once_with(near.position)
+        unit.move.assert_not_called()
+    # An enemy beyond BALL_ENGAGE does not engage.
+    for unit in units:
+        unit.attack.reset_mock()
+    bot.enemy_units = Units([_enemy(bot, UnitTypeId.MARINE, 92, x=-20)], bot)
+    bot._ball_tick = helpers.BALL_EVERY - 1
+    asyncio.run(bot.attack())
+    units[0].attack.assert_called_once_with(Point2((8, 0)))
+
+
+@pytest.mark.parametrize("mode", ["pincer", "raid"])
+def test_ball_with_pincer_or_raid_fails_closed(path_bot, mode):
+    path_bot.BALL = True
+    path_bot.ATTACK_PATHS = mode
+    _wave(path_bot, [UnitTypeId.ZEALOT] * 15)
+    with pytest.raises(ValueError, match="BALL"):
+        asyncio.run(path_bot.attack())
+    with pytest.raises(ValueError, match="BALL"):
+        asyncio.run(path_bot.on_start())
+    path_bot.BALL = False
+    path_bot._check_attack_mode()  # the same mode is fine with BALL off
+
+
+def test_launch_remembers_waypoint_and_target(path_bot):
+    bot = path_bot
+    bot.ATTACK_PATHS = "rotate"
+    bot._wave_count = 1
+    _wave(bot, [UnitTypeId.ZEALOT] * 15)
+    asyncio.run(bot.attack())
+    assert bot._wave_target == MAIN_TARGET
+    assert bot._wave_waypoint == _flank_point(1)
+
+
+def test_ball_off_keeps_idle_reattack(path_bot):
+    bot = path_bot
+    units = _ball_wave(bot, [0] * 15)
+    bot.BALL = False
+    asyncio.run(bot.attack())
+    for unit in units:
+        unit.attack.assert_called_once_with(MAIN_TARGET)
+
+
+def _caution_wave(bot, wave_x=60, marines=24, tank_x=70, kind=UnitTypeId.SIEGETANKSIEGED):
+    bot.CAUTION = True
+    units = _army(bot, [UnitTypeId.ZEALOT] * 15)
+    for unit in units:
+        unit._proto.pos.x = wave_x
+    bot._wave_tags = bot.units.tags
+    bot._wave_peak = 15
+    enemies = [_enemy(bot, UnitTypeId.MARINE, 100 + i, x=wave_x + 5) for i in range(marines)]
+    if tank_x is not None:
+        enemies.append(_enemy(bot, kind, 200, x=tank_x))
+    bot.enemy_units = Units(enemies, bot)
+    return units
+
+
+def test_caution_retreats_from_a_sieged_tank_with_enough_enemy_supply(combat_bot):
+    bot = combat_bot
+    units = _caution_wave(bot)  # 24 marines (1 each) + tank (2) = 26 supply vs 0.8 x 30 = 24
+    _run_attack(bot)
+    for unit in units:
+        unit.move.assert_called_once_with(Point2((50, 0)))
+    assert bot._retreat_tags == bot.units.tags
+    assert not bot._wave_tags
+
+
+def test_caution_off_does_not_retreat(combat_bot):
+    bot = combat_bot
+    units = _caution_wave(bot)
+    bot.CAUTION = False
+    _run_attack(bot)
+    for unit in units:
+        unit.move.assert_not_called()
+    assert bot._wave_tags
+
+
+@pytest.mark.parametrize("marines,tank_x", [(5, 70), (24, None), (24, 80)])
+def test_caution_needs_a_tank_in_radius_and_enough_enemy_supply(combat_bot, marines, tank_x):
+    bot = combat_bot
+    units = _caution_wave(bot, marines=marines, tank_x=tank_x)
+    _run_attack(bot)
+    for unit in units:
+        unit.move.assert_not_called()
+    assert bot._wave_tags
+
+
+def test_caution_ignores_an_unsieged_tank(combat_bot):
+    bot = combat_bot
+    units = _caution_wave(bot, kind=UnitTypeId.SIEGETANK)
+    _run_attack(bot)
+    for unit in units:
+        unit.move.assert_not_called()
+
+
+def test_caution_does_not_retreat_a_wave_defending_at_home(combat_bot):
+    bot = combat_bot
+    units = _caution_wave(bot, wave_x=40, tank_x=52)  # centroid 15 from the natural at x=25
+    _run_attack(bot)
+    for unit in units:
+        unit.move.assert_not_called()
+    assert bot._wave_tags
+    # The same fight farther out does retreat.
+    units = _caution_wave(bot, wave_x=60, tank_x=70)
+    _run_attack(bot)
+    assert bot._retreat_tags
+
+
+def test_caution_remembers_sieged_tanks_for_thirty_seconds(combat_bot):
+    bot = combat_bot
+    _caution_wave(bot, marines=0)
+    _run_attack(bot)
+    assert 200 in bot._sieged_tanks
+    # The tank is out of sight, the enemy army is in view: the memory still counts.
+    marines = [_enemy(bot, UnitTypeId.MARINE, 100 + i, x=65) for i in range(24)]
+    bot.enemy_units = Units(marines, bot)
+    bot.state.game_loop = int(29 * 22.4)
+    _run_attack(bot)
+    assert bot._retreat_tags
+    # Past the memory window the tank is forgotten.
+    units = _caution_wave(bot, marines=24, tank_x=None)
+    bot._retreat_tags = set()
+    bot.state.game_loop = int(31 * 22.4)
+    _run_attack(bot)
+    assert not bot._sieged_tanks
+    for unit in units:
+        unit.move.assert_not_called()
+
+
+def test_caution_clears_a_tank_seen_unsieged(combat_bot):
+    bot = combat_bot
+    _caution_wave(bot, marines=0)
+    _run_attack(bot)
+    assert 200 in bot._sieged_tanks
+    bot.enemy_units = Units([_enemy(bot, UnitTypeId.SIEGETANK, 200, x=70)], bot)
+    _run_attack(bot)
+    assert not bot._sieged_tanks
+
+
+# TECH.
+
+@pytest.fixture
+def tech_bot(v5_bot):
+    bot = v5_bot
+    bot.TECH = True
+    core = _unit(bot, UnitTypeId.CYBERNETICSCORE, 1)
+    pylon = _unit(bot, UnitTypeId.PYLON, 2)
+    bot.structures = Units([core, pylon], bot)
+    bot.townhalls = Units([_unit(bot, UnitTypeId.NEXUS, 3), _unit(bot, UnitTypeId.NEXUS, 4)], bot)
+    bot.units = Units([], bot)
+    bot.already_pending = Mock(return_value=0)
+    bot.already_pending_upgrade = Mock(return_value=0)
+    bot.can_afford = lambda _item: True
+    bot._build_with_free_worker = AsyncMock()
+    return bot
+
+
+def _built(bot):
+    return [call.args[0] for call in bot._build_with_free_worker.call_args_list]
+
+
+def test_tech_builds_forge_twilight_and_robotics_once_unlocked(tech_bot):
+    asyncio.run(tech_bot.build_tech())
+    assert _built(tech_bot) == [
+        UnitTypeId.FORGE, UnitTypeId.TWILIGHTCOUNCIL, UnitTypeId.ROBOTICSFACILITY
+    ]
+
+
+@pytest.mark.parametrize("change", ["core_unready", "one_nexus", "no_pylon"])
+def test_tech_waits_for_core_and_two_townhalls(tech_bot, change):
+    bot = tech_bot
+    if change == "core_unready":
+        bot.structures = Units(
+            [_unit(bot, UnitTypeId.CYBERNETICSCORE, 1, progress=0.5),
+             _unit(bot, UnitTypeId.PYLON, 2)], bot,
+        )
+    elif change == "one_nexus":
+        bot.townhalls = Units([_unit(bot, UnitTypeId.NEXUS, 3)], bot)
+    else:
+        bot.structures = Units([_unit(bot, UnitTypeId.CYBERNETICSCORE, 1)], bot)
+    asyncio.run(bot.build_tech())
+    assert _built(bot) == []
+
+
+def test_tech_counts_a_second_nexus_under_construction(tech_bot):
+    bot = tech_bot
+    bot.townhalls = Units(
+        [_unit(bot, UnitTypeId.NEXUS, 3), _unit(bot, UnitTypeId.NEXUS, 4, progress=0.1)], bot
+    )
+    asyncio.run(bot.build_tech())
+    assert len(_built(bot)) == 3
+
+
+def test_tech_builds_each_building_only_once(tech_bot):
+    bot = tech_bot
+    bot.structures = Units(
+        [*bot.structures, _unit(bot, UnitTypeId.FORGE, 5, progress=0.2)], bot
+    )
+    bot.already_pending = lambda building: 1 if building == UnitTypeId.TWILIGHTCOUNCIL else 0
+    asyncio.run(bot.build_tech())
+    assert _built(bot) == [UnitTypeId.ROBOTICSFACILITY]
+
+
+def _research_state(bot, done=(), busy=False):
+    forge = _unit(bot, UnitTypeId.FORGE, 5)
+    twilight = _unit(bot, UnitTypeId.TWILIGHTCOUNCIL, 6)
+    for building in (forge, twilight):
+        building.research = Mock()
+    if busy:
+        forge._proto.orders.add(ability_id=AbilityId.RESEARCH_PROTOSSGROUNDWEAPONS.value)
+    bot.structures = Units([*bot.structures, forge, twilight], bot)
+    bot.already_pending_upgrade = lambda upgrade: 1 if upgrade in done else 0
+    return forge, twilight
+
+
+def test_tech_research_order_weapons_then_armor_one_at_a_time(tech_bot):
+    from sc2.ids.upgrade_id import UpgradeId
+
+    forge, _ = _research_state(tech_bot)
+    tech_bot.research_tech()
+    forge.research.assert_called_once_with(UpgradeId.PROTOSSGROUNDWEAPONSLEVEL1)
+
+    forge, _ = _research_state(tech_bot, done={UpgradeId.PROTOSSGROUNDWEAPONSLEVEL1})
+    tech_bot.research_tech()
+    forge.research.assert_called_once_with(UpgradeId.PROTOSSGROUNDARMORSLEVEL1)
+
+    forge, _ = _research_state(tech_bot, done={UpgradeId.PROTOSSGROUNDWEAPONSLEVEL1,
+                                               UpgradeId.PROTOSSGROUNDARMORSLEVEL1})
+    tech_bot.research_tech()
+    forge.research.assert_not_called()
+
+
+def test_tech_busy_forge_and_unaffordable_upgrades_wait(tech_bot):
+    forge, twilight = _research_state(tech_bot, busy=True)
+    tech_bot.research_tech()
+    forge.research.assert_not_called()
+    forge, twilight = _research_state(tech_bot)
+    tech_bot.can_afford = lambda _item: False
+    tech_bot.research_tech()
+    forge.research.assert_not_called()
+    twilight.research.assert_not_called()
+
+
+def test_tech_charge_from_the_twilight_council_once(tech_bot):
+    from sc2.ids.upgrade_id import UpgradeId
+
+    forge, twilight = _research_state(tech_bot)
+    tech_bot.research_tech()
+    twilight.research.assert_called_once_with(UpgradeId.CHARGE)
+    forge, twilight = _research_state(tech_bot, done={UpgradeId.CHARGE})
+    tech_bot.research_tech()
+    twilight.research.assert_not_called()
+
+
+def _robo_state(bot, observers=0, pending=0, affordable=True):
+    robo = _unit(bot, UnitTypeId.ROBOTICSFACILITY, 7)
+    robo.train = Mock()
+    bot.structures = Units([*bot.structures, robo], bot)
+    bot.units = Units([_unit(bot, UnitTypeId.OBSERVER, 20 + i) for i in range(observers)], bot)
+    bot.already_pending = lambda unit: pending if unit == UnitTypeId.OBSERVER else 0
+    bot.can_afford = lambda _item: affordable
+    return robo
+
+
+def test_robotics_makes_one_observer_then_immortals(tech_bot):
+    robo = _robo_state(tech_bot)
+    tech_bot.train_robotics()
+    robo.train.assert_called_once_with(UnitTypeId.OBSERVER)
+    for kwargs in ({"observers": 1}, {"pending": 1}, {"observers": 2}):
+        robo = _robo_state(tech_bot, **kwargs)
+        tech_bot.train_robotics()
+        robo.train.assert_called_once_with(UnitTypeId.IMMORTAL)
+
+
+def test_robotics_waits_when_unaffordable_or_busy(tech_bot):
+    robo = _robo_state(tech_bot, affordable=False)
+    tech_bot.train_robotics()
+    robo.train.assert_not_called()
+    robo = _robo_state(tech_bot)
+    robo._proto.orders.add(ability_id=AbilityId.ATTACK_ATTACK.value)
+    tech_bot.train_robotics()
+    robo.train.assert_not_called()
+
+
+def test_spend_runs_tech_before_army_only_with_tech_on(tech_bot):
+    bot = tech_bot
+    order = []
+    for name in ["train_workers", "build_pylons", "build_gas", "build_infrastructure",
+                 "research_warpgate", "build_tech", "train_army"]:
+        setattr(bot, name, AsyncMock(side_effect=lambda n=name: order.append(n)))
+    bot.research_tech = Mock(side_effect=lambda: order.append("research_tech"))
+    bot.train_robotics = Mock(side_effect=lambda: order.append("train_robotics"))
+    bot._tech_reserve = Mock(return_value=False)
+    asyncio.run(bot._spend())
+    assert order[-4:] == ["build_tech", "research_tech", "train_robotics", "train_army"]
+    order.clear()
+    bot._tech_reserve = Mock(return_value=True)  # minerals held: no army this step
+    asyncio.run(bot._spend())
+    assert order[-3:] == ["build_tech", "research_tech", "train_robotics"]
+    order.clear()
+    bot.TECH = False
+    asyncio.run(bot._spend())
+    assert order == ["train_workers", "build_pylons", "build_gas", "build_infrastructure",
+                     "research_warpgate", "train_army"]
+
+
+def test_immortals_count_toward_wave_supply(path_bot):
+    bot = path_bot
+    units = _wave(bot, [UnitTypeId.IMMORTAL] * 7)  # 28 supply: no wave
+    asyncio.run(bot.attack())
+    assert bot._wave_count == 0
+    units = _wave(bot, [UnitTypeId.IMMORTAL] * 8)  # 32 supply
+    asyncio.run(bot.attack())
+    assert bot._wave_count == 1
+    for unit in units:
+        unit.attack.assert_called_once_with(MAIN_TARGET)
+
+
+def test_observer_follows_the_wave_else_the_rally(tech_bot):
+    bot = tech_bot
+    observer = _unit(bot, UnitTypeId.OBSERVER, 30)
+    observer.move = Mock()
+    zealots = [_unit(bot, UnitTypeId.ZEALOT, 40 + i) for i in range(2)]
+    for zealot, x in zip(zealots, (40, 50)):
+        zealot._proto.pos.x = x
+    bot.units = Units([observer, *zealots], bot)
+    bot.rally_point = lambda: Point2((-5, 0))
+    bot._move_observer()
+    observer.move.assert_called_once_with(Point2((-5, 0)))
+    observer.move.reset_mock()
+    bot._wave_tags = {40, 41}
+    bot._move_observer()
+    observer.move.assert_called_once_with(Point2((45, 0)))
+
+
+def test_on_step_moves_the_observer_only_with_tech_on(expanding_bot):
+    bot = expanding_bot
+    for name in ["train_workers", "build_pylons", "build_gas", "build_infrastructure",
+                 "research_warpgate", "train_army", "attack"]:
+        setattr(bot, name, AsyncMock())
+    bot._move_observer = Mock()
+    bot.minerals = 0
+    asyncio.run(bot.on_step(1))
+    bot._move_observer.assert_not_called()
+    bot.TECH = True
+    asyncio.run(bot.on_step(2))
+    bot._move_observer.assert_called_once_with()
+
+
+# TECH mineral reserve.
+
+
+def _cost(minerals, vespene):
+    return Mock(minerals=minerals, vespene=vespene)
+
+
+def test_tech_reserve_holds_minerals_for_a_due_item_with_its_gas(tech_bot):
+    bot = tech_bot
+    bot.calculate_cost = lambda _item: _cost(150, 0)  # the Forge is due
+    bot.minerals, bot.vespene = 100, 0
+    assert bot._tech_due()[0] == UnitTypeId.FORGE
+    assert bot._tech_reserve() is True
+    bot.minerals = 150
+    assert bot._tech_reserve() is False
+
+
+def test_tech_reserve_does_not_hold_the_army_for_an_item_short_of_gas(tech_bot):
+    bot = tech_bot
+    bot.calculate_cost = lambda _item: _cost(275, 100)
+    bot.minerals, bot.vespene = 100, 50
+    assert bot._tech_reserve() is False
+
+
+def test_tech_reserve_is_off_before_tech_unlocks(tech_bot):
+    bot = tech_bot
+    bot.townhalls = Units([_unit(bot, UnitTypeId.NEXUS, 3)], bot)
+    bot.calculate_cost = lambda _item: _cost(150, 0)
+    bot.minerals, bot.vespene = 0, 0
+    assert bot._tech_due() == []
+    assert bot._tech_reserve() is False

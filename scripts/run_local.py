@@ -31,6 +31,9 @@ V5_FLAGS = {
     "natural": "EARLY_NATURAL",
     "third": "THIRD_BASE",
     "micro": "MICRO",
+    "ball": "BALL",
+    "caution": "CAUTION",
+    "tech": "TECH",
 }
 V5_FLAG_NAMES = ",".join(V5_FLAGS)
 
@@ -78,7 +81,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help=(
             f"v5 only: exactly these of {V5_FLAG_NAMES} are on and the rest off (none = all off); "
-            "absent = class defaults (defense, gas, waves on; natural, third, micro off)"
+            "absent = class defaults (defense, gas, waves on; natural, third, micro, ball, "
+            "caution, tech off)"
         ),
     )
     p.add_argument(

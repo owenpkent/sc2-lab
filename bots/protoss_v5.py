@@ -32,6 +32,22 @@ Economy switches (default False; both off reproduces the previous behaviour):
   home, or 3:00. The Cybernetics Core then comes before more Gateways.
 - THIRD_BASE: a third Nexus once the natural is ready, with 38 Probes and no major threat; the
   Probe cap is 60 while a third townhall exists and 44 otherwise.
+
+Wave switches (default False; off issues no extra orders):
+- BALL: a launched wave moves as one group, in ATTACK_PATHS direct and rotate only (pincer and
+  raid fail closed with a ValueError). Every BALL_EVERY steps, a wave that is not engaged sends
+  units farther than 4 + sqrt(n) cells from its centroid to the centroid and attack-moves the rest
+  6 cells toward the goal (the rotate waypoint, then the target). An enemy non-structure unit
+  within 12 cells of the centroid, or any wave unit attacking, engages the wave: everyone
+  attack-moves to the closest enemy. MICRO still overrides individual targets afterwards.
+- CAUTION: a live wave retreats like the loss retreat when a sieged tank (seen now or in the last
+  30 game seconds) is within 16 cells of its centroid and the visible enemy army supply there is
+  at least 0.8 times the wave's supply. Never for a wave within DEFENSE_RADIUS of a townhall.
+- TECH: once the Cybernetics Core is ready and 2 townhalls exist, one Forge (Ground Weapons 1,
+  then Ground Armor 1), one Twilight Council (Charge) and one Robotics Facility (one Observer
+  alive, then Immortals, ahead of Gateway units). The Observer follows the wave, else the rally.
+  Immortals are wave members (ARMY_TYPES) and count 4 supply.
+All BALL, CAUTION and TECH numbers are first guesses for development games, not tuned results.
 """
 from __future__ import annotations
 
@@ -48,6 +64,7 @@ from bots import helpers
 ATTACK_SUPPLY = 30  # army supply waiting at the rally point at which a wave is sent
 RALLY_DISTANCE = 12  # rally point: this far from the townhall nearest the enemy
 HOME_RADIUS = 20  # army units within this distance of the rally point count as at home
+BALL_SLACK = 2  # the Observer re-orders only when this far from its goal
 RALLY_SLACK = 5  # a waiting unit farther than this from the rally point is moved to it
 DEFENSE_RADIUS = 18
 DEFENSE_DEPTH = 6  # Rally on the home side of the natural.
@@ -58,6 +75,7 @@ PINCER_SPEED = 2.8  # ground speed (cells per second) for the pincer delay; a fi
 RAID_SIZE = 4  # Stalkers in a raid group
 RAID_MIN_DISTANCE = 15  # a raid townhall must be at least this far from the main target
 ATTACK_MODES = ("direct", "rotate", "pincer", "raid")
+BALL_MODES = ("direct", "rotate")
 # Micro numbers are first guesses for development games, not tuned results.
 ENGAGE_MARGIN = 3  # a unit is engaged with an enemy within its weapon range plus this
 KITE_COOLDOWN = 5  # weapon_cooldown (game loops) above which a Stalker may step back
@@ -70,7 +88,7 @@ TOWNHALL_TYPES = {
     UnitTypeId.ORBITALCOMMANDFLYING, UnitTypeId.PLANETARYFORTRESS, UnitTypeId.NEXUS,
     UnitTypeId.HATCHERY, UnitTypeId.LAIR, UnitTypeId.HIVE,
 }
-ARMY_TYPES = {UnitTypeId.ZEALOT, UnitTypeId.STALKER}
+ARMY_TYPES = {UnitTypeId.ZEALOT, UnitTypeId.STALKER, UnitTypeId.IMMORTAL}
 WORKER_TYPES = {
     UnitTypeId.PROBE, UnitTypeId.SCV, UnitTypeId.MULE, UnitTypeId.DRONE, UnitTypeId.DRONEBURROWED,
 }
@@ -99,11 +117,22 @@ class ProtossV5(BotAI):
     MICRO = False
     _hurt_tags: set[int] = frozenset()  # type: ignore[assignment]
     ATTACK_PATHS = "direct"
+    BALL = False
+    CAUTION = False
+    TECH = False
+    _ball_tick = 0
+    _wave_waypoint = None  # rotate flank waypoint of the live wave, until the centroid reaches it
+    _wave_target = None  # attack target of the live wave at launch
+    _sieged_tanks: dict = {}  # tag -> (game seconds seen, position) of sieged tanks
 
     def _check_attack_mode(self) -> None:
         if self.ATTACK_PATHS not in ATTACK_MODES:
             raise ValueError(
                 f"unknown ATTACK_PATHS {self.ATTACK_PATHS!r}; choose from {ATTACK_MODES}"
+            )
+        if self.BALL and self.ATTACK_PATHS not in BALL_MODES:
+            raise ValueError(
+                f"BALL supports ATTACK_PATHS {BALL_MODES} only, not {self.ATTACK_PATHS!r}"
             )
 
     async def on_start(self) -> None:
@@ -235,6 +264,8 @@ class ProtossV5(BotAI):
         await self.attack()
         if self.MICRO:
             self._micro()
+        if self.TECH:
+            self._move_observer()
 
     @staticmethod
     def _in_reach(unit, enemy, bonus: float = 0) -> bool:
@@ -339,6 +370,12 @@ class ProtossV5(BotAI):
         await self.build_gas()
         await self.build_infrastructure()
         await self.research_warpgate()
+        if self.TECH:
+            await self.build_tech()
+            self.research_tech()
+            self.train_robotics()
+            if self._tech_reserve():
+                return  # minerals are held for a due TECH item this step
         await self.train_army()
 
     def _major_threat_home(self) -> bool:
@@ -533,6 +570,101 @@ class ProtossV5(BotAI):
                 return
             warpgate.warp_in(unit, placement)
 
+    def _tech_unlocked(self) -> bool:
+        return helpers.tech_unlocked(
+            bool(self.structures(UnitTypeId.CYBERNETICSCORE).ready), self.townhalls.amount
+        )
+
+    async def build_tech(self) -> None:
+        """TECH: one Forge, one Twilight Council and one Robotics Facility near a ready Pylon."""
+        pylons = self.structures(UnitTypeId.PYLON).ready
+        if not pylons or not self._tech_unlocked():
+            return
+        for building in (
+            UnitTypeId.FORGE, UnitTypeId.TWILIGHTCOUNCIL, UnitTypeId.ROBOTICSFACILITY
+        ):
+            if (
+                not self.structures(building)
+                and not self.already_pending(building)
+                and self.can_afford(building)
+            ):
+                await self._build_with_free_worker(building, pylons.random)
+
+    def research_tech(self) -> None:
+        """TECH: Ground Weapons 1 then Ground Armor 1 from the Forge, Charge from the Twilight."""
+        for forge in self.structures(UnitTypeId.FORGE).ready.idle:
+            for upgrade in (
+                UpgradeId.PROTOSSGROUNDWEAPONSLEVEL1,
+                UpgradeId.PROTOSSGROUNDARMORSLEVEL1,
+            ):
+                if self.already_pending_upgrade(upgrade) == 0:
+                    if self.can_afford(upgrade):
+                        forge.research(upgrade)
+                    break
+        for twilight in self.structures(UnitTypeId.TWILIGHTCOUNCIL).ready.idle:
+            if self.already_pending_upgrade(UpgradeId.CHARGE) == 0 and self.can_afford(
+                UpgradeId.CHARGE
+            ):
+                twilight.research(UpgradeId.CHARGE)
+
+    def train_robotics(self) -> None:
+        """TECH: an idle Robotics Facility makes one Observer (one alive), then Immortals."""
+        for robo in self.structures(UnitTypeId.ROBOTICSFACILITY).ready.idle:
+            observers = self.units(UnitTypeId.OBSERVER).amount + int(
+                self.already_pending(UnitTypeId.OBSERVER)
+            )
+            unit = UnitTypeId.IMMORTAL if observers else UnitTypeId.OBSERVER
+            if self.can_afford(unit):
+                robo.train(unit)
+
+    def _tech_due(self) -> list:
+        """TECH items that would be ordered now if affordable: building, unit or upgrade ids."""
+        due: list = []
+        if not self._tech_unlocked():
+            return due
+        if self.structures(UnitTypeId.PYLON).ready:
+            for building in (
+                UnitTypeId.FORGE, UnitTypeId.TWILIGHTCOUNCIL, UnitTypeId.ROBOTICSFACILITY
+            ):
+                if not self.structures(building) and not self.already_pending(building):
+                    due.append(building)
+        if self.structures(UnitTypeId.FORGE).ready.idle:
+            for upgrade in (
+                UpgradeId.PROTOSSGROUNDWEAPONSLEVEL1, UpgradeId.PROTOSSGROUNDARMORSLEVEL1,
+            ):
+                if self.already_pending_upgrade(upgrade) == 0:
+                    due.append(upgrade)
+                    break
+        if self.structures(UnitTypeId.TWILIGHTCOUNCIL).ready.idle and (
+            self.already_pending_upgrade(UpgradeId.CHARGE) == 0
+        ):
+            due.append(UpgradeId.CHARGE)
+        if self.structures(UnitTypeId.ROBOTICSFACILITY).ready.idle:
+            due.append(UnitTypeId.IMMORTAL)
+        return due
+
+    def _tech_reserve(self) -> bool:
+        """TECH: hold Gateway minerals when a due item has its gas but not its minerals.
+
+        Without this, eight Gateways spend every mineral each step and the Robotics Facility,
+        Forge and Twilight Council starve. Items short of gas do not hold the army back."""
+        for item in self._tech_due():
+            cost = self.calculate_cost(item)
+            if self.vespene >= cost.vespene and self.minerals < cost.minerals:
+                return True
+        return False
+
+    def _move_observer(self) -> None:
+        """TECH: the Observer goes to the live wave's centroid, else to the rally point."""
+        observers = self.units(UnitTypeId.OBSERVER)
+        if not observers:
+            return
+        wave = self.units.of_type(ARMY_TYPES).ready.filter(lambda unit: unit.tag in self._wave_tags)
+        goal = wave.center if wave else self.rally_point()
+        for observer in observers:
+            if observer.position.distance_to(goal) > BALL_SLACK:
+                observer.move(goal)
+
     def attack_target(self, army):
         """Closest enemy structure to the army centre, else the enemy start location."""
         if self.enemy_structures:
@@ -569,6 +701,8 @@ class ProtossV5(BotAI):
     async def attack(self) -> None:
         """Defend threatened bases or gather ready units for an attack wave."""
         self._check_attack_mode()
+        if self.CAUTION:
+            self._observe_sieged_tanks()
         army = self.units.of_type(ARMY_TYPES).ready
         if not army:
             self._reset_groups()
@@ -597,7 +731,9 @@ class ProtossV5(BotAI):
         in_wave = army.filter(lambda unit: unit.tag in self._wave_tags)
         if not in_wave:
             self._wave_peak = 0
-        elif in_wave.amount <= self._wave_peak * (1 - RETREAT_LOSS_FRACTION):
+        elif in_wave.amount <= self._wave_peak * (1 - RETREAT_LOSS_FRACTION) or (
+            self.CAUTION and self._caution_retreat(in_wave)
+        ):
             for unit in in_wave:
                 unit.move(rally)
             self._retreat_tags = set(in_wave.tags)
@@ -628,7 +764,9 @@ class ProtossV5(BotAI):
         home = fresh.closer_than(HOME_RADIUS, rally)
         waiting = home.filter(lambda unit: not unit.is_attacking)
         supply = helpers.army_supply(
-            waiting(UnitTypeId.ZEALOT).amount, waiting(UnitTypeId.STALKER).amount
+            waiting(UnitTypeId.ZEALOT).amount,
+            waiting(UnitTypeId.STALKER).amount,
+            immortals=waiting(UnitTypeId.IMMORTAL).amount,
         )
         threshold = ATTACK_SUPPLY
         if self.WAVE_GATE:
@@ -641,9 +779,93 @@ class ProtossV5(BotAI):
             return
         for unit in (fresh.idle + retreating.idle).further_than(RALLY_SLACK, rally):
             unit.move(rally)
+        if self.BALL:
+            self._ball_step(in_wave, target)
+            return
         for unit in in_wave.idle:
             if unit.tag not in self._hold_until and unit.tag not in released:
                 unit.attack(target)
+
+    def _observe_sieged_tanks(self) -> None:
+        """CAUTION: remember where sieged tanks were last seen; an unsieged sighting clears one."""
+        now = self.time
+        tanks = {
+            tag: seen
+            for tag, seen in self._sieged_tanks.items()
+            if now - seen[0] <= helpers.CAUTION_MEMORY
+        }
+        for enemy in self.enemy_units:
+            if not enemy.is_visible:
+                continue
+            if enemy.type_id == UnitTypeId.SIEGETANKSIEGED:
+                tanks[enemy.tag] = (now, enemy.position)
+            elif enemy.type_id == UnitTypeId.SIEGETANK:
+                tanks.pop(enemy.tag, None)
+        self._sieged_tanks = tanks
+
+    def _caution_retreat(self, in_wave) -> bool:
+        """Whether the live wave should pull back from sieged tanks it would walk into."""
+        if not self._sieged_tanks:
+            return False
+        centroid = in_wave.center
+        tank_distances = [
+            centroid.distance_to(position) for _, position in self._sieged_tanks.values()
+        ]
+        enemy_supply = sum(
+            self._unit_supply(enemy)
+            for enemy in self.enemy_units
+            if enemy.type_id not in WORKER_TYPES
+            and enemy.is_visible
+            and enemy.position.distance_to(centroid) <= helpers.CAUTION_RADIUS
+        )
+        wave_supply = helpers.army_supply(
+            in_wave(UnitTypeId.ZEALOT).amount,
+            in_wave(UnitTypeId.STALKER).amount,
+            immortals=in_wave(UnitTypeId.IMMORTAL).amount,
+        )
+        at_home = any(
+            centroid.distance_to(townhall.position) <= DEFENSE_RADIUS for townhall in self.townhalls
+        )
+        return helpers.caution_retreat(tank_distances, enemy_supply, wave_supply, at_home)
+
+    def _ball_step(self, in_wave, target) -> None:
+        """BALL: every BALL_EVERY steps keep the live wave together and move it toward its goal."""
+        self._ball_tick += 1
+        if not in_wave or self._ball_tick % helpers.BALL_EVERY:
+            return
+        centroid = in_wave.center
+        nearby = [
+            enemy
+            for enemy in self.enemy_units
+            if enemy.is_visible  # enemy_units holds no structures
+            and enemy.position.distance_to(centroid) <= helpers.BALL_ENGAGE
+        ]
+        if nearby:
+            closest = min(
+                nearby, key=lambda enemy: (enemy.position.distance_to(centroid), enemy.tag)
+            )
+            for unit in in_wave:
+                unit.attack(closest.position)
+            return
+        if any(unit.is_attacking for unit in in_wave):
+            return
+        goal = self._wave_target if self._wave_target is not None else target
+        waypoint = self._wave_waypoint
+        if waypoint is not None and centroid.distance_to(waypoint) <= helpers.BALL_GOAL_REACHED:
+            self._wave_waypoint = waypoint = None
+        if waypoint is not None:
+            goal = waypoint
+        elif centroid.distance_to(goal) <= helpers.BALL_GOAL_REACHED:
+            for unit in in_wave:
+                unit.attack(target)
+            return
+        step = Point2(helpers.ball_step_point(centroid, goal))
+        count = in_wave.amount
+        for unit in in_wave:
+            if helpers.is_straggler(unit.position.distance_to(centroid), count):
+                unit.move(centroid)
+            else:
+                unit.attack(step)
 
     def _reset_groups(self) -> None:
         self._wave_tags = set()
@@ -652,6 +874,8 @@ class ProtossV5(BotAI):
         self._raid_tags = set()
         self._raid_peak = 0
         self._hold_until = {}
+        self._wave_waypoint = None
+        self._wave_target = None
 
     def _flank(self, start, target, side: int):
         """A pathable flank waypoint as a Point2, or None (the group then goes direct)."""
@@ -676,8 +900,11 @@ class ProtossV5(BotAI):
         wave_number = self._wave_count
         self._wave_count = wave_number + 1
         mode = self.ATTACK_PATHS
+        self._wave_target = target
+        self._wave_waypoint = None
         if mode == "rotate" and wave_number % 3:
             waypoint = self._flank(rally, target, 1 if wave_number % 3 == 1 else -1)
+            self._wave_waypoint = waypoint
             self._send(waiting, target, waypoint)
         elif mode == "pincer":
             self._launch_pincer(waiting, rally, target, wave_number)
