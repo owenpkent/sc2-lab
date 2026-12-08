@@ -44,18 +44,21 @@ class GameLog:
         self.samples: list[dict] = []
         self.upgrades: list[dict] = []
         self.last: dict | None = None
+        self.events: list[dict] = []
 
     def step(self, bot) -> None:
         known = {u["name"] for u in self.upgrades}
         for name in sorted(u.name for u in bot.state.upgrades):
             if name not in known:
                 self.upgrades.append({"name": name, "t": round(bot.time, 1)})
+        self.events = list(getattr(bot, "events", []))
         self.last = sample(bot)
         if not self.samples or bot.time - self.samples[-1]["t"] >= SAMPLE_SECONDS:
             self.samples.append(self.last)
 
     def record(self, **game) -> dict:
-        return {**game, "upgrades": self.upgrades, "end": self.last, "samples": self.samples}
+        return {**game, "upgrades": self.upgrades, "events": self.events, "end": self.last,
+                "samples": self.samples}
 
 
 def attach(bot, log: GameLog):

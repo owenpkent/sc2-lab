@@ -183,3 +183,29 @@ def test_no_third_assimilator_while_gas_is_banked(gas, have, switch, asks):
     )
     asyncio.run(ProtossV5.build_gas(bot))
     assert affordable.called is asks
+
+
+class _Wave(list):
+    """Distances of wave units from the gather point."""
+
+    amount = property(len)
+
+    def closer_than(self, radius, _):
+        return _Wave(d for d in self if d < radius)
+
+
+@pytest.mark.parametrize(
+    ("distances", "seconds", "gathering"),
+    [([1] * 8 + [30] * 2, 300, True), ([1] * 9 + [30], 300, False), ([30] * 10, 340, False),
+     ([], 300, False)],
+)
+def test_first_wave_gathers_until_most_arrive_or_time_runs_out(distances, seconds, gathering):
+    bot = SimpleNamespace(_gather_point=(1, 1), _gather_deadline=340, time=seconds, note=Mock())
+    assert ProtossV5._gathering(bot, _Wave(distances)) is gathering
+    assert (bot._gather_point is None) is not gathering
+
+
+def test_no_gathering_without_a_gather_point():
+    bot = SimpleNamespace(_gather_point=None, note=Mock())
+    assert ProtossV5._gathering(bot, _Wave([30])) is False
+    assert not bot.note.called

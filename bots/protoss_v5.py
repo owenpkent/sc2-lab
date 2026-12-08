@@ -10,10 +10,13 @@ stable attack target (closest enemy structure to the army centre).
 """
 from __future__ import annotations
 
+import math
+
 from sc2.bot_ai import BotAI
 from sc2.ids.ability_id import AbilityId
 from sc2.ids.unit_typeid import UnitTypeId
 from sc2.ids.upgrade_id import UpgradeId
+from sc2.position import Point2
 
 from bots import helpers
 
@@ -42,6 +45,10 @@ LEVEL_TWO = {  # a level 2 upgrade and the level 1 it follows
     UpgradeId.PROTOSSGROUNDWEAPONSLEVEL2: UpgradeId.PROTOSSGROUNDWEAPONSLEVEL1,
     UpgradeId.PROTOSSGROUNDARMORSLEVEL2: UpgradeId.PROTOSSGROUNDARMORSLEVEL1,
 }
+GATHER_DISTANCE = 55  # GATHER_FIRST_WAVE: gather this far from the enemy start
+GATHER_RADIUS = 8  # a wave unit this close to the gather point has arrived
+GATHER_SHARE = 0.9  # attack once this share of the wave has arrived
+GATHER_SECONDS = 60  # or this long after the wave left home
 ARMY_TYPES = {UnitTypeId.ZEALOT, UnitTypeId.STALKER}
 
 
@@ -51,13 +58,16 @@ class ProtossV5(BotAI):
     _next_expansion_attempt = 0.0
     LATE_NATURAL = True  # no natural Nexus until the first wave is sent or LATE_NATURAL_SECONDS
     _first_wave_sent = False
-    SAVE_FOR_NATURAL = True  # once the first wave is dead, spend nothing until the natural is down
+    GATHER_FIRST_WAVE = True  # the first wave gathers short of the enemy, then attacks together
+    _gather_point = None  # where the first wave is gathering, None when it is not
+    _gather_deadline = 0.0
+    SAVE_FOR_NATURAL = False  # once the first wave is dead, spend nothing until the natural is down
     _first_wave_dead = False
     _natural_taken = False
     _saving_since: float | None = None
-    GAS_WHEN_NEEDED = True  # no third or later Assimilator while ENOUGH_GAS is banked
-    STALKERS_FIRST = True  # once the first wave is dead, wait for a Stalker, not a Zealot
-    UPGRADES = True  # once the first wave is dead and the natural ready: UPGRADE_ORDER
+    GAS_WHEN_NEEDED = False  # no third or later Assimilator while ENOUGH_GAS is banked
+    STALKERS_FIRST = False  # once the first wave is dead, wait for a Stalker, not a Zealot
+    UPGRADES = False  # once the first wave is dead and the natural ready: UPGRADE_ORDER
 
     def _pick_builder(self, pos):
         """A Probe for a construction order at `pos` with no construction order yet this step."""
@@ -349,6 +359,63 @@ class ProtossV5(BotAI):
             return self.enemy_structures.closest_to(army.center).position
         return self.enemy_start_locations[0]
 
+    def note(self, text: str) -> None:
+        """Keep a line for the game summary (scripts/game_log.py)."""
+        self.events = [*getattr(self, "events", []), {"t": round(self.time, 1), "text": text}]
+
+    def _ring(self, centre, radius: float) -> list:
+        """Pathable points at `radius` from `centre`, every 10 degrees."""
+        area = self.game_info.playable_area
+        points = [
+            Point2((centre.x + radius * math.cos(a), centre.y + radius * math.sin(a)))
+            for a in (math.radians(d) for d in range(0, 360, 10))
+        ]
+        return [
+            p
+            for p in points
+            if area.x <= p.x < area.right - 1
+            and area.y <= p.y < area.top - 1
+            and self.in_pathing_grid(p)
+        ]
+
+    async def find_gather_point(self, start):
+        """The point GATHER_DISTANCE from the enemy start that adds least to the walk there.
+
+        None, and no gathering, when the game finds no path through any candidate."""
+        enemy = self.enemy_start_locations[0]
+        ring = self._ring(enemy, GATHER_DISTANCE)
+        goals = self._ring(enemy, 10)
+        if not ring or not goals:
+            self.note(f"no gather point: {len(ring)} candidates, {len(goals)} goals")
+            return None
+        home = start.position.to2
+        to_goal = await self.client.query_pathings([[home, g] for g in goals])
+        reachable = [(d, g) for d, g in zip(to_goal, goals) if d > 0]
+        if not reachable:
+            self.note(f"no gather point: none of {len(goals)} goals reachable from {home}")
+            return None
+        goal = min(reachable, key=lambda r: r[0])[1]
+        there = await self.client.query_pathings([[home, p] for p in ring])
+        onward = await self.client.query_pathings([[p, goal] for p in ring])
+        walks = [(a + b, p) for a, b, p in zip(there, onward, ring) if a > 0 and b > 0]
+        if not walks:
+            self.note(f"no gather point: there {max(there):.0f}, onward {max(onward):.0f}")
+            return None
+        walk, point = min(walks, key=lambda w: w[0])
+        self.note(f"gather point {point}: walk {walk:.0f}, direct {min(reachable)[0]:.0f}")
+        return point
+
+    def _gathering(self, wave) -> bool:
+        """Whether the first wave is still gathering; ends it on arrival or at the deadline."""
+        if self._gather_point is None:
+            return False
+        arrived = wave.closer_than(GATHER_RADIUS, self._gather_point).amount
+        if wave and arrived < GATHER_SHARE * wave.amount and self.time < self._gather_deadline:
+            return True
+        self.note(f"first wave attacks with {arrived} of {wave.amount} gathered")
+        self._gather_point = None
+        return False
+
     async def attack(self) -> None:
         """Gather new units at the rally point and send them as one wave (v4 logic)."""
         army = self.units.of_type(ARMY_TYPES).ready
@@ -371,12 +438,19 @@ class ProtossV5(BotAI):
             waiting(UnitTypeId.ZEALOT).amount, waiting(UnitTypeId.STALKER).amount
         )
         if helpers.should_attack(supply, ATTACK_SUPPLY):
+            if self.GATHER_FIRST_WAVE and not self._first_wave_sent:
+                self._gather_point = await self.find_gather_point(waiting.first)
+                self._gather_deadline = self.time + GATHER_SECONDS
+                self.note(f"first wave of {waiting.amount} gathers at {self._gather_point}")
             for unit in waiting:
-                unit.attack(target)
+                unit.attack(self._gather_point or target)
             self._wave_tags = set(self._wave_tags) | {unit.tag for unit in waiting}
             self._first_wave_sent = True
             return
         for unit in fresh.idle.further_than(RALLY_SLACK, rally):
             unit.move(rally)
-        for unit in in_wave.idle:
+        was_gathering = self._gather_point is not None
+        if self._gathering(in_wave):
+            return
+        for unit in in_wave if was_gathering else in_wave.idle:
             unit.attack(target)
