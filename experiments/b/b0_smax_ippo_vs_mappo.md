@@ -505,6 +505,14 @@ rates are not discussed here before the batch is complete; they are in the resul
   below 1 ms, so the load reaches the host through the GPU driver path and CPU limits inside WSL
   cannot help. Start 4 ran after the NVIDIA power mode was set to "Prefer maximum performance"
   and still broke the audio. Still 45 rows: the 14 C1 controls and 31 planned runs.
+- 2026-12-08, piece 3, at freeze commit `e26fa8d` (HEAD `56e37f8`, code under `experiments/b`
+  unchanged), under frame B0-calibration-2. Owen gave a two-hour window and said to start with
+  Moonlight and Chrome video playing; no render or ComfyUI process was running. StarCraft games
+  and replay extraction ran on the CPU at the same time. Limits: memory fraction 0.5, eight CPU
+  threads, nice 10. Ran 11:38 to 13:35, ended by its own timeout (SIGTERM). Owen reported no audio
+  problem. Rows: 24 planned runs (IPPO on 3s5z seeds 1 to 9, 8m seeds 0 to 9, 5m_vs_6m seeds 0 to 4),
+  269 to 337 s each, no restart and no `ABORT` line. Now 69 rows: the 14 C1 controls and 55 planned
+  runs. Remaining: 225, about 18 h at these timings.
 
 ### Closure (2026-12-05)
 

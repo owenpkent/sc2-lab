@@ -130,7 +130,7 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
   freeze (`e26fa8d`). It exists because Owen chose to restart the GPU batch; the amendment is in
   [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md) ("Amendment 2026-12-08").
 - Expiry: 2026-12-22. With no exit by then the frame closes and Owen decides what follows.
-- [ ] The remaining 249 runs (`--full`), in GPU windows Owen states, with no audio and no renders.
+- [ ] The remaining 225 runs (`--full`), in GPU windows Owen states. Piece 3 (2026-12-08) wrote 24.
 
 ## Candidate frames (not registered)
 
