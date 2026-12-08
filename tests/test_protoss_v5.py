@@ -61,3 +61,19 @@ def test_should_expand_never_beyond_two_bases():
 @pytest.mark.parametrize("townhalls,want", [(0, 0), (1, 2), (2, 4)])
 def test_gas_target(townhalls, want):
     assert helpers.gas_target(townhalls) == want
+
+
+@pytest.mark.parametrize(
+    ("wave_sent", "seconds", "switch", "tries"),
+    [(False, 300, True, False), (True, 300, True, True), (False, 420, True, True),
+     (False, 300, False, True)],
+)
+def test_late_natural_holds_the_nexus_until_the_first_wave(wave_sent, seconds, switch, tries):
+    affordable = Mock(return_value=False)
+    bot = SimpleNamespace(
+        LATE_NATURAL=switch, _first_wave_sent=wave_sent, time=seconds, minerals=400,
+        _next_expansion_attempt=0.0, workers=[1], base_count=lambda: 1,
+        already_pending=lambda _: 0, can_afford=affordable, townhalls=SimpleNamespace(ready=[1]),
+    )
+    asyncio.run(ProtossV5.expand(bot))
+    assert affordable.called is tries

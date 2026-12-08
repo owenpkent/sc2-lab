@@ -23,6 +23,7 @@ HOME_RADIUS = 20  # army units within this distance of the rally point count as 
 RALLY_SLACK = 5  # a waiting unit farther than this from the rally point is moved to it
 DISTRIBUTE_EVERY = 8  # iterations between distribute_workers calls
 EXPAND_RETRY_SECONDS = 5
+LATE_NATURAL_SECONDS = 420  # LATE_NATURAL stops waiting for the first wave at this game time
 ARMY_TYPES = {UnitTypeId.ZEALOT, UnitTypeId.STALKER}
 
 
@@ -30,6 +31,8 @@ class ProtossV5(BotAI):
     _step_builders: set[int] = frozenset()  # type: ignore[assignment]
     _wave_tags: set[int] = frozenset()  # type: ignore[assignment]
     _next_expansion_attempt = 0.0
+    LATE_NATURAL = True  # no natural Nexus until the first wave is sent or LATE_NATURAL_SECONDS
+    _first_wave_sent = False
 
     def _pick_builder(self, pos):
         """A Probe for a construction order at `pos` with no construction order yet this step."""
@@ -85,6 +88,8 @@ class ProtossV5(BotAI):
 
     async def expand(self) -> bool:
         """Try to expand and return whether to reserve minerals for the Nexus this step."""
+        if self.LATE_NATURAL and not self._first_wave_sent and self.time < LATE_NATURAL_SECONDS:
+            return False
         if (
             self.time < self._next_expansion_attempt
             or not self.workers
@@ -251,6 +256,7 @@ class ProtossV5(BotAI):
             for unit in waiting:
                 unit.attack(target)
             self._wave_tags = set(self._wave_tags) | {unit.tag for unit in waiting}
+            self._first_wave_sent = True
             return
         for unit in fresh.idle.further_than(RALLY_SLACK, rally):
             unit.move(rally)
