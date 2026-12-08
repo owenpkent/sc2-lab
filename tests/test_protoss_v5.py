@@ -77,3 +77,47 @@ def test_late_natural_holds_the_nexus_until_the_first_wave(wave_sent, seconds, s
     )
     asyncio.run(ProtossV5.expand(bot))
     assert affordable.called is tries
+
+
+class _Halls(list):
+    amount = property(len)
+
+
+@pytest.mark.parametrize(
+    ("sent", "supply", "dead"), [(False, 0, False), (True, 10, False), (True, 8, True)]
+)
+def test_first_wave_counts_as_dead_below_ten_supply(sent, supply, dead):
+    bot = SimpleNamespace(_first_wave_sent=sent, _first_wave_dead=False)
+    ProtossV5._note_first_wave(bot, supply)
+    assert bot._first_wave_dead is dead
+
+
+def _saver(**changes):
+    state = dict(SAVE_FOR_NATURAL=True, _first_wave_dead=True, _natural_taken=False,
+                 _saving_since=None, time=350.0, townhalls=_Halls([1]), workers=[1])
+    return SimpleNamespace(**{**state, **changes})
+
+
+def test_saving_for_natural_starts_when_the_wave_is_dead_and_gives_up():
+    bot = _saver()
+    assert ProtossV5._saving_for_natural(bot)
+    bot.time = 439.0
+    assert ProtossV5._saving_for_natural(bot)
+    bot.time = 440.0
+    assert not ProtossV5._saving_for_natural(bot)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"SAVE_FOR_NATURAL": False}, {"_first_wave_dead": False}, {"workers": []},
+     {"townhalls": _Halls()}, {"townhalls": _Halls([1, 2])}],
+)
+def test_saving_for_natural_off(changes):
+    assert not ProtossV5._saving_for_natural(_saver(**changes))
+
+
+def test_saving_for_natural_happens_once():
+    bot = _saver(townhalls=_Halls([1, 2]))
+    ProtossV5._saving_for_natural(bot)
+    bot.townhalls = _Halls([1])  # the natural was destroyed
+    assert not ProtossV5._saving_for_natural(bot)

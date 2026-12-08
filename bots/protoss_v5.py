@@ -24,6 +24,8 @@ RALLY_SLACK = 5  # a waiting unit farther than this from the rally point is move
 DISTRIBUTE_EVERY = 8  # iterations between distribute_workers calls
 EXPAND_RETRY_SECONDS = 5
 LATE_NATURAL_SECONDS = 420  # LATE_NATURAL stops waiting for the first wave at this game time
+SAVE_NATURAL_SECONDS = 90  # SAVE_FOR_NATURAL gives up this long after it starts saving
+DEAD_WAVE_SUPPLY = 10  # a wave with less supply than this alive counts as dead
 ARMY_TYPES = {UnitTypeId.ZEALOT, UnitTypeId.STALKER}
 
 
@@ -33,6 +35,10 @@ class ProtossV5(BotAI):
     _next_expansion_attempt = 0.0
     LATE_NATURAL = True  # no natural Nexus until the first wave is sent or LATE_NATURAL_SECONDS
     _first_wave_sent = False
+    SAVE_FOR_NATURAL = True  # once the first wave is dead, spend nothing until the natural is down
+    _first_wave_dead = False
+    _natural_taken = False
+    _saving_since: float | None = None
 
     def _pick_builder(self, pos):
         """A Probe for a construction order at `pos` with no construction order yet this step."""
@@ -78,12 +84,13 @@ class ProtossV5(BotAI):
         if iteration % DISTRIBUTE_EVERY == 0:
             await self.distribute_workers()
         await self.expand()
-        await self.train_workers()
-        await self.build_pylons()
-        await self.build_gas()
-        await self.build_infrastructure()
-        await self.research_warpgate()
-        await self.train_army()
+        if not self._saving_for_natural():
+            await self.train_workers()
+            await self.build_pylons()
+            await self.build_gas()
+            await self.build_infrastructure()
+            await self.research_warpgate()
+            await self.train_army()
         await self.attack()
 
     async def expand(self) -> bool:
@@ -113,6 +120,29 @@ class ProtossV5(BotAI):
             return False
         self._next_expansion_attempt = self.time + EXPAND_RETRY_SECONDS
         return False
+
+    def _saving_for_natural(self) -> bool:
+        """Whether to spend on nothing but the first natural Nexus this step (SAVE_FOR_NATURAL).
+
+        True from the first wave's death until the Nexus is placed (an order under way can still
+        fail for lack of minerals), for at most SAVE_NATURAL_SECONDS, once per game."""
+        if self.townhalls.amount >= 2:
+            self._natural_taken = True
+        if (
+            not self.SAVE_FOR_NATURAL
+            or not self._first_wave_dead
+            or self._natural_taken
+            or not self.townhalls
+            or not self.workers
+        ):
+            return False
+        if self._saving_since is None:
+            self._saving_since = self.time
+        return self.time - self._saving_since < SAVE_NATURAL_SECONDS
+
+    def _note_first_wave(self, wave_supply: int) -> None:
+        if self._first_wave_sent and wave_supply < DEAD_WAVE_SUPPLY:
+            self._first_wave_dead = True
 
     async def train_workers(self) -> None:
         want = helpers.worker_target(self.base_count())
@@ -241,11 +271,17 @@ class ProtossV5(BotAI):
         """Gather new units at the rally point and send them as one wave (v4 logic)."""
         army = self.units.of_type(ARMY_TYPES).ready
         if not army:
+            self._note_first_wave(0)
             return
         rally = self.rally_point()
         target = self.attack_target(army)
         self._wave_tags = {unit.tag for unit in army if unit.tag in self._wave_tags}
         in_wave = army.filter(lambda unit: unit.tag in self._wave_tags)
+        self._note_first_wave(
+            helpers.army_supply(
+                in_wave(UnitTypeId.ZEALOT).amount, in_wave(UnitTypeId.STALKER).amount
+            )
+        )
         fresh = army.filter(lambda unit: unit.tag not in self._wave_tags)
         home = fresh.closer_than(HOME_RADIUS, rally)
         waiting = home.filter(lambda unit: not unit.is_attacking)
