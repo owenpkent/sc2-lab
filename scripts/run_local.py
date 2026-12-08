@@ -20,6 +20,7 @@ from sc2.player import Bot, Computer  # noqa: E402
 
 from bots.protoss_macro import ProtossMacroBot  # noqa: E402
 from bots.protoss_v5 import ProtossV5  # noqa: E402
+from scripts import game_log  # noqa: E402
 
 BOTS = {"v4": ProtossMacroBot, "v5": ProtossV5}  # v5 is development only, not evaluated
 
@@ -35,11 +36,31 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--bot", default="v4", choices=sorted(BOTS))
     p.add_argument("--realtime", action="store_true")
     p.add_argument("--seed", type=int, default=None)
+    p.add_argument("--arm", default=None, help="label stored in the game summary")
+    p.add_argument("--switch", action="append", default=[], metavar="NAME=on|off",
+                   help="v5 only: set one class switch for this game, e.g. UPGRADES=off")
     return p.parse_args(argv)
+
+
+def parse_switches(texts: list[str], bot_class) -> dict[str, bool]:
+    """NAME=on|off pairs for existing boolean class switches; anything else raises ValueError."""
+    out = {}
+    for text in texts:
+        name, _, value = text.partition("=")
+        if not name.isupper() or not isinstance(getattr(bot_class, name, None), bool):
+            raise ValueError(f"{name!r} is not a switch of {bot_class.__name__}")
+        if value not in ("on", "off"):
+            raise ValueError(f"{text!r}: use {name}=on or {name}=off")
+        out[name] = value == "on"
+    return out
 
 
 def main(argv: list[str] | None = None) -> None:
     a = parse_args(argv)
+    try:
+        switches = parse_switches(a.switch, BOTS[a.bot])
+    except ValueError as error:
+        raise SystemExit(str(error)) from error
     race = Race[a.race.capitalize()]
     diff = next(d for d in Difficulty if d.name.lower() == a.difficulty)
     build = next(b for b in AIBuild if b.name.lower() == a.build)
@@ -47,14 +68,25 @@ def main(argv: list[str] | None = None) -> None:
     replays.mkdir(exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     replay = replays / f"{a.map_name}_{a.race}_{a.difficulty}_{stamp}.SC2Replay"
+    bot, log = BOTS[a.bot](), game_log.GameLog()
+    for name, on in switches.items():
+        setattr(bot, name, on)
+    game_log.attach(bot, log)
     result = run_game(
         maps.get(a.map_name),
-        [Bot(Race.Protoss, BOTS[a.bot](), name="Sc2LabMacro"), Computer(race, diff, build)],
+        [Bot(Race.Protoss, bot, name="Sc2LabMacro"), Computer(race, diff, build)],
         realtime=a.realtime,
         save_replay_as=str(replay),
         random_seed=a.seed,
     )
     print(f"result={result} replay={replay}")
+    record = log.record(
+        result=getattr(result, "name", str(result)), arm=a.arm, seed=a.seed, map=a.map_name,
+        race=a.race, difficulty=a.difficulty, build=a.build, bot=a.bot, switches=switches,
+        replay=replay.name,
+    )
+    game_log.write(replay.with_suffix(".summary.json"), record)
+    print(game_log.one_line(record))
 
 
 if __name__ == "__main__":

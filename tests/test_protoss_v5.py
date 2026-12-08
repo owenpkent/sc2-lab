@@ -1,11 +1,12 @@
 """Bot version 5 (change 1) decision helpers and import checks: no StarCraft II needed."""
 import asyncio
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from sc2.bot_ai import BotAI
 from sc2.ids.unit_typeid import UnitTypeId
+from sc2.ids.upgrade_id import UpgradeId
 
 from bots import helpers
 from bots.protoss_v5 import ProtossV5
@@ -121,3 +122,49 @@ def test_saving_for_natural_happens_once():
     ProtossV5._saving_for_natural(bot)
     bot.townhalls = _Halls([1])  # the natural was destroyed
     assert not ProtossV5._saving_for_natural(bot)
+
+
+@pytest.mark.parametrize(
+    ("changes", "wait"),
+    [({}, True), ({"vespene": 99}, False), ({"_first_wave_dead": False}, False),
+     ({"STALKERS_FIRST": False}, False)],
+)
+def test_wait_for_stalker_only_with_gas_and_after_the_first_wave(changes, wait):
+    state = dict(STALKERS_FIRST=True, _first_wave_dead=True, vespene=100,
+                 structures=lambda _: SimpleNamespace(ready=[1]))
+    assert ProtossV5._wait_for_stalker(SimpleNamespace(**{**state, **changes})) is wait
+
+
+def _upgrader(minerals, vespene, **changes):
+    research, build = Mock(), AsyncMock()
+    state = dict(
+        UPGRADES=True, _first_wave_dead=True, minerals=minerals, vespene=vespene,
+        townhalls=SimpleNamespace(ready=SimpleNamespace(amount=2)), _gateway_total=lambda: 4,
+        _next_upgrade=lambda: UpgradeId.PROTOSSGROUNDWEAPONSLEVEL1, already_pending=lambda _: 0,
+        calculate_cost=lambda _: SimpleNamespace(minerals=100, vespene=100), research=research,
+        _build_with_free_worker=build,
+    )
+    return SimpleNamespace(**{**state, **changes}), research
+
+
+def test_upgrade_holds_minerals_only_when_the_gas_is_there():
+    short, research = _upgrader(50, 100)
+    assert asyncio.run(ProtossV5.buy_upgrades(short)) is True
+    no_gas, _ = _upgrader(50, 50)
+    assert asyncio.run(ProtossV5.buy_upgrades(no_gas)) is False
+    assert not research.called
+
+
+def test_upgrade_is_bought_when_affordable():
+    bot, research = _upgrader(100, 100)
+    assert asyncio.run(ProtossV5.buy_upgrades(bot)) is False
+    research.assert_called_once_with(UpgradeId.PROTOSSGROUNDWEAPONSLEVEL1)
+
+
+@pytest.mark.parametrize(
+    "changes", [{"UPGRADES": False}, {"_first_wave_dead": False}, {"_gateway_total": lambda: 3}]
+)
+def test_upgrades_off(changes):
+    bot, research = _upgrader(100, 100, **changes)
+    assert asyncio.run(ProtossV5.buy_upgrades(bot)) is False
+    assert not research.called

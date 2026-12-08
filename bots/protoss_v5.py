@@ -26,6 +26,21 @@ EXPAND_RETRY_SECONDS = 5
 LATE_NATURAL_SECONDS = 420  # LATE_NATURAL stops waiting for the first wave at this game time
 SAVE_NATURAL_SECONDS = 90  # SAVE_FOR_NATURAL gives up this long after it starts saving
 DEAD_WAVE_SUPPLY = 10  # a wave with less supply than this alive counts as dead
+STALKER_GAS = 100  # STALKERS_FIRST waits for a Stalker's minerals from this much gas
+UPGRADE_GATEWAYS = 4  # UPGRADES starts once this many Gateways and Warpgates exist
+UPGRADE_ORDER = (  # UPGRADES: buildings and upgrades, in order; None where nothing is needed first
+    (UnitTypeId.FORGE, None),
+    (UpgradeId.PROTOSSGROUNDWEAPONSLEVEL1, UnitTypeId.FORGE),
+    (UnitTypeId.TWILIGHTCOUNCIL, UnitTypeId.CYBERNETICSCORE),
+    (UpgradeId.CHARGE, UnitTypeId.TWILIGHTCOUNCIL),
+    (UpgradeId.PROTOSSGROUNDARMORSLEVEL1, UnitTypeId.FORGE),
+    (UpgradeId.PROTOSSGROUNDWEAPONSLEVEL2, UnitTypeId.FORGE),
+    (UpgradeId.PROTOSSGROUNDARMORSLEVEL2, UnitTypeId.FORGE),
+)
+LEVEL_TWO = {  # a level 2 upgrade and the level 1 it follows
+    UpgradeId.PROTOSSGROUNDWEAPONSLEVEL2: UpgradeId.PROTOSSGROUNDWEAPONSLEVEL1,
+    UpgradeId.PROTOSSGROUNDARMORSLEVEL2: UpgradeId.PROTOSSGROUNDARMORSLEVEL1,
+}
 ARMY_TYPES = {UnitTypeId.ZEALOT, UnitTypeId.STALKER}
 
 
@@ -39,6 +54,8 @@ class ProtossV5(BotAI):
     _first_wave_dead = False
     _natural_taken = False
     _saving_since: float | None = None
+    STALKERS_FIRST = True  # once the first wave is dead, wait for a Stalker, not a Zealot
+    UPGRADES = True  # once the first wave is dead and the natural ready: UPGRADE_ORDER
 
     def _pick_builder(self, pos):
         """A Probe for a construction order at `pos` with no construction order yet this step."""
@@ -88,9 +105,12 @@ class ProtossV5(BotAI):
             await self.train_workers()
             await self.build_pylons()
             await self.build_gas()
-            await self.build_infrastructure()
+            hold = await self.buy_upgrades()
+            if not hold:
+                await self.build_infrastructure()
             await self.research_warpgate()
-            await self.train_army()
+            if not hold:
+                await self.train_army()
         await self.attack()
 
     async def expand(self) -> bool:
@@ -228,12 +248,68 @@ class ProtossV5(BotAI):
             for gateway in self.structures(UnitTypeId.GATEWAY).ready.idle:
                 gateway(AbilityId.MORPH_WARPGATE)
 
+    def _next_upgrade(self):
+        """The first item of UPGRADE_ORDER that could be ordered now if affordable, else None.
+
+        A building whose order is under way still counts: the minerals must be there on arrival."""
+        for item, needs in UPGRADE_ORDER:
+            if isinstance(item, UnitTypeId):
+                if self.structures(item) or (needs and not self.structures(needs).ready):
+                    continue
+                return item
+            if self.already_pending_upgrade(item) > 0:
+                continue
+            if item in LEVEL_TWO and (
+                self.already_pending_upgrade(LEVEL_TWO[item]) < 1
+                or not self.structures(UnitTypeId.TWILIGHTCOUNCIL).ready
+            ):
+                continue
+            if self.structures(needs).ready.idle:
+                return item
+        return None
+
+    async def buy_upgrades(self) -> bool:
+        """UPGRADES: order the next item. True holds minerals for it (its gas is already there)."""
+        if (
+            not self.UPGRADES
+            or not self._first_wave_dead
+            or self.townhalls.ready.amount < 2
+            or self._gateway_total() < UPGRADE_GATEWAYS
+        ):
+            return False
+        item = self._next_upgrade()
+        if item is None:
+            return False
+        if isinstance(item, UnitTypeId) and self.already_pending(item):
+            return not self.can_afford(item)
+        cost = self.calculate_cost(item)
+        if self.vespene < cost.vespene:
+            return False
+        if self.minerals < cost.minerals:
+            return True
+        if isinstance(item, UnitTypeId):
+            pylons = self.structures(UnitTypeId.PYLON).ready
+            if pylons:
+                await self._build_with_free_worker(item, pylons.random)
+        else:
+            self.research(item)
+        return False
+
+    def _wait_for_stalker(self) -> bool:
+        """STALKERS_FIRST: gas is piling up, so a Gateway waits for 125 minerals, not 100."""
+        return (
+            self.STALKERS_FIRST
+            and self._first_wave_dead
+            and self.vespene >= STALKER_GAS
+            and bool(self.structures(UnitTypeId.CYBERNETICSCORE).ready)
+        )
+
     async def train_army(self) -> None:
         have_core = bool(self.structures(UnitTypeId.CYBERNETICSCORE).ready)
         for gateway in self.structures(UnitTypeId.GATEWAY).ready.idle:
             if have_core and self.can_afford(UnitTypeId.STALKER):
                 gateway.train(UnitTypeId.STALKER)
-            elif self.can_afford(UnitTypeId.ZEALOT):
+            elif self.can_afford(UnitTypeId.ZEALOT) and not self._wait_for_stalker():
                 gateway.train(UnitTypeId.ZEALOT)
         await self.warp_in_army()
 
@@ -246,6 +322,8 @@ class ProtossV5(BotAI):
         for warpgate in warpgates:
             unit = UnitTypeId.STALKER if self.can_afford(UnitTypeId.STALKER) else UnitTypeId.ZEALOT
             if not self.can_afford(unit):
+                return
+            if unit == UnitTypeId.ZEALOT and self._wait_for_stalker():
                 return
             abilities = await self.get_available_abilities([warpgate])
             ability = (
