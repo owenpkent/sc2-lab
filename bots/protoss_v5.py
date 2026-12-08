@@ -27,6 +27,7 @@ LATE_NATURAL_SECONDS = 420  # LATE_NATURAL stops waiting for the first wave at t
 SAVE_NATURAL_SECONDS = 90  # SAVE_FOR_NATURAL gives up this long after it starts saving
 DEAD_WAVE_SUPPLY = 10  # a wave with less supply than this alive counts as dead
 STALKER_GAS = 100  # STALKERS_FIRST waits for a Stalker's minerals from this much gas
+ENOUGH_GAS = 300  # GAS_WHEN_NEEDED adds no third Assimilator with this much gas banked
 UPGRADE_GATEWAYS = 4  # UPGRADES starts once this many Gateways and Warpgates exist
 UPGRADE_ORDER = (  # UPGRADES: buildings and upgrades, in order; None where nothing is needed first
     (UnitTypeId.FORGE, None),
@@ -54,6 +55,7 @@ class ProtossV5(BotAI):
     _first_wave_dead = False
     _natural_taken = False
     _saving_since: float | None = None
+    GAS_WHEN_NEEDED = True  # no third or later Assimilator while ENOUGH_GAS is banked
     STALKERS_FIRST = True  # once the first wave is dead, wait for a Stalker, not a Zealot
     UPGRADES = True  # once the first wave is dead and the natural ready: UPGRADE_ORDER
 
@@ -193,6 +195,8 @@ class ProtossV5(BotAI):
         if not self.structures({UnitTypeId.GATEWAY, UnitTypeId.WARPGATE}):
             return
         want = helpers.gas_target(self.townhalls.ready.amount)
+        if self.GAS_WHEN_NEEDED and self.vespene >= ENOUGH_GAS:
+            want = min(want, 2)
         if self.gas_buildings.amount >= want or self.already_pending(UnitTypeId.ASSIMILATOR):
             return
         if not self.can_afford(UnitTypeId.ASSIMILATOR):

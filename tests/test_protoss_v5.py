@@ -168,3 +168,18 @@ def test_upgrades_off(changes):
     bot, research = _upgrader(100, 100, **changes)
     assert asyncio.run(ProtossV5.buy_upgrades(bot)) is False
     assert not research.called
+
+
+@pytest.mark.parametrize(
+    ("gas", "have", "switch", "asks"),
+    [(300, 2, True, False), (299, 2, True, True), (300, 1, True, True), (300, 2, False, True)],
+)
+def test_no_third_assimilator_while_gas_is_banked(gas, have, switch, asks):
+    affordable = Mock(return_value=False)
+    bot = SimpleNamespace(
+        GAS_WHEN_NEEDED=switch, vespene=gas, structures=lambda _: [1], can_afford=affordable,
+        townhalls=SimpleNamespace(ready=SimpleNamespace(amount=2)),
+        gas_buildings=SimpleNamespace(amount=have), already_pending=lambda _: 0,
+    )
+    asyncio.run(ProtossV5.build_gas(bot))
+    assert affordable.called is asks
