@@ -77,3 +77,12 @@ def test_late_natural_holds_the_nexus_until_the_first_wave(wave_sent, seconds, s
     )
     asyncio.run(ProtossV5.expand(bot))
     assert affordable.called is tries
+
+
+@pytest.mark.parametrize(
+    ("sent", "alive", "used", "wanted"),
+    [(False, 0, 60, 30), (True, 10, 60, 30), (True, 8, 60, 80), (True, 0, 189, 80),
+     (True, 0, 190, 30)],
+)
+def test_next_wave_supply(sent, alive, used, wanted):
+    assert helpers.next_wave_supply(30, 80, sent, alive, used) == wanted

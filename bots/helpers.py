@@ -33,6 +33,17 @@ def army_supply(zealots: int, stalkers: int) -> int:
     return 2 * zealots + 2 * stalkers
 
 
+def next_wave_supply(
+    first: int, later: int, first_wave_sent: bool, wave_alive: int, supply_used: int
+) -> int:
+    """Waiting army supply needed to send a wave: `first` for the first wave and for
+    reinforcements while a wave is still fighting (10 or more supply alive), `later` once the
+    wave is dead, and `first` again near the supply cap so the bot cannot wait forever."""
+    if not first_wave_sent or wave_alive >= 10 or supply_used >= 190:
+        return first
+    return later
+
+
 def wilson_interval(wins: int, games: int, z: float = 1.96) -> tuple[float, float]:
     """Wilson score interval for a win rate. Used by the experiment pre-registration template."""
     if games <= 0:

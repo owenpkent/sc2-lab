@@ -19,6 +19,8 @@ from bots import helpers
 
 ATTACK_SUPPLY = 30  # army supply waiting at the rally point at which a wave is sent
 RALLY_DISTANCE = 12  # rally point: this far from the townhall nearest the enemy
+SECOND_WAVE_SUPPLY = 80  # BIG_SECOND_WAVE: waiting supply wanted once the last wave is dead
+BIG_RALLY_SLACK = 10  # RALLY_SLACK while a big wave gathers, so a crowd is not moved forever
 HOME_RADIUS = 20  # army units within this distance of the rally point count as at home
 RALLY_SLACK = 5  # a waiting unit farther than this from the rally point is moved to it
 DISTRIBUTE_EVERY = 8  # iterations between distribute_workers calls
@@ -33,6 +35,7 @@ class ProtossV5(BotAI):
     _next_expansion_attempt = 0.0
     LATE_NATURAL = True  # no natural Nexus until the first wave is sent or LATE_NATURAL_SECONDS
     _first_wave_sent = False
+    BIG_SECOND_WAVE = True  # after a dead wave, gather SECOND_WAVE_SUPPLY before the next one
 
     def _pick_builder(self, pos):
         """A Probe for a construction order at `pos` with no construction order yet this step."""
@@ -252,13 +255,23 @@ class ProtossV5(BotAI):
         supply = helpers.army_supply(
             waiting(UnitTypeId.ZEALOT).amount, waiting(UnitTypeId.STALKER).amount
         )
-        if helpers.should_attack(supply, ATTACK_SUPPLY):
+        threshold, slack = ATTACK_SUPPLY, RALLY_SLACK
+        if self.BIG_SECOND_WAVE:
+            alive = helpers.army_supply(
+                in_wave(UnitTypeId.ZEALOT).amount, in_wave(UnitTypeId.STALKER).amount
+            )
+            threshold = helpers.next_wave_supply(
+                ATTACK_SUPPLY, SECOND_WAVE_SUPPLY, self._first_wave_sent, alive, self.supply_used
+            )
+            if threshold > ATTACK_SUPPLY:
+                slack = BIG_RALLY_SLACK
+        if helpers.should_attack(supply, threshold):
             for unit in waiting:
                 unit.attack(target)
             self._wave_tags = set(self._wave_tags) | {unit.tag for unit in waiting}
             self._first_wave_sent = True
             return
-        for unit in fresh.idle.further_than(RALLY_SLACK, rally):
+        for unit in fresh.idle.further_than(slack, rally):
             unit.move(rally)
         for unit in in_wave.idle:
             unit.attack(target)
