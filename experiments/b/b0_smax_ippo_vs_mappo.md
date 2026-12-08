@@ -515,3 +515,11 @@ analysed: a partial batch (IPPO on four scenarios, no MAPPO run) cannot answer t
 question, and looking at it now would be an unregistered analysis. A rerun of B0 needs a successor
 frame and, if any code or the driver changes, a new pilot and freeze; the remaining 249 runs need
 about 18 to 28 h of GPU at times when no one is listening to audio on this PC.
+
+### Amendment 2026-12-08: the batch may resume under a successor frame
+
+Owen chose on 2026-12-08 to restart the batch in GPU windows he states, each with no audio and no
+renders. The remaining 249 runs resume under frame B0-calibration-2 in
+[TODO.md](../../TODO.md), at the same freeze (`e26fa8d`): the registered text, the code under
+`experiments/b`, the environment and the driver (621.14) are unchanged, and the 45 rows already
+written are kept, still not analysed. Nothing about the design, seeds or stopping rule changes.

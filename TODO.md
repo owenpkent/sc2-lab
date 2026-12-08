@@ -124,6 +124,14 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
   pre-registration). 45 rows written (14 C1, 31 of 280 runs), not analysed; nothing banked.
   The frameless-window guard applies again.
 
+## Frame: B0-calibration-2 (registered 2026-12-08, successor to B0-calibration)
+
+- Question, experiments, exits E1 to E4 and tripwire: as in B0-calibration above, at the same
+  freeze (`e26fa8d`). It exists because Owen chose to restart the GPU batch; the amendment is in
+  [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md) ("Amendment 2026-12-08").
+- Expiry: 2026-12-22. With no exit by then the frame closes and Owen decides what follows.
+- [ ] The remaining 249 runs (`--full`), in GPU windows Owen states, with no audio and no renders.
+
 ## Candidate frames (not registered)
 
 - [x] **A1: macro bot vs built-in difficulties.** Banked as LEARNINGS #1 (2026-12-03).
