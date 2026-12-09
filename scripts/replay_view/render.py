@@ -324,6 +324,42 @@ def is_complete(end: dict | None, meta: dict | None = None) -> bool:
     return True
 
 
+def resource_stats(frames: list[dict]) -> dict:
+    """Unspent resources at 5, 8 and 10 minutes, totals at the last sample, and when each upgrade
+    was first seen finished. Totals and upgrades are None for exports made before they were kept."""
+    unspent = {}
+    for minutes in (5, 8, 10):
+        fr = nearest_frame(frames, minutes * 60)
+        unspent[minutes] = (fr["stats"]["minerals"], fr["stats"]["vespene"], fr["t"]) if fr else None
+    last = frames[-1]["stats"]
+    totals = None
+    if "minerals_collected" in last:
+        totals = {k: (round(last[f"{k}_collected"]), round(last[f"{k}_spent"]), last[k])
+                  for k in ("minerals", "vespene")}
+    upgrades = None
+    if any("upgrades" in fr for fr in frames):
+        upgrades = {}
+        for fr in frames:
+            for name in fr.get("upgrades", ()):
+                upgrades.setdefault(name, fr["t"])
+    return {"unspent": unspent, "totals": totals, "upgrades": upgrades}
+
+
+def resource_rows(res: dict, who: str = "") -> list[tuple[str, str]]:
+    old = "not recorded in this export"
+    rows = [(f"{who}Unspent minerals / gas at {m} min",
+             f"{v[0]} / {v[1]} (sampled at {fmt_time(v[2])})" if v else "no sample that late")
+            for m, v in res["unspent"].items()]
+    for key, label in (("minerals", "Minerals"), ("vespene", "Gas")):
+        t = res["totals"] and res["totals"][key]
+        rows.append((f"{who}{label} collected / spent / left",
+                     f"{t[0]} / {t[1]} / {t[2]}" if t else old))
+    ups = res["upgrades"]
+    rows.append((f"{who}Upgrades finished", old if ups is None else (
+        ", ".join(f"{n} {fmt_time(t)}" for n, t in sorted(ups.items(), key=lambda x: x[1])) or "none")))
+    return rows
+
+
 def compute_stats(meta: dict, frames: list[dict], end: dict | None) -> dict:
     last = frames[-1]
     complete = is_complete(end, meta)
@@ -349,6 +385,7 @@ def compute_stats(meta: dict, frames: list[dict], end: dict | None) -> dict:
         "peak_army_t": next(fr["t"] for fr in frames if fr["stats"]["food_army"] == peak_army),
         "workers_at": workers_at,
         "contact": first_enemy_contact(frames),
+        "resources": resource_stats(frames),
         "frames": len(frames),
     }
 
@@ -387,6 +424,9 @@ def stats_markdown(meta: dict, stats: dict, opp_extracted: bool = False) -> str:
                       if w.get("unsampled") else f"{w['workers']} (sampled at {fmt_time(w['t'])})")
                      if w is not None
                      else ("game ended earlier" if complete else "capture ended earlier")))
+    rows += resource_rows(stats["resources"])
+    if stats.get("opponent_resources"):
+        rows += resource_rows(stats["opponent_resources"], "Opponent: ")
     rows.append(("First enemy unit seen", when(c["any_enemy_t"])))
     army = when(c["enemy_army_t"]) + (f" ({c['enemy_army_type']})" if c["enemy_army_t"] is not None else "")
     rows.append(("First enemy army unit seen", army))
@@ -647,6 +687,7 @@ def render_all(jsonl: Path, out_dir: Path | None = None, seconds_per_frame: floa
     stats = compute_stats(meta, frames, end)
     stats["opponent_stats"] = opp_frames is not None
     stats["opponent_units"] = opp_units
+    stats["opponent_resources"] = resource_stats(opp_frames) if opp_frames else None
     stats["their_note"] = their_note
     (out_dir / f"{stem}_stats.md").write_text(stats_markdown(meta, stats, opp_frames is not None),
                                               encoding="utf-8")

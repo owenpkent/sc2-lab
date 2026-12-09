@@ -648,3 +648,330 @@ comparison, not a registered evaluation, but it is enough to treat the drop as r
 clearest suspect; the warp-in rewrite (P5, 2 of 10) is weaker evidence, and with 10 games per cell
 neither is separated from the others beyond noise. `ef123fa` without the reservation still won 1 of
 10, so the reservation is unlikely to be the whole cause.
+
+## Rebuild check (2026-12-08)
+
+Local branch `bot-v5-rebuild`, commit `4555153`: `0385fb8` plus P1, P3, P4 and P6. Same setup as the
+table above (Terran Harder, RandomBuild, AcropolisLE, class defaults, one game at a time), seeds 801
+to 820, 20 games fixed in advance. Won 5 of 20 (Wilson 95 per cent interval 0.11 to 0.47): seeds
+801, 803, 813, 815 and 819. No crashes or timeouts. Two-sided Fisher exact against `0385fb8` (8 of
+20) p = 0.50, against `7de6df9` (0 of 20) p = 0.047, neither corrected for the many comparisons in
+this log. The target of about 4 in 10 is neither confirmed nor ruled out. Seen, not checked in
+replays: four of the five wins took 20 s of wall-clock, the shortest games of the batch.
+
+### Planned before play: rebuild against `0385fb8`, 40 games each (2026-12-08)
+
+Owen's choice. `4555153` (rebuild) and `0385fb8` each play seeds 821 to 860, same opponent, map and
+flags as above, one game at a time, alternating, with the first arm swapped every seed. 80 games, no
+early stop; a crash or a 15-minute timeout counts as a loss. Rule fixed in advance: if the rebuild
+wins at least 6 games fewer than `0385fb8` on these 80 games, drop the four patches and build from
+plain `0385fb8`; otherwise keep the rebuild as the base. The 20-game batches above do not count
+towards the rule. This is a development choice, not a claim that the two are equal.
+
+Result (2026-12-08): the rebuild won 14 of 40 (Wilson 95 per cent interval 0.22 to 0.50), `0385fb8`
+17 of 40 (0.29 to 0.58). No crashes or timeouts. The rebuild is 3 wins behind, inside the limit of 6,
+so by the rule the rebuild (`4555153`) is the base. Seen, not checked in replays: wins are the short
+games (20 to 41 s of wall-clock, most under 30 s) and every game over 41 s was lost, in both arms.
+
+### Why games are won and lost (2026-12-08, replays of the 80 games above)
+
+Both players' views of all 80 replays, sampled every 45 loops (2 s), both arms pooled (31 wins, 49
+losses). Exploratory and post hoc: several splits were tried, p values are two-sided Fisher and
+uncorrected, and none shows cause. A wave is 8 or more bot army units past 45 per cent of the way to
+the enemy start. Supply is each side's whole army.
+
+| | Wins | Losses |
+|---|---|---|
+| First wave (median) | 5:03 | 5:05 |
+| Our army / AI army supply at first wave (median) | 34 / 21 | 32 / 26 |
+| Army value lost in first wave, ours / AI (median) | 1375 / 2400 | 1825 / 1075 |
+| Waves sent (median) | 1 | 6 |
+| Army value lost over the game, ours / AI (median) | 1425 / 3083 | 12775 / 2300 |
+
+- The first wave's trade goes with the result: 25 of 26 won when the AI lost more army value than we
+  did, 6 of 54 otherwise. With a lead of 10 or more supply at launch 24 of 37 were won, else 7 of 43.
+- Win mix (gate 9): 21 of the 31 wins came from a single wave.
+- A natural Nexus before the first wave (median 4:25): 14 of 51 won; no Nexus: 17 of 29 (p = 0.009).
+  The split is in `0385fb8` (7 of 27 against 10 of 13) and not clear in the rebuild (7 of 24 against
+  7 of 16, p = 0.50). It fits the Nexus reservation (P2) costing wins: 400 minerals less army.
+- After a failed first wave the bot keeps sending waves at the 30-supply threshold into a growing
+  army. In 42 of the 49 losses no group of 6 or more AI army units came near our bases before 11:30.
+
+Candidate fixes, untested: no Nexus until the first wave is launched; a higher threshold after it.
+
+### Planned before play: LATE_NATURAL against the rebuild, 40 games each (2026-12-08)
+
+Owen's choice. Branch `bot-v5-late-natural`: the rebuild plus one change, no natural Nexus until the
+first wave is sent or 7:00 of game time, against the rebuild `4555153`. Seeds 861 to 900, same
+opponent, map, order and loss rules as the last 80 games (one at a time, alternating, 80 games, no
+early stop). Why it may work: in the 80 replays the Nexus goes down at about 4:25 whenever the bank
+happens to reach 400, and those games carry about 32 supply at the first wave against 36 without it.
+Rule fixed in advance: keep the change if it wins at least 4 more games than the rebuild, drop it if
+it wins fewer, and otherwise call it undecided and leave it off.
+
+Result (2026-12-08): LATE_NATURAL (`a57102c`) won 30 of 40 (Wilson 95 per cent interval 0.60 to 0.86),
+the rebuild `4555153` 15 of 40 (0.24 to 0.53); two-sided Fisher exact p = 0.0014. No crashes or
+timeouts. By the rule the change is kept and `a57102c` is the new base. Limits: one map, Terran Harder
+only, a development comparison. All 30 wins are still short (at most 40 s of wall-clock), so the gain is
+in early wins; whether the long game changed is unknown. Replays not yet checked.
+
+### Planned before play: BIG_SECOND_WAVE against LATE_NATURAL, 40 games each (2026-12-08)
+
+Owen's choice. Branch `bot-v5-second-wave`: `a57102c` plus one change, against `a57102c`. Once a wave has
+been sent and fewer than 10 supply of it are alive, the next wave waits for 80 supply instead of 30
+(30 again at 190 total supply); the first wave and reinforcements to a living wave stay at 30. While it
+waits, units may stand up to 10 from the rally point instead of 5. Seeds 901 to 940, same opponent, map,
+order and loss rules (one at a time, alternating, 80 games, no early stop). 80 is a first guess, one try.
+Only the games not won by the first wave can change, so 40 games per side is a weak test. Rule fixed in
+advance: keep the change if it wins at least 4 more games, drop it if it wins fewer, otherwise
+undecided and off.
+
+Result (2026-12-08): 27 of 40 each (Wilson 95 per cent interval 0.52 to 0.80 for both). No crashes or
+timeouts. By the rule: undecided, off; the base stays `a57102c`. Both arms' wins are the short games
+(at most 33 s of wall-clock) and the 13 losses of each arm are of similar length (30 to 50 s against 33 to
+44 s), so nothing suggests the change wins long games. Replays not checked, so whether the bot ever
+gathered 80 supply is unknown. The base has now won 57 of 80 games on seeds 861 to 940 (0.61 to 0.80).
+
+### Why long games are lost (2026-12-08, replays of the 26 losses above)
+
+Both sides of all 26 losses, sampled every 45 loops (2 s). Exploratory; the wins were not extracted.
+
+- The bot stays on one base: none of the base's 13 losses and 4 of BIG_SECOND_WAVE's 13 ever had a second
+  Nexus. `expand()` waits for 400 banked minerals, and production spends them first: in those 13 base
+  losses the sampled bank never passed 305 after 4:45. So LATE_NATURAL in practice means "no natural" once
+  the first wave fails.
+- Medians for the base's losses: 22 Probes and 3 Gateways throughout, against 43 SCVs at 10:00 and 67 at
+  13:30. Mineral income falls from 895 at 5:00 to 615 at 10:00 and 139 by 14:30 as the main mines out. Unused
+  gas reaches 1434 at 10:00, and by then the army is almost all Zealots (mean 9.6, with 0.8 Stalkers).
+- BIG_SECOND_WAVE did gather: 9 of its 13 losses reached 80 army supply. Where about 80 supply crossed the
+  map as one wave (seeds 901, 923, 930; AI army 60 to 82) it lost 4575 to 5050 of army value for 650 to 1075.
+  Size alone did not win: no upgrades, no tech units.
+
+Candidate fix, untested: once the first wave is dead, reserve minerals for the Nexus.
+
+### Planned before play: SAVE_FOR_NATURAL against LATE_NATURAL, 40 games each (2026-12-08)
+
+Owen's choice. Branch `bot-v5-save-natural` (`0a3e402`): `a57102c` plus one change, against `a57102c`. Once
+the first wave is dead (under 10 supply alive), the bot spends only on the natural Nexus until it is
+placed, for at most 90 s, once per game. Three smoke games first (seeds 981 to 983: two wins, one loss)
+checked the mechanism: in the loss the Nexus was down by 6:02 and Probes reached 44 by 9:02. Seeds 941
+to 980, same opponent, map, order and loss rules (one at a time, alternating, 80 games, no early stop).
+Rule fixed in advance: keep the change if it wins at least 4 more games, drop it if it wins fewer,
+otherwise undecided and off.
+
+### Unspent gas: cause and fix (2026-12-08, not yet tested in games)
+
+Cause, from the code: `train_army` and `warp_in_army` buy a Stalker when they can afford one and a
+Zealot otherwise. A Zealot costs 100 minerals and no gas, a Stalker 125 and 50, so when minerals are the
+bottleneck each 100 minerals goes to a Zealot before 125 is ever reached, and the gas piles up.
+Fix on branch `bot-v5-spend` (`a992f5f`, on top of `0a3e402`), active only once the first wave is dead:
+STALKERS_FIRST waits for a Stalker while 100 or more gas is banked; UPGRADES, with two ready Nexuses and
+four Gateways, buys Forge, Ground Weapons 1, Twilight Council, Charge, Ground Armor 1, Weapons 2 and
+Armor 2 in that order, holding minerals for an item whose gas is there. Both numbers are first guesses.
+
+Tracking: on that branch every game writes `<replay>.summary.json` (resources and army every 30 s,
+totals, upgrade times), and `scripts/batch_summary.py` makes the table per arm and result. The replay
+viewer's stats now also give unspent resources, collected and spent totals, and upgrades, for both sides.
+
+### Result: SAVE_FOR_NATURAL (2026-12-08)
+
+SAVE_FOR_NATURAL (`0a3e402`) won 24 of 40 (Wilson 95 per cent interval 0.45 to 0.74), the base `a57102c`
+26 of 40 (0.50 to 0.78). No crashes or timeouts. By the rule it is dropped; the base stays `a57102c`, now 83
+of 120 on seeds 861 to 980 (0.60 to 0.77). The gap is well within noise, so this is no evidence of harm. Its
+losses lasted longer (41 to 77 s of wall-clock against 34 to 57 s).
+
+### Trial games for the gas fix (2026-12-08, seeds 984 to 991, SAVE_FOR_NATURAL on)
+
+Mechanism checks, not a comparison. `a992f5f` (STALKERS_FIRST, UPGRADES): seeds 984 and 985, both losses; gas
+stopped climbing but held at 650 to 950 from 8:00 to 14:00, so `5c261c1` adds GAS_WHEN_NEEDED: no third
+Assimilator while 300 gas is banked. `5c261c1`: seeds 986 to 991, four wins and two losses (987, 991). In those
+two losses unspent gas was 186 and 214 at 10:00 and at most 214 up to 14:00 (the base's losses: median
+1434 at 10:00 and 2562 at 13:30), the army was all Stalkers, and Charge, Weapons 1, Armor 1 and Weapons
+2 finished at about 11:00, 11:20, 13:30 and 16:00. Both games still sent 30-supply waves every
+two minutes or so and lost 18375 and 19250 of army value for 5800 each.
+
+UPGRADES needs a second base, which the base never builds in a long game, so the gas fix depends on the
+dropped SAVE_FOR_NATURAL. Candidate next test, as one long-game package: SAVE_FOR_NATURAL, the gas fix and
+BIG_SECOND_WAVE together against `a57102c`.
+
+### Planned before play: GATHER_FIRST_WAVE against the base, 40 games each (2026-12-08)
+
+Owen's choice: make the first attack stronger. In the replays already extracted the first wave arrives strung
+out: at first contact, in games without a second Nexus, a median 9 of 15 units were within 10 of the front
+unit in wins and 7 in losses (4.5 to 8 in the middle half), with the same unit mix, the same time and the same
+enemy army supply (24). Zealots walk slower than Stalkers, over a path of about 158. Exploratory.
+
+Branch `bot-v5-gather` (`16af18e`): the first wave attack-moves to a point 55 from the enemy start on the shortest
+path, and attacks once 90 per cent of it is within 8 of that point, or 60 s after leaving. Both arms run from
+that commit, with the switch on and off; SAVE_FOR_NATURAL and the gas switches are off in both, so the "off" arm
+plays like `a57102c`, plus the resource summary. Trial games, seeds 992 to 997: the first four found no path
+(fixed), the last two gathered 14 of 15 units in about 31 s. Seeds 2001 to 2040 (A1's evaluation seeds start at
+1000), same opponent, map, order and loss rules (one at a time, alternating, 80 games, no early stop). Rule
+fixed in advance: keep the change if it wins at least 4 more games, drop it if it wins fewer, otherwise undecided
+and off.
+
+Result (2026-12-08): GATHER_FIRST_WAVE won 30 of 40 (Wilson 95 per cent interval 0.60 to 0.86), the base 27 of 40
+(0.52 to 0.80). No crashes or timeouts. Three more wins is short of the four the rule asks for: undecided, off.
+The base has now won 110 of 160 on seeds 861 to 980 and 2001 to 2040 (0.61 to 0.75).
+
+Resources and upgrades (medians, from the new game summaries):
+
+| | Base wins (27) | Base losses (13) | Gather wins (30) | Gather losses (10) |
+|---|---|---|---|---|
+| Army supply at 5:00 | 36 | 38 | 38 | 38 |
+| Unspent minerals / gas at 5:00 | 110 / 352 | 90 / 394 | 110 / 356 | 105 / 324 |
+| Game length (s) | 479 | 870 | 492 | 871 |
+| Gas collected / unspent at the end | 2008 / 948 | 4080 / 2698 | 2118 / 1066 | 4006 / 2757 |
+| Army value lost / killed | 1250 / 2650 | 9525 / 2050 | 1312 / 2738 | 9612 / 2400 |
+
+Every game researched Warp Gate (about 3:50) and nothing else.
+
+### Planned before play: FOURTH_GATEWAY against the base, 40 games each (2026-12-08)
+
+Owen's choice. Branch `bot-v5-fourgate` (`ee70fa6`): four Gateways instead of three on one base, the fourth once
+the Cybernetics Core is ready. Why: about 240 minerals sit idle at 4:00. Both arms run from that commit with the
+switch on and off; GATHER_FIRST_WAVE and the long-game switches are off in both. Trial games (seeds 2081 on and
+off, 2082 on: a loss, a win, a win): the switch spent the idle minerals, but the first wave left at 4:24 and 4:22
+against 4:25 without it, and more of the later units were Zealots, so little gain is expected. Seeds 2041
+to 2080, same opponent, map, order and loss rules (one at a time, alternating, 80 games, no early stop). Rule fixed
+in advance: keep the change if it wins at least 4 more games, drop it if it wins fewer, otherwise undecided and off.
+
+Result (2026-12-08): FOURTH_GATEWAY won 22 of 40 (Wilson 95 per cent interval 0.40 to 0.69), the base 24 of 40 (0.45
+to 0.74). No crashes or timeouts. By the rule it is dropped; the gap is within noise. The base has now won 134
+of 200 on seeds 861 to 980 and 2001 to 2080 (0.60 to 0.73).
+
+Resources and upgrades (medians, wins and losses separately):
+
+| | Base wins (24) | Base losses (16) | Four wins (22) | Four losses (18) |
+|---|---|---|---|---|
+| Unspent minerals / gas at 4:00 | 240 / 340 | 240 / 344 | 130 / 444 | 120 / 474 |
+| Army supply at 4:00 / 5:00 | 24 / 38 | 24 / 34 | 24 / 37 | 24 / 33 |
+| Zealots / Stalkers at 5:00 | 6 / 13 | 6 / 11 | 12 / 6 | 13 / 4.5 |
+| Unspent gas at 5:00 / at the end | 350 / 946 | 372 / 3095 | 644 / 1625 | 654 / 3921 |
+| Army value lost / killed | 1038 / 2538 | 9775 / 2350 | 1625 / 2738 | 8912 / 2812 |
+
+The first wave left 3 s earlier (4:24 against 4:27) with the same supply. The fourth Gateway turned Stalkers into
+Zealots: with minerals spread over four Gateways the bank rarely reaches a Stalker's 125. Every game researched Warp
+Gate (about 3:55) and nothing else.
+
+### Planned before play: UPGRADES against the base, 40 games each (2026-12-08)
+
+Owen asked for upgrades. Branch `bot-v5-upgrades` (`c560acc`): from the moment the first wave leaves, on one base too, the
+bot buys Forge, Ground Weapons 1, Twilight Council, Charge, Ground Armor 1, Weapons 2 and Armor 2 in that order
+of priority, holding minerals for an item whose gas is there. The first wave itself is untouched. Both arms run from
+that commit with the switch on and off; every other switch tested today except LATE_NATURAL is off in both. Trial
+games, seeds 2083 to 2088: five wins and a loss; Charge finished at about 7:00 and Weapons 1 at about 7:15, and the
+loss also reached Armor 1 (9:22) and Weapons 2 (12:02). Wins end at about 7:40, so upgrades can mostly change only
+longer games. Seeds 2101 to 2140, same opponent, map, order and loss rules (one at a time, alternating, 80 games,
+no early stop). Rule fixed in advance: keep the change if it wins at least 4 more games, drop it if it wins fewer,
+otherwise undecided and off.
+
+Result (2026-12-08): UPGRADES won 25 of 40 (Wilson 95 per cent interval 0.47 to 0.76), the base 22 of 40 (0.40 to
+0.69). No crashes or timeouts. Three more wins is short of the four the rule asks for: undecided. The base has
+now won 156 of 240 on seeds 861 to 980, 2001 to 2080 and 2101 to 2140 (0.59 to 0.71).
+
+Resources and upgrades (medians):
+
+| | Base wins (22) | Base losses (18) | Upgrades wins (25) | Upgrades losses (15) |
+|---|---|---|---|---|
+| Army supply at 5:00 / 8:00 | 36 / 48 | 34 / 25 | 34 / 44 | 32 / 20 |
+| Unspent gas at 5:00 / 8:00 | 356 / 870 | 354 / 863 | 394 / 1012 | 394 / 1016 |
+| Gas unspent at the end | 1010 | 2803 | 1112 | 2900 |
+| Army value lost / killed | 1250 / 2600 | 9862 / 2075 | 2250 / 2575 | 8275 / 3350 |
+| Charge / Weapons 1 (games, time) | none | none | 25, 25 (6:59, 7:15) | 15, 15 (7:00, 7:14) |
+| Armor 1 / Weapons 2 / Armor 2 (games) | none | none | 5 / 0 / 0 | 15 / 14 / 7 |
+
+The upgrades do not reduce the unspent gas: their cost in gas is small beside the surplus.
+
+### Planned before play: CHRONO_BOOST, 40 games each (2026-12-08)
+
+Owen's choice. Branch `bot-v5-chrono` (`26956f1`): Nexus energy goes to Probes up to 20, then research, then Gateways
+(after the first wave, Gateways only with 100 energy banked). Both arms run from that commit with the switch on and
+off. UPGRADES is on in both, at Owen's request, although its own test was undecided. Trial games, seeds 2089 to 2091:
+three wins; energy never passed about 50, Warp Gate finished at about 3:41 (3:56 in the test above), and the first wave
+left at 4:18 to 4:25. Seeds 2141 to 2180, same opponent, map, order and loss rules (one at a time, alternating, 80
+games, no early stop). Rule fixed in advance: keep the change if it wins at least 4 more games, drop it if it wins
+fewer, otherwise undecided and off.
+
+Result (2026-12-08): CHRONO_BOOST won 35 of 40 (Wilson 95 per cent interval 0.74 to 0.95), off 28 of 40 (0.55 to
+0.82). No crashes or timeouts. Seven more wins: kept by the rule. The two-sided Fisher p is 0.10, so the size of the
+gain is uncertain.
+
+Resources and upgrades (medians):
+
+| | Off, wins (28) | Off, losses (12) | Chrono wins (35) | Chrono losses (5) |
+|---|---|---|---|---|
+| Unspent Nexus energy at 5:00 | 200 | 200 | 36 | 36 |
+| Army supply at 4:00 / 5:00 | 24 / 34 | 24 / 34 | 24 / 34 | 24 / 24 |
+| Unspent minerals / gas at 5:00 | 40 / 398 | 52 / 392 | 45 / 364 | 25 / 352 |
+| Unspent gas at the end | 1027 | 2689 | 970 | 2840 |
+| Army value lost / killed | 1112 / 2350 | 8088 / 3025 | 975 / 2350 | 7975 / 4575 |
+| Warp Gate / Charge / Weapons 1 | 3:57 / 6:57 / 7:14 | 3:57 / 6:58 / 7:16 | 3:40 / 6:48 / 7:02 | 3:40 / 6:53 / 6:50 |
+| Armor 1 / Weapons 2 / Armor 2 (games) | 2 / 0 / 0 | 12 / 12 / 2 | 2 / 0 / 0 | 5 / 4 / 4 |
+
+Workers (22) and median army supply at 4:00 and 5:00 in wins are the same in both arms, so these medians do not show
+where the gain comes from. Unspent gas is unchanged.
+
+### Planned before play: the gas fix, 40 games each (2026-12-08)
+
+Owen asked for the unspent gas to be fixed. Branch `bot-v5-gas` (`0a58eab`), three switches tested together:
+STALKERS_FIRST (with 100 gas banked, wait for a Stalker instead of buying a Zealot, now from the start of the game),
+GAS_BALANCE (Probes leave gas at 300 banked and may return at 150, unless the minerals are already crowded) and
+GAS_WHEN_NEEDED (no third Assimilator while 300 is banked). Both arms run from that commit with all three on or all
+three off; UPGRADES and CHRONO_BOOST are on in both. Trial games, seeds 2092 to 2094: two wins and a loss. Gas was 90
+to 184 at 5:00 (about 360 in the Chrono test) and under 200 through 10:00 except before the first wave; in the loss it
+climbed again from about 10:30, to 688 at 15:00, as the only base mined out. The first wave was 12 to 14 Stalkers and
+2 to 3 Zealots and left at 4:25 to 4:27. Seeds 2181 to 2220, same opponent, map, order and loss rules (one at a time,
+alternating, 80 games, no early stop). Rule fixed in advance: keep the change if it wins at least 4 more games, drop
+it if it wins fewer, otherwise undecided and off.
+
+Result (2026-12-08): the gas fix won 29 of 40 (Wilson 95 per cent interval 0.57 to 0.84) and so did the base. One
+gas fix game was a tie, counted as a loss. No crashes or timeouts. Undecided and off by the rule. The base with
+Chrono and upgrades has now won 64 of 80 on seeds 2141 to 2220.
+
+Resources and upgrades (medians; the tie is with the losses):
+
+| | Base wins (29) | Base losses (11) | Gas fix wins (29) | Gas fix losses (11) |
+|---|---|---|---|---|
+| Unspent minerals / gas at 5:00 | 55 / 372 | 40 / 364 | 70 / 108 | 50 / 152 |
+| Unspent gas at 8:00 / the end | 1006 / 1018 | 978 / 2822 | 135 / 136 | 124 / 638 |
+| Zealots / Stalkers at 5:00 | 8 / 8 | 8 / 5 | 4 / 13 | 3 / 13 |
+| Army supply at 5:00 / 8:00 | 32 / 46 | 28 / 22 | 34 / 51 | 30 / 14 |
+| Army value lost / killed | 1500 / 2325 | 8175 / 3275 | 1050 / 2325 | 9950 / 3150 |
+| Charge / Weapons 1 | 6:47 / 6:59 | 6:49 / 6:56 | 7:01 / 7:00 | 6:59 / 7:05 |
+| Armor 1 / Weapons 2 / Armor 2 (games) | 5 / 1 / 0 | 11 / 10 / 7 | 2 / 1 / 1 | 11 / 10 / 4 |
+
+The fix does what it was built to do: the surplus becomes Stalkers. It did not change the wins. Minerals are spent
+in both arms, so a Stalker replaces a Zealot and the army grows little.
+
+### Planned before play: VOID_RAYS against the base, 40 games each (2026-12-08)
+
+Owen's choice. Branch `bot-v5-air` (`c27b8bd`): from the moment the first wave leaves, after upgrades in priority, the bot
+builds one Stargate and trains Void Rays from it, holding minerals for one whose gas and supply are there. Void Rays
+join the waves and count 4 supply each. Both arms run from that commit with the switch on and off; UPGRADES and
+CHRONO_BOOST are on and the gas fix is off in both. Trial games, seeds 2095 to 2097: three wins. The first Void Ray was
+out between 6:00 and 7:00, with one or two by 8:00 and five by 11:00 in the long game, which still had 810 gas banked
+at the last sample. The first wave is unchanged and wins usually end by about 8:00, so a difference can come mainly from
+longer games; the enemy army is mostly Marines, which shoot up, so little gain is expected. Seeds 2221 to 2260,
+same opponent, map, order and loss rules (one at a time, alternating, 80 games, no early stop). Rule fixed in advance:
+keep the change if it wins at least 4 more games, drop it if it wins fewer, otherwise undecided and off.
+
+Result (2026-12-08): VOID_RAYS won 35 of 40 (Wilson 95 per cent interval 0.74 to 0.95), the base 36 of 40 (0.77 to
+0.96). No crashes or timeouts. One fewer win: dropped by the rule; the gap is within noise. The base with Chrono and
+upgrades has now won 100 of 120 on seeds 2141 to 2260 (0.76 to 0.89). The first 35 of those wins are from the test that
+selected Chrono; the two tests since then are 65 of 80.
+
+Resources and upgrades (medians):
+
+| | Base wins (36) | Base losses (4) | Void Ray wins (35) | Void Ray losses (5) |
+|---|---|---|---|---|
+| Unspent minerals / gas at 5:00 | 45 / 381 | 52 / 354 | 45 / 264 | 30 / 260 |
+| Unspent gas at 8:00 / the end | 1042 / 958 | 1030 / 3032 | 490 / 562 | 490 / 1700 |
+| Most Void Rays at once | none | none | 2 | 3 |
+| Army supply at 5:00 / 8:00 | 32 / 47 | 30 / 20 | 28 / 52 | 26 / 18 |
+| Army value lost / killed | 1175 / 2212 | 8400 / 4088 | 1450 / 2375 | 9575 / 6950 |
+| Charge / Weapons 1 | 6:51 / 6:59 | 6:48 / 7:03 | 6:45 / 7:00 | 6:56 / 7:00 |
+| Armor 1 / Weapons 2 / Armor 2 (games) | 4 / 2 / 1 | 4 / 4 / 4 | 5 / 0 / 0 | 5 / 5 / 5 |
+
+The Stargate costs about 4 army supply at 5:00, during the first attack, and the median win was 32 s later. At 36 of
+40 the base leaves the 4-win rule almost no room against Harder, so further switches need a stronger opponent.

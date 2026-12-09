@@ -107,6 +107,18 @@ def unit_row(u, structure_types: set[int]) -> list:
     ]
 
 
+def upgrade_names(obs) -> list[str]:
+    """Upgrades the observed player has finished, by name."""
+    from sc2.ids.upgrade_id import UpgradeId
+    names = []
+    for uid in obs.raw_data.player.upgrade_ids:
+        try:
+            names.append(UpgradeId(uid).name)
+        except ValueError:
+            names.append(f"UNKNOWN_{uid}")
+    return sorted(names)
+
+
 def frame_record(obs, structure_types: set[int], stats_only: bool = False) -> dict:
     pc = obs.player_common
     sc = obs.score.score_details
@@ -128,7 +140,12 @@ def frame_record(obs, structure_types: set[int], stats_only: bool = False) -> di
             "collection_rate_minerals": sc.collection_rate_minerals,
             "collection_rate_vespene": sc.collection_rate_vespene,
             "lost_army_value": sc.lost_minerals.army + sc.lost_vespene.army,
+            "minerals_collected": sc.collected_minerals,
+            "vespene_collected": sc.collected_vespene,
+            "minerals_spent": sc.spent_minerals,
+            "vespene_spent": sc.spent_vespene,
         },
+        "upgrades": upgrade_names(obs),
     }
 
 
