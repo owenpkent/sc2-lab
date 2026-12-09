@@ -4,7 +4,7 @@ Navigation only; [experiments/LEARNINGS.md](experiments/LEARNINGS.md) is the can
 KEEP TO ROUGHLY ONE SCREEN. Amend "Current state" in place; rotate superseded paragraphs verbatim to
 `PHASE_STATE_ARCHIVE.md` (create it on first rotation).
 
-## Current state (2026-12-03)
+## Current state (2026-12-05)
 
 **First banked result (2026-12-03): LEARNINGS #1.** A1 is done: the scripted macro bot (version 4)
 reaches L* = 4 (MediumHard) against the Terran built-in AI on the Linux build 4.9.2, 35/50 at level
@@ -62,15 +62,20 @@ The A1 registration and exploratory history are in
 
 - [b0_smax_ippo_vs_mappo](experiments/b/b0_smax_ippo_vs_mappo.md): JaxMARL reference IPPO vs MAPPO on
   all 14 SMAX scenarios, 10 seeds. Vendored trainers pinned by sha256; the eval hook is validated on
-  CPU at commit `bbba934` and that is now a gate. The pilot passed on 2026-12-03 (attempt 2;
-  [evidence](experiments/b/_evidence/b0_pilot.txt)): about 5 minutes per run on 2s3z, a rough
-  batch estimate of 23.5 h from those runs only. The hook-validation, CPU-smoke and quick
-  outputs were regenerated at `3d56770` on 2026-12-04 (after the abort-rule change); the pilot
-  evidence is still void pending a GPU run. Next: the GPU pilot (Owen's go-ahead), then the freeze.
+  CPU at commit `bbba934` and that is now a gate. After the abort-rule change the hook-validation,
+  CPU-smoke and quick outputs were regenerated at `3d56770`, and the GPU pilot passed at
+  `26eb6b1` on 2026-12-04 (attempt 3; [evidence](experiments/b/_evidence/b0_pilot.txt)): about
+  5.7 minutes per run on 2s3z, a rough batch estimate of 26.6 h from those runs only. Frozen on
+  2026-12-04 at `e26fa8d` (frame B0-calibration in [TODO.md](TODO.md)). Batch piece 1 ran the
+  same day: the 14 C1 controls and 31 of 280 planned runs, no aborts. **Dropped 2026-12-05
+  (E4, unbanked):** the GPU load broke up Owen's live audio (LatencyMon: NVIDIA driver DPCs up to
+  4.2 ms), and Owen chose the scripted bot over the rest of the batch.
 
-**Frameless-window guard in force** (reworded 2026-12-03: setup and development-seed runs allowed).
-Next: A1 is banked (LEARNINGS #1); for B0, the GPU pilot
-(CPU evidence regenerated at `3d56770`, 2026-12-04; pilot evidence still void), the freeze, and Owen's go or no-go on the B0 batch (roughly 23.5 h of GPU from 2s3z timings, shared with Unreal renders). The adversary re-check
+**Frame B0-calibration-2 closed unbanked** (opened and closed 2026-12-08, E4, [TODO.md](TODO.md)):
+Owen resumed the B0 batch for one piece (55 of 280 runs done, all IPPO), then said no-go because no
+planned experiment uses a SMAX trainer; its predecessor closed under E4 on 2026-12-05. Next: the scripted v5 bot toward level 7,
+starting with attacks from different paths (Owen, 2026-12-05). A1 is banked (LEARNINGS #1).
+The adversary re-check
 ran on 2026-12-01 (CPU only): [A1](experiments/a/_a1_macro_vs_builtin_preRun_recheck_adversary.md) and
 [B0](experiments/b/_b0_smax_ippo_vs_mappo_preRun_recheck_adversary.md) are both PASS_WITH_FIXES,
 grade MOVED. All twelve blocking fixes are applied (four for A1; one blocking the B0 pilot and
@@ -90,10 +95,10 @@ no-go on the B0 batch ([TODO.md](TODO.md)).
 ## Last verified state
 
 - Tests: `uv run python tools/run_all_checks.py` (2026-12-04) passed Ruff, pytest, style and
-  records on `b0-prefreeze-adversary` after merging `main`. B0 `--hook-validate`, `--cpu-smoke`
+  records on `b0-gpu-pilot` (pilot evidence and notes). B0 `--hook-validate`, `--cpu-smoke`
   and `--quick` (WSL venv, CPU only) were regenerated and passed at commit `3d56770` on
   2026-12-04; their output is in [experiments/b/_evidence/](experiments/b/_evidence/b0_quick.txt).
-  The pilot evidence is still void pending a GPU run.
+  The B0 GPU pilot passed at `26eb6b1` on 2026-12-04 (attempt 3); B0 was frozen at `e26fa8d`.
 - Last LEARNINGS: #1 (A1 baseline, 2026-12-03).
 - Git: `main`, public at github.com/owenpkent/sc2-lab. Changes land through a branch and a pull
   request; GitHub deletes a branch when its pull request merges.
