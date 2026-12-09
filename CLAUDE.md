@@ -84,9 +84,12 @@ Never cite into the scratchpad or `replays/`, which are untracked.
 
 ## Game and data
 
-- StarCraft II is NOT installed on this machine yet. WSL 2 is installed (Ubuntu, GPU visible, capped
-  at 16 threads and 32 GB in `.wslconfig`) for Blizzard's headless Linux build and for JAX/SMAX. Never launch a game until [SETUP.md](SETUP.md) is done
-  and Owen has said so. Tests must run without the game.
+- StarCraft II is not installed on Windows. Games run on Blizzard's headless Linux build 4.9.2
+  inside WSL 2 (Ubuntu, GPU visible, capped at 16 threads and 32 GB in `.wslconfig`), which also
+  holds JAX/SMAX; the commands are in [SETUP.md](SETUP.md). Launch a game only when Owen has asked
+  for it or the task he set includes it, one game at a time. Development-seed games are allowed
+  under the guard in [OPERATIONS.md](OPERATIONS.md); an evaluation game needs a frozen
+  registration. Tests must run without the game.
 - **The GPU is shared** with Owen's other projects (Unreal renders, ComfyUI, video). A GPU job runs
   only when Owen says plainly that it is free for a stated time ("relatively free" is not a yes),
   and only after checking that no render or video process is running. Signal jobs by recorded PID,
