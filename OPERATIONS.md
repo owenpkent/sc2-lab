@@ -55,6 +55,7 @@ the exits, tripwire and expiry are set before any evaluation game.
 |---|---|---|
 | Gate (`tools/run_all_checks.py`: ruff, pytest, style, records) | after every change | `N/N passed` |
 | Version pin check (burnysc2, SC2 build) | before each evaluation batch | note in the dossier |
+| Regression check of the development bot ([scripts/dev_batch.py](scripts/dev_batch.py): the branch against its base, 20 seeds each, plan fixed first, `--behind 6`; it catches large drops only) | before a bot branch merges | `notes/devgames/<name>.csv`, summary in the pull request |
 | WATCH sweep (new SC2 AI papers, python-sc2 releases) | about every 14 days | `notes/sweeps/watch_sweep_<date>.md` |
 | TODO compaction | when TODO.md passes about 300 lines | checked items rotated |
 
