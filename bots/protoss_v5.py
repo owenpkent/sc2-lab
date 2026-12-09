@@ -46,6 +46,9 @@ LEVEL_TWO = {  # a level 2 upgrade and the level 1 it follows
     UpgradeId.PROTOSSGROUNDWEAPONSLEVEL2: UpgradeId.PROTOSSGROUNDWEAPONSLEVEL1,
     UpgradeId.PROTOSSGROUNDARMORSLEVEL2: UpgradeId.PROTOSSGROUNDARMORSLEVEL1,
 }
+GAS_HIGH = 300  # GAS_BALANCE: gas Probes move to minerals at this much banked gas
+GAS_LOW = 150  # and may go back at this much
+CROWDED = 1.5  # but not onto minerals that already have this many times their ideal Probes
 CHRONO_ENERGY = 50
 CHRONO_PROBES = 20  # CHRONO_BOOST: the Nexus comes first below this many Probes
 CHRONO_GAP = 1.0  # game seconds between casts, so the last cast's buff is visible before the next
@@ -64,6 +67,8 @@ class ProtossV5(BotAI):
     LATE_NATURAL = True  # no natural Nexus until the first wave is sent or LATE_NATURAL_SECONDS
     _first_wave_sent = False
     FOURTH_GATEWAY = False  # four Gateways on one base once the Core is ready, not three
+    GAS_BALANCE = True  # Probes leave gas for minerals while gas is piling up
+    _gas_full = False
     CHRONO_BOOST = True  # spend Nexus energy on Probes, then research, then Gateways
     _next_chrono = 0.0
     GATHER_FIRST_WAVE = False  # the first wave gathers short of the enemy, then attacks together
@@ -73,8 +78,8 @@ class ProtossV5(BotAI):
     _first_wave_dead = False
     _natural_taken = False
     _saving_since: float | None = None
-    GAS_WHEN_NEEDED = False  # no third or later Assimilator while ENOUGH_GAS is banked
-    STALKERS_FIRST = False  # once the first wave is dead, wait for a Stalker, not a Zealot
+    GAS_WHEN_NEEDED = True  # no third or later Assimilator while ENOUGH_GAS is banked
+    STALKERS_FIRST = True  # with gas banked, wait for a Stalker instead of buying a Zealot
     UPGRADES = True  # research UPGRADE_ORDER from the moment the first wave leaves
 
     def _pick_builder(self, pos):
@@ -119,7 +124,8 @@ class ProtossV5(BotAI):
     async def on_step(self, iteration: int) -> None:
         self._step_builders = set()
         if iteration % DISTRIBUTE_EVERY == 0:
-            await self.distribute_workers()
+            if not self.balance_gas():
+                await self.distribute_workers()
         self.chrono_boost()
         await self.expand()
         if not self._saving_for_natural():
@@ -273,6 +279,30 @@ class ProtossV5(BotAI):
             for gateway in self.structures(UnitTypeId.GATEWAY).ready.idle:
                 gateway(AbilityId.MORPH_WARPGATE)
 
+    def balance_gas(self) -> bool:
+        """GAS_BALANCE: move gas Probes to minerals from GAS_HIGH banked gas down to GAS_LOW.
+
+        True while it holds them there; distribute_workers would send them straight back."""
+        if not self.GAS_BALANCE:
+            return False
+        self._gas_full = self.vespene > (GAS_LOW if self._gas_full else GAS_HIGH - 1)
+        bases = self.townhalls.ready
+        ideal = sum(base.ideal_harvesters for base in bases)
+        if not self._gas_full or self.supply_workers > CROWDED * ideal:
+            return False
+        fields = [f for f in self.mineral_field if any(f.distance_to(b) < 10 for b in bases)]
+        if not fields:
+            return False
+        gas = self.gas_buildings.tags
+        for probe in self.workers:
+            field = min(fields, key=probe.distance_to)
+            if probe.is_carrying_vespene and (probe.is_returning or probe.is_gathering):
+                probe.return_resource()
+                probe.gather(field, queue=True)
+            elif probe.order_target in gas or probe.is_idle:
+                probe.gather(field)
+        return True
+
     def _chrono_target(self, energy: float):
         """The structure to boost, or None: Probes early, then research, then unit production.
 
@@ -361,7 +391,6 @@ class ProtossV5(BotAI):
         """STALKERS_FIRST: gas is piling up, so a Gateway waits for 125 minerals, not 100."""
         return (
             self.STALKERS_FIRST
-            and self._first_wave_dead
             and self.vespene >= STALKER_GAS
             and bool(self.structures(UnitTypeId.CYBERNETICSCORE).ready)
         )

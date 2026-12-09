@@ -126,11 +126,10 @@ def test_saving_for_natural_happens_once():
 
 @pytest.mark.parametrize(
     ("changes", "wait"),
-    [({}, True), ({"vespene": 99}, False), ({"_first_wave_dead": False}, False),
-     ({"STALKERS_FIRST": False}, False)],
+    [({}, True), ({"vespene": 99}, False), ({"STALKERS_FIRST": False}, False)],
 )
-def test_wait_for_stalker_only_with_gas_and_after_the_first_wave(changes, wait):
-    state = dict(STALKERS_FIRST=True, _first_wave_dead=True, vespene=100,
+def test_wait_for_stalker_only_with_gas(changes, wait):
+    state = dict(STALKERS_FIRST=True, vespene=100,
                  structures=lambda _: SimpleNamespace(ready=[1]))
     assert ProtossV5._wait_for_stalker(SimpleNamespace(**{**state, **changes})) is wait
 
@@ -291,3 +290,45 @@ def test_chrono_boost_casts_once(energy, seconds, switch, casts):
     ProtossV5.chrono_boost(bot)
     assert nexus.call_count == casts
     assert bot._next_chrono == (seconds + 1.0 if casts else 5.0)
+
+
+def _miner(gas_bank, full=False, ideal=16, on_gas=True, carrying=False, returning=True,
+           switch=True):
+    probe = Mock(is_carrying_vespene=carrying, is_returning=returning, is_gathering=False,
+                 is_idle=False,
+                 order_target=7 if on_gas else 8, distance_to=lambda _: 5.0)
+    field = Mock(distance_to=lambda _: 6.0)
+    bot = SimpleNamespace(
+        GAS_BALANCE=switch, _gas_full=full, vespene=gas_bank, supply_workers=22,
+        townhalls=SimpleNamespace(ready=[SimpleNamespace(ideal_harvesters=ideal)]),
+        mineral_field=[field], gas_buildings=SimpleNamespace(tags={7}), workers=[probe],
+    )
+    return ProtossV5.balance_gas(bot), probe, bot
+
+
+@pytest.mark.parametrize(
+    ("bank", "full", "holds"),
+    [(299, False, False), (300, False, True), (151, True, True), (150, True, False)],
+)
+def test_gas_probes_leave_at_the_high_mark_and_may_return_at_the_low_mark(bank, full, holds):
+    held, probe, bot = _miner(bank, full)
+    assert held is holds and bot._gas_full is holds
+    assert probe.gather.called is holds
+
+
+def test_gas_balance_leaves_mineral_probes_and_crowded_minerals_alone():
+    held, probe, _ = _miner(300, on_gas=False)
+    assert held and not probe.gather.called
+    held, probe, _ = _miner(300, ideal=14)
+    assert not held and not probe.gather.called
+    assert not _miner(300, switch=False)[0]
+
+
+def test_a_probe_carrying_gas_delivers_it_first():
+    _, probe, _ = _miner(300, carrying=True)
+    assert probe.return_resource.called and probe.gather.call_args.kwargs == {"queue": True}
+
+
+def test_a_probe_carrying_gas_to_a_building_site_is_left_alone():
+    _, probe, _ = _miner(300, on_gas=False, carrying=True, returning=False)
+    assert not probe.return_resource.called and not probe.gather.called
