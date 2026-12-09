@@ -71,8 +71,9 @@ The A1 registration and exploratory history are in
   (E4, unbanked):** the GPU load broke up Owen's live audio (LatencyMon: NVIDIA driver DPCs up to
   4.2 ms), and Owen chose the scripted bot over the rest of the batch.
 
-**Frame open: B0-calibration-2** (2026-12-08, [TODO.md](TODO.md)): Owen chose to resume the B0
-batch in GPU windows he states; its predecessor closed under E4 on 2026-12-05. Next: the scripted v5 bot toward level 7,
+**Frame B0-calibration-2 closed unbanked** (opened and closed 2026-12-08, E4, [TODO.md](TODO.md)):
+Owen resumed the B0 batch for one piece (55 of 280 runs done, all IPPO), then said no-go because no
+planned experiment uses a SMAX trainer; its predecessor closed under E4 on 2026-12-05. Next: the scripted v5 bot toward level 7,
 starting with attacks from different paths (Owen, 2026-12-05). A1 is banked (LEARNINGS #1).
 The adversary re-check
 ran on 2026-12-01 (CPU only): [A1](experiments/a/_a1_macro_vs_builtin_preRun_recheck_adversary.md) and

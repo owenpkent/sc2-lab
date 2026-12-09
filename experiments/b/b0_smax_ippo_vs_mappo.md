@@ -531,3 +531,16 @@ renders. The remaining 249 runs resume under frame B0-calibration-2 in
 [TODO.md](../../TODO.md), at the same freeze (`e26fa8d`): the registered text, the code under
 `experiments/b`, the environment and the driver (621.14) are unchanged, and the 45 rows already
 written are kept, still not analysed. Nothing about the design, seeds or stopping rule changes.
+
+### Closure (2026-12-08)
+
+Owen said no-go on the rest of the batch (2026-12-08), after a review of what the result would be
+used for. No planned experiment starts from a SMAX trainer; B1 (when to attack) is one decision
+by one policy and names neither SMAX nor B0; and the registered expectation ("We expect no large
+difference") leads by the decision rule to IPPO, which is the default without the batch. Frame
+B0-calibration-2 closes unbanked under exit E4. Nothing is banked and nothing enters LEARNINGS.
+The 69 rows in the results file (the 14 C1 controls and 55 planned runs, all IPPO) stay as
+written, at this freeze, and are not analysed: a partial batch with no MAPPO run cannot answer
+the registered question, and looking at it now would be an unregistered analysis. A rerun needs a
+successor frame and, if any code or the driver changes, a new pilot and freeze; 225 runs remain,
+about 18 h of GPU.
