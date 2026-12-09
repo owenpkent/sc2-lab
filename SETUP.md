@@ -79,7 +79,12 @@ uv run python scripts/dev_batch.py summary notes/devgames/<name>.csv --behind 6
   is recorded and counts as a loss.
 - It refuses A1's evaluation seeds (1000 to 1349) and seeds 1 and 999.
 - Each game gets Python's random generator and hash seed set from the game seed, also on commits
-  whose run_local.py does not do it. Whether a game then replays from its seed is not yet tested.
+  whose run_local.py does not do it. With that, a game replays from its seed: on 2026-12-08 the
+  v5 commit `c27b8bd` played seeds 2900 to 2903 three times each (Terran Harder, AcropolisLE) and
+  the three games of every seed had the same result, the same length and identical 30-second
+  samples ([rows](notes/devgames/seed_replay_2026-12-08.csv)). So a repeat of a seed adds nothing;
+  use more seeds. A run without the pinning was not played beside it; the earlier games that
+  differed on one seed (development log, games 124 to 129) had only the engine seeded.
 - `summary` prints wins with Wilson intervals per arm, the paired counts on shared seeds and a sign
   test. With `--behind N` it exits 1 when the new arm won at least N fewer games than the base.
   These are development comparisons, not corrected for the number of comparisons made, and never
