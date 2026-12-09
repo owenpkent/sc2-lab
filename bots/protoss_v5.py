@@ -14,6 +14,7 @@ import math
 
 from sc2.bot_ai import BotAI
 from sc2.ids.ability_id import AbilityId
+from sc2.ids.buff_id import BuffId
 from sc2.ids.unit_typeid import UnitTypeId
 from sc2.ids.upgrade_id import UpgradeId
 from sc2.position import Point2
@@ -45,6 +46,10 @@ LEVEL_TWO = {  # a level 2 upgrade and the level 1 it follows
     UpgradeId.PROTOSSGROUNDWEAPONSLEVEL2: UpgradeId.PROTOSSGROUNDWEAPONSLEVEL1,
     UpgradeId.PROTOSSGROUNDARMORSLEVEL2: UpgradeId.PROTOSSGROUNDARMORSLEVEL1,
 }
+CHRONO_ENERGY = 50
+CHRONO_PROBES = 20  # CHRONO_BOOST: the Nexus comes first below this many Probes
+CHRONO_GAP = 1.0  # game seconds between casts, so the last cast's buff is visible before the next
+RESEARCHERS = {UnitTypeId.CYBERNETICSCORE, UnitTypeId.FORGE, UnitTypeId.TWILIGHTCOUNCIL}
 GATHER_DISTANCE = 55  # GATHER_FIRST_WAVE: gather this far from the enemy start
 GATHER_RADIUS = 8  # a wave unit this close to the gather point has arrived
 GATHER_SHARE = 0.9  # attack once this share of the wave has arrived
@@ -59,6 +64,8 @@ class ProtossV5(BotAI):
     LATE_NATURAL = True  # no natural Nexus until the first wave is sent or LATE_NATURAL_SECONDS
     _first_wave_sent = False
     FOURTH_GATEWAY = False  # four Gateways on one base once the Core is ready, not three
+    CHRONO_BOOST = True  # spend Nexus energy on Probes, then research, then Gateways
+    _next_chrono = 0.0
     GATHER_FIRST_WAVE = False  # the first wave gathers short of the enemy, then attacks together
     _gather_point = None  # where the first wave is gathering, None when it is not
     _gather_deadline = 0.0
@@ -113,6 +120,7 @@ class ProtossV5(BotAI):
         self._step_builders = set()
         if iteration % DISTRIBUTE_EVERY == 0:
             await self.distribute_workers()
+        self.chrono_boost()
         await self.expand()
         if not self._saving_for_natural():
             await self.train_workers()
@@ -264,6 +272,43 @@ class ProtossV5(BotAI):
         if self.already_pending_upgrade(UpgradeId.WARPGATERESEARCH) == 1:
             for gateway in self.structures(UnitTypeId.GATEWAY).ready.idle:
                 gateway(AbilityId.MORPH_WARPGATE)
+
+    def _chrono_target(self, energy: float):
+        """The structure to boost, or None: Probes early, then research, then unit production.
+
+        After the first wave minerals are the limit, not Gateways, so energy is kept for research
+        (Gateways get it only when a second boost is already banked)."""
+        ready = self.structures.ready.filter(
+            lambda s: not s.has_buff(BuffId.CHRONOBOOSTENERGYCOST)
+        )
+        busy = ready.filter(lambda s: not s.is_idle)
+        nexus = busy(UnitTypeId.NEXUS)
+        if nexus and self.supply_workers < CHRONO_PROBES:
+            return nexus.first
+        research = busy.of_type(RESEARCHERS)
+        if research:
+            return research.first
+        if self._first_wave_sent and energy < 2 * CHRONO_ENERGY:
+            return None
+        for group in (busy(UnitTypeId.GATEWAY), ready(UnitTypeId.WARPGATE), nexus):
+            if group:
+                return group.first
+        return None
+
+    def chrono_boost(self) -> None:
+        """CHRONO_BOOST: one cast at most per CHRONO_GAP."""
+        if not self.CHRONO_BOOST or self.time < self._next_chrono:
+            return
+        casters = self.townhalls.ready.filter(lambda n: n.energy >= CHRONO_ENERGY)
+        if not casters:
+            return
+        caster = casters.first
+        target = self._chrono_target(caster.energy)
+        if target is None:
+            return
+        caster(AbilityId.EFFECT_CHRONOBOOSTENERGYCOST, target)
+        self._next_chrono = self.time + CHRONO_GAP
+        self.note(f"chrono {target.type_id.name}")
 
     def _next_upgrade(self):
         """The first item of UPGRADE_ORDER that could be ordered now if affordable, else None.

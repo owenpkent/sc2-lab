@@ -15,6 +15,7 @@ from pathlib import Path
 
 TIMES = (240, 300, 480, 600, 720)
 TIMED = (("workers", "Workers"), ("bases", "Bases"), ("gateways", "Gateways"),
+         ("energy", "Unspent Nexus energy"),
          ("mineral_rate", "Mineral income"),
          ("gas_rate", "Gas income"), ("minerals", "Unspent minerals"), ("gas", "Unspent gas"),
          ("army_supply", "Army supply"))

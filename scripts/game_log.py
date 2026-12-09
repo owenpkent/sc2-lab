@@ -35,6 +35,7 @@ def sample(bot) -> dict:
         "supply": round(bot.supply_used),
         "supply_cap": round(bot.supply_cap),
         "bases": bot.townhalls.amount,
+        "energy": round(sum(n.energy for n in bot.townhalls)),
         "gateways": sum(s.type_id.name in ("GATEWAY", "WARPGATE") for s in bot.structures),
         "units": units,
     }

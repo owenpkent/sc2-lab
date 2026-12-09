@@ -232,3 +232,62 @@ def test_fourth_gateway_waits_for_the_core(gateways, core, switch, builds):
     )
     asyncio.run(ProtossV5.build_infrastructure(bot))
     assert build.called is builds
+
+
+class _Units(list):
+    ready = property(lambda self: self)
+    first = property(lambda self: self[0])
+
+    def filter(self, keep):
+        return _Units(u for u in self if keep(u))
+
+    def of_type(self, kinds):
+        return _Units(u for u in self if u.type_id in kinds)
+
+    def __call__(self, kind):
+        return self.of_type({kind})
+
+
+def _building(kind, busy=True, boosted=False):
+    return SimpleNamespace(type_id=kind, is_idle=not busy, has_buff=lambda _: boosted)
+
+
+NEXUS, CORE, GATE, WARP, FORGE = (
+    UnitTypeId.NEXUS, UnitTypeId.CYBERNETICSCORE, UnitTypeId.GATEWAY, UnitTypeId.WARPGATE,
+    UnitTypeId.FORGE,
+)
+
+
+@pytest.mark.parametrize(
+    ("buildings", "probes", "sent", "energy", "expected"),
+    [
+        ([_building(NEXUS), _building(CORE), _building(GATE)], 15, False, 50, NEXUS),
+        ([_building(NEXUS), _building(CORE), _building(GATE)], 20, False, 50, CORE),
+        ([_building(NEXUS), _building(CORE, boosted=True), _building(GATE)], 22, False, 50, GATE),
+        ([_building(WARP, busy=False), _building(CORE, busy=False)], 22, False, 50, WARP),
+        ([_building(WARP, busy=False), _building(FORGE)], 22, True, 50, FORGE),
+        ([_building(WARP, busy=False)], 22, True, 50, None),
+        ([_building(WARP, busy=False)], 22, True, 100, WARP),
+        ([_building(NEXUS, busy=False)], 22, False, 50, None),
+    ],
+)
+def test_chrono_target(buildings, probes, sent, energy, expected):
+    bot = SimpleNamespace(structures=_Units(buildings), supply_workers=probes,
+                          _first_wave_sent=sent)
+    target = ProtossV5._chrono_target(bot, energy)
+    assert (target and target.type_id) == expected
+
+
+@pytest.mark.parametrize(
+    ("energy", "seconds", "switch", "casts"),
+    [(50, 10, True, 1), (49, 10, True, 0), (50, 4, True, 0), (50, 10, False, 0)],
+)
+def test_chrono_boost_casts_once(energy, seconds, switch, casts):
+    nexus = Mock(energy=energy)
+    bot = SimpleNamespace(
+        CHRONO_BOOST=switch, time=seconds, _next_chrono=5.0, note=Mock(),
+        townhalls=SimpleNamespace(ready=_Units([nexus])), _chrono_target=lambda _: _building(CORE),
+    )
+    ProtossV5.chrono_boost(bot)
+    assert nexus.call_count == casts
+    assert bot._next_chrono == (seconds + 1.0 if casts else 5.0)

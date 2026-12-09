@@ -8,6 +8,10 @@ from bots.protoss_v5 import ProtossV5
 from scripts import batch_summary, game_log, run_local
 
 
+class _Halls(list):
+    amount = property(len)
+
+
 def _bot(time, gas=0, upgrades=()):
     score = SimpleNamespace(**dict.fromkeys(
         ("collection_rate_minerals", "collection_rate_vespene", "collected_minerals",
@@ -18,7 +22,7 @@ def _bot(time, gas=0, upgrades=()):
     return SimpleNamespace(
         structures=[SimpleNamespace(type_id=SimpleNamespace(name="WARPGATE"))],
         time=time, minerals=50, vespene=gas, units=units, supply_workers=22, supply_army=2,
-        supply_used=24, supply_cap=31, townhalls=SimpleNamespace(amount=1),
+        supply_used=24, supply_cap=31, townhalls=_Halls([SimpleNamespace(energy=60.0)]),
         state=SimpleNamespace(score=score, upgrades=names))
 
 
