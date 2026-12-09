@@ -134,19 +134,19 @@ class ProtossV5(BotAI):
                 await self.train_army()
         await self.attack()
 
-    async def expand(self) -> bool:
-        """Try to expand and return whether to reserve minerals for the Nexus this step."""
+    async def expand(self) -> None:
+        """Try to expand. Nothing reserves minerals: the Nexus waits until 400 are banked."""
         if self.LATE_NATURAL and not self._first_wave_sent and self.time < LATE_NATURAL_SECONDS:
-            return False
+            return
         if (
             self.time < self._next_expansion_attempt
             or not self.workers
             or not helpers.should_expand(self.time, self.minerals, self.base_count())
             or self.already_pending(UnitTypeId.NEXUS)
         ):
-            return False
+            return
         if not self.can_afford(UnitTypeId.NEXUS):
-            return bool(self.townhalls.ready)
+            return
 
         location = await self.get_next_expansion()
         worker = self._pick_builder(location) if location is not None else None
@@ -158,9 +158,8 @@ class ProtossV5(BotAI):
             random_alternative=False,
             placement_step=1,
         ):
-            return False
+            return
         self._next_expansion_attempt = self.time + EXPAND_RETRY_SECONDS
-        return False
 
     def _saving_for_natural(self) -> bool:
         """Whether to spend on nothing but the first natural Nexus this step (SAVE_FOR_NATURAL).

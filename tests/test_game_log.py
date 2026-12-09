@@ -1,5 +1,6 @@
 """Per-game resource record and batch tables: no StarCraft II needed."""
 import asyncio
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -74,6 +75,50 @@ def test_batch_summary_abstains_without_files(tmp_path):
 
 def test_switches():
     assert run_local.parse_switches(["UPGRADES=off"], ProtossV5) == {"UPGRADES": False}
-    for bad in ("NOPE=on", "UPGRADES=maybe", "UPGRADES"):
+    for bad in ("NOPE=on", "UPGRADES=maybe", "UPGRADES", "UPGRADES=on,UPGRADES=off"):
         with pytest.raises(ValueError):
-            run_local.parse_switches([bad], ProtossV5)
+            run_local.parse_switches(bad.split(","), ProtossV5)
+
+
+def test_ties_and_crashes_are_not_losses():
+    md = batch_summary.table([_record(r, "a", 200, 90) for r in
+                              ("Defeat", "Tie", "Undecided", "Crash", "Victory")])
+    assert "| a crashes (1) | a draws (2) | a losses (1) | a wins (1) |" in md
+
+
+def _write(tmp_path, name, record):
+    game_log.write(tmp_path / f"{name}.summary.json", record)
+
+
+def test_batch_summary_abstains_on_a_wrong_game_count(tmp_path, capsys):
+    for i in range(3):
+        _write(tmp_path, f"g{i}", _record("Victory", "a", 200, 90))
+    assert batch_summary.main(["--expect", "3", str(tmp_path)]) == 0
+    assert batch_summary.main(["--expect", "4", str(tmp_path)]) == 2
+    assert "3 games, expected 4" in capsys.readouterr().err
+    assert batch_summary.main(["--expect"]) == 2
+
+
+@pytest.mark.parametrize("arm", ["a", None])
+def test_batch_summary_abstains_when_an_arm_mixes_switches(tmp_path, capsys, arm):
+    for i, on in enumerate((True, False)):
+        record = {**_record("Victory", arm, 200, 90), "switches": {"UPGRADES": on}}
+        _write(tmp_path, f"g{i}", record)
+    assert batch_summary.main([str(tmp_path)]) == 2
+    assert f"mixed setups in arm {arm or 'all'}" in capsys.readouterr().err
+
+
+def test_a_crashed_game_still_leaves_a_summary(tmp_path, monkeypatch):
+    monkeypatch.setattr(run_local, "ROOT", tmp_path)
+    monkeypatch.setattr(run_local.maps, "get", lambda name: name)
+
+    def crash(*args, **kwargs):
+        raise ConnectionError("SC2 went away")
+
+    monkeypatch.setattr(run_local, "run_game", crash)
+    with pytest.raises(ConnectionError):
+        run_local.main(["--bot", "v5", "--arm", "x", "--switch", "UPGRADES=off"])
+    (summary,) = (tmp_path / "replays").glob("*.summary.json")
+    record = json.loads(summary.read_text(encoding="utf-8"))
+    assert record["result"] == "Crash" and record["arm"] == "x"
+    assert record["switches"] == {"UPGRADES": False} and "went away" in record["error"]

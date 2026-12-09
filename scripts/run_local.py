@@ -43,12 +43,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def parse_switches(texts: list[str], bot_class) -> dict[str, bool]:
-    """NAME=on|off pairs for existing boolean class switches; anything else raises ValueError."""
+    """NAME=on|off pairs for existing boolean class switches, each once; else ValueError."""
     out = {}
     for text in texts:
         name, _, value = text.partition("=")
         if not name.isupper() or not isinstance(getattr(bot_class, name, None), bool):
             raise ValueError(f"{name!r} is not a switch of {bot_class.__name__}")
+        if name in out:
+            raise ValueError(f"{name} is given twice")
         if value not in ("on", "off"):
             raise ValueError(f"{text!r}: use {name}=on or {name}=off")
         out[name] = value == "on"
@@ -72,19 +74,25 @@ def main(argv: list[str] | None = None) -> None:
     for name, on in switches.items():
         setattr(bot, name, on)
     game_log.attach(bot, log)
-    result = run_game(
-        maps.get(a.map_name),
-        [Bot(Race.Protoss, bot, name="Sc2LabMacro"), Computer(race, diff, build)],
-        realtime=a.realtime,
-        save_replay_as=str(replay),
-        random_seed=a.seed,
-    )
+    game = dict(arm=a.arm, seed=a.seed, map=a.map_name, race=a.race, difficulty=a.difficulty,
+                build=a.build, bot=a.bot, switches=switches, replay=replay.name)
+    try:
+        result = run_game(
+            maps.get(a.map_name),
+            [Bot(Race.Protoss, bot, name="Sc2LabMacro"), Computer(race, diff, build)],
+            realtime=a.realtime,
+            save_replay_as=str(replay),
+            random_seed=a.seed,
+        )
+    except BaseException as error:
+        # A crash still leaves a summary, so a batch table counts the game. A process killed
+        # from outside (a timeout) leaves none: batch_summary.py --expect catches that.
+        record = log.record(result="Crash", error=repr(error), **game)
+        game_log.write(replay.with_suffix(".summary.json"), record)
+        print(f"result=Crash replay={replay}")
+        raise
     print(f"result={result} replay={replay}")
-    record = log.record(
-        result=getattr(result, "name", str(result)), arm=a.arm, seed=a.seed, map=a.map_name,
-        race=a.race, difficulty=a.difficulty, build=a.build, bot=a.bot, switches=switches,
-        replay=replay.name,
-    )
+    record = log.record(result=getattr(result, "name", str(result)), **game)
     game_log.write(replay.with_suffix(".summary.json"), record)
     print(game_log.one_line(record))
 

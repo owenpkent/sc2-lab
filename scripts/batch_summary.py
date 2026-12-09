@@ -1,9 +1,11 @@
 """Resource and upgrade tables for a batch of games, from the .summary.json files of run_local.py.
 
-Usage: python scripts/batch_summary.py <dir or file> ... (a directory means its *.summary.json)
+Usage: python scripts/batch_summary.py [--expect N] <dir or file> ...
+(a directory means its *.summary.json; --expect abstains unless there are exactly N games)
 
-One column per arm and result: medians over games still running at each time, then the totals, then
-each upgrade with how many games finished it and when (median).
+One column per arm and result (wins, losses, draws for a tie or an undecided game, crashes): medians
+over games still running at each time, then the totals, then each upgrade with how many games
+finished it and when (median). Abstains when one arm mixes bots, opponents, maps or switches.
 """
 from __future__ import annotations
 
@@ -19,6 +21,9 @@ TIMED = (("workers", "Workers"), ("bases", "Bases"), ("gateways", "Gateways"),
          ("mineral_rate", "Mineral income"),
          ("gas_rate", "Gas income"), ("minerals", "Unspent minerals"), ("gas", "Unspent gas"),
          ("army_supply", "Army supply"))
+OUTCOMES = {"Victory": "wins", "Defeat": "losses", "Tie": "draws", "Undecided": "draws",
+            "Crash": "crashes"}
+SAME_IN_ARM = ("bot", "race", "difficulty", "build", "map", "switches")
 FINAL = (("t", "Game length (s)"), ("minerals_collected", "Minerals collected"),
          ("minerals", "Minerals unspent at end"), ("gas_collected", "Gas collected"),
          ("gas", "Gas unspent at end"), ("army_lost", "Army value lost"),
@@ -47,9 +52,18 @@ def med(values: list) -> str:
 def groups(records: list[dict]) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = defaultdict(list)
     for r in records:
-        won = r["result"] == "Victory"
-        out[f"{r.get('arm') or 'all'} {'wins' if won else 'losses'}"].append(r)
+        outcome = OUTCOMES.get(r["result"], r["result"].lower())
+        out[f"{r.get('arm') or 'all'} {outcome}"].append(r)
     return dict(sorted(out.items()))
+
+
+def mixed_arms(records: list[dict]) -> list[str]:
+    """Arms whose games differ in a SAME_IN_ARM field (an unlabelled game counts as arm 'all')."""
+    seen: dict[str, set[str]] = defaultdict(set)
+    for r in records:
+        setup = {k: r.get(k) for k in SAME_IN_ARM}
+        seen[r.get("arm") or "all"].add(json.dumps(setup, sort_keys=True))
+    return sorted(arm for arm, setups in seen.items() if len(setups) > 1)
 
 
 def table(records: list[dict]) -> str:
@@ -74,12 +88,26 @@ def table(records: list[dict]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = [Path(a) for a in (sys.argv[1:] if argv is None else argv)]
+    words = list(sys.argv[1:] if argv is None else argv)
+    expect = None
+    if words[:1] == ["--expect"]:
+        if len(words) < 2 or not words[1].isdigit():
+            print("abstain: --expect needs a number of games", file=sys.stderr)
+            return 2
+        expect, words = int(words[1]), words[2:]
+    args = [Path(a) for a in words]
     missing = [str(p) for p in args if not p.exists()]
     records = [] if missing else load(args)
-    if missing or not records:
-        print(f"abstain: {'not found: ' + ', '.join(missing) if missing else 'no summaries'}",
-              file=sys.stderr)
+    problem = (
+        "not found: " + ", ".join(missing) if missing
+        else "no summaries" if not records
+        else f"{len(records)} games, expected {expect}" if expect is not None
+        and len(records) != expect
+        else "mixed setups in arm " + ", ".join(mixed) if (mixed := mixed_arms(records))
+        else None
+    )
+    if problem:
+        print(f"abstain: {problem}", file=sys.stderr)
         return 2
     print(table(records), end="")
     return 0
