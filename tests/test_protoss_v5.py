@@ -138,8 +138,8 @@ def test_wait_for_stalker_only_with_gas_and_after_the_first_wave(changes, wait):
 def _upgrader(minerals, vespene, **changes):
     research, build = Mock(), AsyncMock()
     state = dict(
-        UPGRADES=True, _first_wave_dead=True, minerals=minerals, vespene=vespene,
-        townhalls=SimpleNamespace(ready=SimpleNamespace(amount=2)), _gateway_total=lambda: 4,
+        UPGRADES=True, _first_wave_sent=True, minerals=minerals, vespene=vespene,
+        townhalls=SimpleNamespace(ready=[1]), _gateway_total=lambda: 3,
         _next_upgrade=lambda: UpgradeId.PROTOSSGROUNDWEAPONSLEVEL1, already_pending=lambda _: 0,
         calculate_cost=lambda _: SimpleNamespace(minerals=100, vespene=100), research=research,
         _build_with_free_worker=build,
@@ -162,7 +162,7 @@ def test_upgrade_is_bought_when_affordable():
 
 
 @pytest.mark.parametrize(
-    "changes", [{"UPGRADES": False}, {"_first_wave_dead": False}, {"_gateway_total": lambda: 3}]
+    "changes", [{"UPGRADES": False}, {"_first_wave_sent": False}, {"_gateway_total": lambda: 2}]
 )
 def test_upgrades_off(changes):
     bot, research = _upgrader(100, 100, **changes)

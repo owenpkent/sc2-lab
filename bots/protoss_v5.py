@@ -31,7 +31,7 @@ SAVE_NATURAL_SECONDS = 90  # SAVE_FOR_NATURAL gives up this long after it starts
 DEAD_WAVE_SUPPLY = 10  # a wave with less supply than this alive counts as dead
 STALKER_GAS = 100  # STALKERS_FIRST waits for a Stalker's minerals from this much gas
 ENOUGH_GAS = 300  # GAS_WHEN_NEEDED adds no third Assimilator with this much gas banked
-UPGRADE_GATEWAYS = 4  # UPGRADES starts once this many Gateways and Warpgates exist
+UPGRADE_GATEWAYS = 3  # UPGRADES starts once this many Gateways and Warpgates exist
 UPGRADE_ORDER = (  # UPGRADES: buildings and upgrades, in order; None where nothing is needed first
     (UnitTypeId.FORGE, None),
     (UpgradeId.PROTOSSGROUNDWEAPONSLEVEL1, UnitTypeId.FORGE),
@@ -58,7 +58,7 @@ class ProtossV5(BotAI):
     _next_expansion_attempt = 0.0
     LATE_NATURAL = True  # no natural Nexus until the first wave is sent or LATE_NATURAL_SECONDS
     _first_wave_sent = False
-    FOURTH_GATEWAY = True  # four Gateways on one base once the Cybernetics Core is ready, not three
+    FOURTH_GATEWAY = False  # four Gateways on one base once the Core is ready, not three
     GATHER_FIRST_WAVE = False  # the first wave gathers short of the enemy, then attacks together
     _gather_point = None  # where the first wave is gathering, None when it is not
     _gather_deadline = 0.0
@@ -68,7 +68,7 @@ class ProtossV5(BotAI):
     _saving_since: float | None = None
     GAS_WHEN_NEEDED = False  # no third or later Assimilator while ENOUGH_GAS is banked
     STALKERS_FIRST = False  # once the first wave is dead, wait for a Stalker, not a Zealot
-    UPGRADES = False  # once the first wave is dead and the natural ready: UPGRADE_ORDER
+    UPGRADES = True  # research UPGRADE_ORDER from the moment the first wave leaves
 
     def _pick_builder(self, pos):
         """A Probe for a construction order at `pos` with no construction order yet this step."""
@@ -289,8 +289,8 @@ class ProtossV5(BotAI):
         """UPGRADES: order the next item. True holds minerals for it (its gas is already there)."""
         if (
             not self.UPGRADES
-            or not self._first_wave_dead
-            or self.townhalls.ready.amount < 2
+            or not self._first_wave_sent
+            or not self.townhalls.ready
             or self._gateway_total() < UPGRADE_GATEWAYS
         ):
             return False
