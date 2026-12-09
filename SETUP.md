@@ -58,6 +58,39 @@ an explicit seed from 0 to 999, excluding 1 and 999. The flag seeds the game eng
 that use Python's random generator can vary between launches. Before playing an evaluation batch,
 commit its pre-registration.
 
+### Batches of development games
+
+[scripts/dev_batch.py](scripts/dev_batch.py) plays a plan of development games fixed before the
+first one, one game at a time, and appends one row per game to `notes/devgames/<name>.csv`
+(tracked): arm, commit, seed, result, game and wall-clock length, game version and burnysc2
+version. An arm is a label and a git worktree, so two commits are compared by naming two
+worktrees; `--args LABEL="..."` adds run_local.py arguments to one arm. The game lives in WSL and
+Linux git cannot read a Windows worktree, so on this PC the runner is started from Windows with
+`--wsl` and launches each game through `wsl.exe`:
+
+```
+uv run python scripts/dev_batch.py run --wsl --name <name> --arm base=<worktree> --arm new=<worktree> --seeds 2200-2219
+uv run python scripts/dev_batch.py summary notes/devgames/<name>.csv --behind 6
+```
+
+- `--dry-run` prints the plan and starts nothing. An interrupted batch resumes from its file; a
+  file from a different plan, or an arm whose commit changed during the batch, is refused.
+- The arms alternate which one plays a seed first. A crash or a timeout (15 minutes by default)
+  is recorded and counts as a loss.
+- It refuses A1's evaluation seeds (1000 to 1349) and seeds 1 and 999.
+- Each game gets Python's random generator and hash seed set from the game seed, also on commits
+  whose run_local.py does not do it. With that, a game replays from its seed: on 2026-12-08 the
+  v5 commit `c27b8bd` played seeds 2900 to 2903 three times each (Terran Harder, AcropolisLE) and
+  the three games of every seed had the same result, the same length and identical 30-second
+  samples ([rows](notes/devgames/seed_replay_2026-12-08.csv)). So a repeat of a seed adds nothing;
+  use more seeds. A run without the pinning was not played beside it; the earlier games that
+  differed on one seed (development log, games 124 to 129) had only the engine seeded.
+- `summary` prints wins with Wilson intervals per arm, the paired counts on shared seeds and a sign
+  test; `--base LABEL` alone compares every other arm with that one. With `--behind N` it exits 1
+  when the new arm won at least N fewer games than the base.
+  These are development comparisons, not corrected for the number of comparisons made, and never
+  evidence for a registered claim.
+
 ## 5. AI Arena
 
 `run.py` and `ladder.py` follow the AI Arena template: the ladder runs `python run.py --LadderServer ...`.

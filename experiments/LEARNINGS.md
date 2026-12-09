@@ -10,7 +10,7 @@ Pre-registration outcome. Adversary verdict. Grade.
 Addendum (date): later corrections appended below, never edited in place.
 ```
 
-Numbering starts at #1. Nothing has been banked yet.
+Numbering starts at #1.
 
 ## Experimental findings
 
