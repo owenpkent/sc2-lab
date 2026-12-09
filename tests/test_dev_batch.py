@@ -297,6 +297,20 @@ def test_behind_exit_codes():
         db.summarize(rs + [_row("third", 0, "Victory")], None, None, 1)
 
 
+def test_base_alone_compares_every_other_arm():
+    rs = ([_row("base", i, "Victory" if i < 2 else "Defeat") for i in range(4)]
+          + [_row("x", i, "Victory") for i in range(4)]
+          + [_row("y", i, "Defeat") for i in range(4)])
+    text, code = db.summarize(rs, "base")
+    assert "| x | 4 | 2 | 0 | 2 | 0 | +2 | 0.5000 |" in text
+    assert "| y | 4 | 0 | 2 | 0 | 2 | -2 | 0.5000 |" in text
+    assert "| base | 4 |" not in text and code == 0
+    with pytest.raises(db.Abstain):
+        db.summarize(rs, "base", None, 1)
+    with pytest.raises(db.Abstain):
+        db.summarize(rs, "nope")
+
+
 def test_mixed_and_incomplete_warnings():
     rs = [_row("a", 1, "Victory"), _row("a", 2, "Victory", plan="p2"), _row("b", 1, "Defeat")]
     text, _ = db.summarize(rs)

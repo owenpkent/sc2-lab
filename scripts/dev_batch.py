@@ -354,19 +354,35 @@ def summarize(rows: list[dict], base: str | None = None, new: str | None = None,
     if len({frozenset(s) for s in seeds.values()}) > 1:
         lines += ["", "INCOMPLETE BATCH: arms played different seeds; pairs use shared seeds."]
     code = 0
+    win = {a: {r["seed"] for r in by[a] if r["result"] == "Victory"} for a in labels}
+
+    def pair(b: str, n: str) -> tuple[int, int, int, int, int]:
+        shared = seeds[b] & seeds[n]
+        both = len(win[b] & win[n] & shared)
+        only_b = len((win[b] - win[n]) & shared)
+        only_n = len((win[n] - win[b]) & shared)
+        return len(shared), both, only_b, only_n, len(shared) - both - only_b - only_n
+
     if base is None and new is None and len(labels) == 2:
         base, new = labels
-    if base is not None or new is not None:
+    if base is not None and new is None:
+        if base not in by or behind is not None:
+            raise Abstain(f"--base alone must name an arm from {labels} and takes no --behind")
+        lines += ["", f"Each arm against {base} on shared seeds (development comparisons, "
+                      "not corrected for multiple comparisons):", "",
+                  "| arm | shared seeds | both won | only base | only arm | neither "
+                  "| wins ahead | sign test p |", "|---|---|---|---|---|---|---|---|"]
+        for a in labels:
+            if a != base:
+                n, both, only_b, only_n, neither = pair(base, a)
+                lines.append(f"| {a} | {n} | {both} | {only_b} | {only_n} | {neither} "
+                             f"| {only_n - only_b:+d} | {sign_test_p(only_b, only_n):.4f} |")
+    elif base is not None or new is not None:
         if base not in by or new not in by or base == new:
             raise Abstain(f"--base and --new must name two different arms from {labels}")
-        win = {a: {r["seed"] for r in by[a] if r["result"] == "Victory"} for a in (base, new)}
-        shared = seeds[base] & seeds[new]
-        both = len(win[base] & win[new] & shared)
-        only_b = len((win[base] - win[new]) & shared)
-        only_n = len((win[new] - win[base]) & shared)
-        neither = len(shared) - both - only_b - only_n
+        shared_n, both, only_b, only_n, neither = pair(base, new)
         p = sign_test_p(only_b, only_n)
-        lines += ["", f"Paired on {len(shared)} shared seeds (base={base}, new={new}): "
+        lines += ["", f"Paired on {shared_n} shared seeds (base={base}, new={new}): "
                       f"both won {both}, "
                       f"only base {only_b}, only new {only_n}, neither {neither}.",
                   f"Sign test on {only_b + only_n} discordant pairs: two-sided exact p = {p:.4f} "
@@ -502,8 +518,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if a.cmd == "run":
             return run_batch(a)
-        if (a.base is None) != (a.new is None):
-            raise Abstain("give --base and --new together")
+        if a.base is None and a.new is not None:
+            raise Abstain("--new needs --base (--base alone compares every other arm with it)")
         text, code = summarize(read_rows(Path(a.file)), a.base, a.new, a.behind)
         print(text)
         return code

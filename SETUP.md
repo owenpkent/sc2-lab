@@ -86,7 +86,8 @@ uv run python scripts/dev_batch.py summary notes/devgames/<name>.csv --behind 6
   use more seeds. A run without the pinning was not played beside it; the earlier games that
   differed on one seed (development log, games 124 to 129) had only the engine seeded.
 - `summary` prints wins with Wilson intervals per arm, the paired counts on shared seeds and a sign
-  test. With `--behind N` it exits 1 when the new arm won at least N fewer games than the base.
+  test; `--base LABEL` alone compares every other arm with that one. With `--behind N` it exits 1
+  when the new arm won at least N fewer games than the base.
   These are development comparisons, not corrected for the number of comparisons made, and never
   evidence for a registered claim.
 
