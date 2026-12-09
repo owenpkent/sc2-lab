@@ -43,4 +43,37 @@ seeds (only base won, only the flip won).
 
 ## Result
 
-Not played yet.
+### VeryHard (2026-12-08, 220 of 220 games, no crash or timeout)
+
+[Rows](v5_switch_screen_veryhard_2026-12-08.csv). Wins of 20 on seeds 3000 to 3019, and the paired
+counts against `base`:
+
+| Arm | Wins | Only base won | Only the flip won | Wins ahead | Same result and length as base |
+|---|---|---|---|---|---|
+| `base` | 19 | | | | |
+| `LATE_NATURAL_off` | 5 | 14 | 0 | -14 | 5 seeds |
+| `CHRONO_BOOST_off` | 13 | 6 | 0 | -6 | 0 |
+| `FOURTH_GATEWAY_on` | 16 | 3 | 0 | -3 | 0 |
+| `STALKERS_FIRST_off` | 16 | 3 | 0 | -3 | 0 |
+| `VOID_RAYS_off` | 17 | 2 | 0 | -2 | 1 |
+| `GATHER_FIRST_WAVE_on` | 18 | 1 | 0 | -1 | 0 |
+| `UPGRADES_off` | 18 | 1 | 0 | -1 | 0 |
+| `GAS_BALANCE_off` | 19 | 0 | 0 | 0 | 6 |
+| `SAVE_FOR_NATURAL_on` | 19 | 0 | 0 | 0 | 15 |
+| `GAS_WHEN_NEEDED_off` | 19 | 0 | 0 | 0 | 20 |
+
+- `base` won 19 of 20 (Wilson 95 percent interval 0.76 to 0.99); its one loss is seed 3007. Its
+  wins end between 417 and 526 game seconds, so the first wave from one base decides them.
+- By the reading rule, pending the Harder batch: the defaults of LATE_NATURAL (14 behind when
+  flipped) and CHRONO_BOOST (6 behind) hold at this level. No flip is ahead, and with `base` at 19
+  of 20 this level leaves no room to show a gain.
+- `GAS_WHEN_NEEDED_off` played all 20 seeds exactly as `base`: the switch never acts in these
+  games.
+- Not a claim about level 7. These are 20 development seeds on one map against one race, the wins
+  have had no replay audit for a single exploit, and Simple64 was the harder map for version 4.
+  A registered evaluation (candidate A3) is what would measure it.
+
+### Harder
+
+In progress when this was written (2026-12-08). The batch resumes from its file with the same
+command; the rows are not committed until all 220 are played.
