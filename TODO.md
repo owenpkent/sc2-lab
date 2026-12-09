@@ -114,8 +114,23 @@ pre-registered frame. A step counts only when its frame is banked in LEARNINGS.
     seeds. Keep these changes and the 30-ready-supply launch threshold after the 44-supply trial.
   - [x] Test Forge +1 after the natural. Both schedules lost on both development seeds and the
     upgrade was unavailable for the first engagements.
-  - [ ] Review the later VeryHard fights for opportunities to improve combat control or add tech.
-    Test the next change on development seeds across both maps.
+  - [x] Review the later VeryHard fights (2026-12-05, games 74 and 78): no tech beyond Warpgate,
+    waves strung out over 55 to 70 cells, repeated attacks into sieged tanks; we lose 6 to 10
+    times the opponent's army value. Built behind switches, all off by default: attack paths
+    (`--v5-attack rotate|pincer|raid`), `micro`, `ball`, `caution`, `tech`. None won a game in
+    2 to 4 development games each (games 74 to 101); no effect can be read from so few games.
+  - [x] Regression found (2026-12-05, 210 development games, seeds 801 to 820, Harder, AcropolisLE):
+    `0385fb8` wins 8 of 20, every commit from `ef123fa` on wins 0 or 1 of 10 (today's code 0 of
+    20; Fisher p = 0.003). Games do not replay from their seed, so one game per configuration
+    proves nothing; use 10 or more. Within `ef123fa`, the Nexus mineral reservation (P2, 1 of
+    10) and the warp-in rewrite (P5, 2 of 10) are the suspects; see the
+    [development log](notes/plans/bot_v5_devgames.md).
+  - [ ] Rebuild (Owen chose, 2026-12-05): a branch from `0385fb8` plus the harmless parts of
+    `ef123fa` (P1, P3, P4, P6; patches in [bot_v5_ef123fa_split](notes/plans/bot_v5_ef123fa_split/)),
+    confirmed at about 4 in 10 over 20 games; then add the later changes back one at a time
+    (defense and retreat, the switches, the attack modes, micro, ball, caution, tech), 10 games
+    each on seeds 801 to 810, dropping any that cost wins. Optional first: 10 more games each
+    for P2 and P5.
   - [ ] Check in replays whether base defense pins the army (PR 14 review, unconfirmed). Any
     armed non-worker within 18 of a Nexus recalls a deployed wave and holds every unit at home
     while it stays visible. That includes air units, and a cloaked Banshee with no detection

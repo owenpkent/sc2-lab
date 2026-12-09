@@ -391,9 +391,11 @@ def _score_obs(loop=100):
         player_common=types.SimpleNamespace(minerals=1, vespene=2, food_used=3, food_cap=4, food_workers=5,
                                             food_army=6, army_count=7, idle_worker_count=8),
         score=types.SimpleNamespace(score_details=types.SimpleNamespace(
-            collection_rate_minerals=9, collection_rate_vespene=10,
+            collection_rate_minerals=9, collection_rate_vespene=10, collected_minerals=11,
+            collected_vespene=12, spent_minerals=13, spent_vespene=14,
             lost_minerals=types.SimpleNamespace(army=300), lost_vespene=types.SimpleNamespace(army=125))),
-        raw_data=types.SimpleNamespace(units=[_unit(1, 1.5, 1.5)], map_state=types.SimpleNamespace(
+        raw_data=types.SimpleNamespace(player=types.SimpleNamespace(upgrade_ids=[86, 999999]), units=[
+            _unit(1, 1.5, 1.5)], map_state=types.SimpleNamespace(
             visibility=_Img(4, 4, [2] * 16))))
 
 
@@ -403,6 +405,8 @@ def test_lost_army_value_and_stats_only_frames():
     assert full["stats"]["collection_rate_minerals"] == 9  # existing fields kept
     lean = ex.frame_record(_score_obs(), set(), stats_only=True)
     assert lean["units"] == [] and lean["stats"] == full["stats"]
+    assert (full["stats"]["vespene_collected"], full["stats"]["vespene_spent"]) == (12, 14)
+    assert full["upgrades"] == lean["upgrades"] == ["CHARGE", "UNKNOWN_999999"]
 
 
 def test_capture_stats_only_writes_no_units(monkeypatch):
@@ -426,3 +430,22 @@ def test_extract_cli_has_stats_only_flag():
         assert ex.main() == 2  # abstains on the missing replay, after accepting the flag
     finally:
         sys.argv = old
+
+
+def test_resource_rows_show_unspent_totals_and_upgrades():
+    frames = [_frame(0, 12, 0), _frame(6720, 22, 30, minerals=75), _frame(10752, 22, 20, minerals=40)]
+    for fr, ups in zip(frames, ([], ["CHARGE"], ["CHARGE"])):
+        fr["upgrades"] = ups
+        fr["stats"].update(minerals_collected=900.0, vespene_collected=500.0, minerals_spent=860.0,
+                           vespene_spent=100.0)
+    rows = dict(rr.resource_rows(rr.resource_stats(frames)))
+    assert rows["Unspent minerals / gas at 5 min"] == "75 / 10 (sampled at 5:00)"
+    assert rows["Gas collected / spent / left"] == "500 / 100 / 10"
+    assert rows["Upgrades finished"] == "CHARGE 5:00"
+
+
+def test_resource_rows_on_an_older_export():
+    rows = dict(rr.resource_rows(rr.resource_stats([_frame(0, 12, 0), _frame(6720, 22, 30)])))
+    assert rows["Upgrades finished"] == "not recorded in this export"
+    assert rows["Minerals collected / spent / left"] == "not recorded in this export"
+    assert rows["Unspent minerals / gas at 8 min"] == "no sample that late"

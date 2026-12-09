@@ -1,0 +1,13 @@
+diff --git a/bots/protoss_v5.py b/bots/protoss_v5.py
+index 44f1876..7418942 100644
+--- a/bots/protoss_v5.py
++++ b/bots/protoss_v5.py
+@@ -211,7 +211,7 @@ class ProtossV5(BotAI):
+ 
+     async def attack(self) -> None:
+         """Gather new units at the rally point and send them as one wave (v4 logic)."""
+-        army = self.units.of_type(ARMY_TYPES)
++        army = self.units.of_type(ARMY_TYPES).ready
+         if not army:
+             return
+         rally = self.rally_point()

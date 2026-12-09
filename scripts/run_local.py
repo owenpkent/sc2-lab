@@ -20,7 +20,7 @@ from sc2.main import run_game  # noqa: E402
 from sc2.player import Bot, Computer  # noqa: E402
 
 from bots.protoss_macro import ProtossMacroBot  # noqa: E402
-from bots.protoss_v5 import ProtossV5  # noqa: E402
+from bots.protoss_v5 import ATTACK_MODES, ProtossV5  # noqa: E402
 
 BOTS = {"v4": ProtossMacroBot, "v5": ProtossV5}  # v5 is development only, not evaluated
 
@@ -30,6 +30,10 @@ V5_FLAGS = {
     "waves": "WAVE_GATE",
     "natural": "EARLY_NATURAL",
     "third": "THIRD_BASE",
+    "micro": "MICRO",
+    "ball": "BALL",
+    "caution": "CAUTION",
+    "tech": "TECH",
 }
 V5_FLAG_NAMES = ",".join(V5_FLAGS)
 
@@ -77,8 +81,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help=(
             f"v5 only: exactly these of {V5_FLAG_NAMES} are on and the rest off (none = all off); "
-            "absent = class defaults (defense, gas, waves on; natural, third off)"
+            "absent = class defaults (defense, gas, waves on; natural, third, micro, ball, "
+            "caution, tech off)"
         ),
+    )
+    p.add_argument(
+        "--v5-attack",
+        default=None,
+        choices=ATTACK_MODES,
+        help="v5 only: how attack waves path to the target; absent = the class default (direct)",
     )
     return p.parse_args(argv)
 
@@ -93,6 +104,8 @@ def main(argv: list[str] | None = None) -> None:
             flags = parse_v5_flags(a.v5_flags)
         except ValueError as error:
             raise SystemExit(str(error)) from error
+    if a.v5_attack is not None and a.bot != "v5":
+        raise SystemExit("--v5-attack only applies to --bot v5")
     seed_everything(a.seed)
     race = Race[a.race.capitalize()]
     diff = next(d for d in Difficulty if d.name.lower() == a.difficulty)
@@ -104,6 +117,8 @@ def main(argv: list[str] | None = None) -> None:
     bot = BOTS[a.bot]()
     for attr, on in (flags or {}).items():
         setattr(bot, attr, on)  # on the instance, so one process can play differently set games
+    if a.v5_attack is not None:
+        bot.ATTACK_PATHS = a.v5_attack
     result = run_game(
         maps.get(a.map_name),
         [Bot(Race.Protoss, bot, name="Sc2LabMacro"), Computer(race, diff, build)],
