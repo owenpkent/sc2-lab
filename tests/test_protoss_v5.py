@@ -332,3 +332,53 @@ def test_a_probe_carrying_gas_delivers_it_first():
 def test_a_probe_carrying_gas_to_a_building_site_is_left_alone():
     _, probe, _ = _miner(300, on_gas=False, carrying=True, returning=False)
     assert not probe.return_resource.called and not probe.gather.called
+
+
+class _Gates(list):
+    ready = property(lambda self: self)
+    idle = property(lambda self: self)
+    first = property(lambda self: self[0])
+    random = property(lambda self: self[0])
+
+
+def _pilot(minerals, gas, stargate=True, **changes):
+    gate, build = Mock(), AsyncMock()
+    have = {UnitTypeId.STARGATE: _Gates([gate] if stargate else [])}
+    state = dict(
+        VOID_RAYS=True, _first_wave_sent=True, minerals=minerals, vespene=gas, supply_left=8,
+        structures=lambda kind: have.get(kind, _Gates([1])), already_pending=lambda _: 0,
+        calculate_cost=lambda kind: SimpleNamespace(
+            minerals=250 if kind == UnitTypeId.VOIDRAY else 150, vespene=150),
+        _build_with_free_worker=build,
+    )
+    return SimpleNamespace(**{**state, **changes}), gate, build
+
+
+def test_void_ray_is_trained_when_affordable_and_held_for_when_only_minerals_are_short():
+    bot, gate, _ = _pilot(250, 150)
+    assert asyncio.run(ProtossV5.buy_air(bot)) is False
+    gate.train.assert_called_once_with(UnitTypeId.VOIDRAY)
+    for minerals, gas, hold in ((249, 150, True), (249, 149, False)):
+        bot, gate, _ = _pilot(minerals, gas)
+        assert asyncio.run(ProtossV5.buy_air(bot)) is hold
+        assert not gate.train.called
+
+
+def test_stargate_comes_first():
+    bot, _, build = _pilot(150, 150, stargate=False)
+    assert asyncio.run(ProtossV5.buy_air(bot)) is False
+    assert build.call_args.args[0] == UnitTypeId.STARGATE
+
+
+@pytest.mark.parametrize(
+    "changes", [{"VOID_RAYS": False}, {"_first_wave_sent": False}, {"supply_left": 3}]
+)
+def test_no_air_units(changes):
+    bot, gate, build = _pilot(100, 150, **changes)
+    assert asyncio.run(ProtossV5.buy_air(bot)) is False
+    assert not gate.train.called and not build.called
+
+
+def test_army_supply_counts_void_rays():
+    counts = {UnitTypeId.ZEALOT: 3, UnitTypeId.STALKER: 2, UnitTypeId.VOIDRAY: 2}
+    assert ProtossV5._army_supply(lambda kind: SimpleNamespace(amount=counts[kind])) == 18

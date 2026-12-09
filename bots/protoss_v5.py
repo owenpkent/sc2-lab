@@ -57,7 +57,8 @@ GATHER_DISTANCE = 55  # GATHER_FIRST_WAVE: gather this far from the enemy start
 GATHER_RADIUS = 8  # a wave unit this close to the gather point has arrived
 GATHER_SHARE = 0.9  # attack once this share of the wave has arrived
 GATHER_SECONDS = 60  # or this long after the wave left home
-ARMY_TYPES = {UnitTypeId.ZEALOT, UnitTypeId.STALKER}
+VOID_RAY_SUPPLY = 4
+ARMY_TYPES = {UnitTypeId.ZEALOT, UnitTypeId.STALKER, UnitTypeId.VOIDRAY}
 
 
 class ProtossV5(BotAI):
@@ -67,6 +68,7 @@ class ProtossV5(BotAI):
     LATE_NATURAL = True  # no natural Nexus until the first wave is sent or LATE_NATURAL_SECONDS
     _first_wave_sent = False
     FOURTH_GATEWAY = False  # four Gateways on one base once the Core is ready, not three
+    VOID_RAYS = True  # from the moment the first wave leaves: one Stargate, Void Rays from it
     GAS_BALANCE = True  # Probes leave gas for minerals while gas is piling up
     _gas_full = False
     CHRONO_BOOST = True  # spend Nexus energy on Probes, then research, then Gateways
@@ -132,7 +134,7 @@ class ProtossV5(BotAI):
             await self.train_workers()
             await self.build_pylons()
             await self.build_gas()
-            hold = await self.buy_upgrades()
+            hold = await self.buy_upgrades() or await self.buy_air()
             if not hold:
                 await self.build_infrastructure()
             await self.research_warpgate()
@@ -318,6 +320,9 @@ class ProtossV5(BotAI):
         research = busy.of_type(RESEARCHERS)
         if research:
             return research.first
+        stargate = busy(UnitTypeId.STARGATE)
+        if stargate:
+            return stargate.first
         if self._first_wave_sent and energy < 2 * CHRONO_ENERGY:
             return None
         for group in (busy(UnitTypeId.GATEWAY), ready(UnitTypeId.WARPGATE), nexus):
@@ -385,6 +390,35 @@ class ProtossV5(BotAI):
                 await self._build_with_free_worker(item, pylons.random)
         else:
             self.research(item)
+        return False
+
+    async def buy_air(self) -> bool:
+        """VOID_RAYS: a Stargate, then Void Rays. True holds minerals for the next one, whose gas
+        (and supply) is already there."""
+        if not self.VOID_RAYS or not self._first_wave_sent:
+            return False
+        stargates = self.structures(UnitTypeId.STARGATE)
+        if not stargates:
+            if not self.structures(UnitTypeId.CYBERNETICSCORE).ready:
+                return False
+            item = UnitTypeId.STARGATE
+            if self.already_pending(item):
+                return not self.can_afford(item)
+        else:
+            if not stargates.ready.idle or self.supply_left < VOID_RAY_SUPPLY:
+                return False
+            item = UnitTypeId.VOIDRAY
+        cost = self.calculate_cost(item)
+        if self.vespene < cost.vespene:
+            return False
+        if self.minerals < cost.minerals:
+            return True
+        if item == UnitTypeId.VOIDRAY:
+            stargates.ready.idle.first.train(item)
+        else:
+            pylons = self.structures(UnitTypeId.PYLON).ready
+            if pylons:
+                await self._build_with_free_worker(item, pylons.random)
         return False
 
     def _wait_for_stalker(self) -> bool:
@@ -493,6 +527,13 @@ class ProtossV5(BotAI):
         self._gather_point = None
         return False
 
+    @staticmethod
+    def _army_supply(units) -> int:
+        ground = helpers.army_supply(
+            units(UnitTypeId.ZEALOT).amount, units(UnitTypeId.STALKER).amount
+        )
+        return ground + VOID_RAY_SUPPLY * units(UnitTypeId.VOIDRAY).amount
+
     async def attack(self) -> None:
         """Gather new units at the rally point and send them as one wave (v4 logic)."""
         army = self.units.of_type(ARMY_TYPES).ready
@@ -504,16 +545,12 @@ class ProtossV5(BotAI):
         self._wave_tags = {unit.tag for unit in army if unit.tag in self._wave_tags}
         in_wave = army.filter(lambda unit: unit.tag in self._wave_tags)
         self._note_first_wave(
-            helpers.army_supply(
-                in_wave(UnitTypeId.ZEALOT).amount, in_wave(UnitTypeId.STALKER).amount
-            )
+            self._army_supply(in_wave)
         )
         fresh = army.filter(lambda unit: unit.tag not in self._wave_tags)
         home = fresh.closer_than(HOME_RADIUS, rally)
         waiting = home.filter(lambda unit: not unit.is_attacking)
-        supply = helpers.army_supply(
-            waiting(UnitTypeId.ZEALOT).amount, waiting(UnitTypeId.STALKER).amount
-        )
+        supply = self._army_supply(waiting)
         if helpers.should_attack(supply, ATTACK_SUPPLY):
             if self.GATHER_FIRST_WAVE and not self._first_wave_sent:
                 self._gather_point = await self.find_gather_point(waiting.first)
