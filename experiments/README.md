@@ -26,5 +26,8 @@ Re-check of the pre-run fixes (2026-12-01), both PASS_WITH_FIXES, blocking fixes
 [A1](a/_a1_macro_vs_builtin_preRun_recheck_adversary.md),
 [B0](b/_b0_smax_ippo_vs_mappo_preRun_recheck_adversary.md).
 
+Drafts with no harness yet: [b1_attack_decision](b/b1_attack_decision.md) (2026-12-08; a learned
+attack decision against the best fixed threshold, with the decision-point interface it needs).
+
 Vendored third-party code lives under `<track>/vendor/`, byte-identical to its source commit (sha256
 in its README), excluded from pre-commit hooks and from line-ending conversion.
