@@ -16,6 +16,7 @@ def _bot(time, gas=0, upgrades=()):
     names = [SimpleNamespace(name=u) for u in upgrades]
     units = [SimpleNamespace(type_id=SimpleNamespace(name=n)) for n in ("PROBE", "ZEALOT")]
     return SimpleNamespace(
+        structures=[SimpleNamespace(type_id=SimpleNamespace(name="WARPGATE"))],
         time=time, minerals=50, vespene=gas, units=units, supply_workers=22, supply_army=2,
         supply_used=24, supply_cap=31, townhalls=SimpleNamespace(amount=1),
         state=SimpleNamespace(score=score, upgrades=names))

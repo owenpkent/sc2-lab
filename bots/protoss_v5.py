@@ -58,7 +58,8 @@ class ProtossV5(BotAI):
     _next_expansion_attempt = 0.0
     LATE_NATURAL = True  # no natural Nexus until the first wave is sent or LATE_NATURAL_SECONDS
     _first_wave_sent = False
-    GATHER_FIRST_WAVE = True  # the first wave gathers short of the enemy, then attacks together
+    FOURTH_GATEWAY = True  # four Gateways on one base once the Cybernetics Core is ready, not three
+    GATHER_FIRST_WAVE = False  # the first wave gathers short of the enemy, then attacks together
     _gather_point = None  # where the first wave is gathering, None when it is not
     _gather_deadline = 0.0
     SAVE_FOR_NATURAL = False  # once the first wave is dead, spend nothing until the natural is down
@@ -235,6 +236,8 @@ class ProtossV5(BotAI):
             return
         pylon = pylons.random
         cap = helpers.gateway_cap(self.townhalls.amount)
+        if self.FOURTH_GATEWAY and self.structures(UnitTypeId.CYBERNETICSCORE).ready:
+            cap = max(cap, 4)
         if self._gateway_total() < cap and self.can_afford(UnitTypeId.GATEWAY):
             await self._build_with_free_worker(UnitTypeId.GATEWAY, pylon)
         elif (
@@ -445,6 +448,7 @@ class ProtossV5(BotAI):
             for unit in waiting:
                 unit.attack(self._gather_point or target)
             self._wave_tags = set(self._wave_tags) | {unit.tag for unit in waiting}
+            self.note(f"wave sent: {supply} supply")
             self._first_wave_sent = True
             return
         for unit in fresh.idle.further_than(RALLY_SLACK, rally):

@@ -209,3 +209,26 @@ def test_no_gathering_without_a_gather_point():
     bot = SimpleNamespace(_gather_point=None, note=Mock())
     assert ProtossV5._gathering(bot, _Wave([30])) is False
     assert not bot.note.called
+
+
+@pytest.mark.parametrize(
+    ("gateways", "core", "switch", "builds"),
+    [(3, True, True, True), (4, True, True, False), (3, False, True, False),
+     (3, True, False, False)],
+)
+def test_fourth_gateway_waits_for_the_core(gateways, core, switch, builds):
+    have = {UnitTypeId.CYBERNETICSCORE: [1] if core else []}
+
+    class Found(list):
+        ready = property(lambda self: self)
+        random = 0
+
+    build = AsyncMock()
+    bot = SimpleNamespace(
+        FOURTH_GATEWAY=switch, townhalls=SimpleNamespace(amount=1),
+        structures=lambda kind: Found(have.get(kind, [1])), _gateway_total=lambda: gateways,
+        can_afford=lambda kind: kind == UnitTypeId.GATEWAY, already_pending=lambda _: 0,
+        tech_requirement_progress=lambda _: 1, _build_with_free_worker=build,
+    )
+    asyncio.run(ProtossV5.build_infrastructure(bot))
+    assert build.called is builds

@@ -13,8 +13,9 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-TIMES = (300, 480, 600, 720)
-TIMED = (("workers", "Workers"), ("bases", "Bases"), ("mineral_rate", "Mineral income"),
+TIMES = (240, 300, 480, 600, 720)
+TIMED = (("workers", "Workers"), ("bases", "Bases"), ("gateways", "Gateways"),
+         ("mineral_rate", "Mineral income"),
          ("gas_rate", "Gas income"), ("minerals", "Unspent minerals"), ("gas", "Unspent gas"),
          ("army_supply", "Army supply"))
 FINAL = (("t", "Game length (s)"), ("minerals_collected", "Minerals collected"),
